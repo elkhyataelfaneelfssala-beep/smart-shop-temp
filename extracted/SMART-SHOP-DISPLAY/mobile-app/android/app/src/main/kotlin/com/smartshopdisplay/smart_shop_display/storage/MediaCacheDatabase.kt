@@ -104,7 +104,7 @@ class MediaCacheDatabase(context: Context) : SQLiteOpenHelper(
                 val next = source.getOrNull(i + 1)
 
                 if (lineComment) {
-                    if (ch == '\\n') {
+                    if (ch == '\n') {
                         lineComment = false
                         current.append(ch)
                     }
@@ -116,7 +116,7 @@ class MediaCacheDatabase(context: Context) : SQLiteOpenHelper(
                         blockComment = false
                         i += 2
                     } else {
-                        if (ch == '\\n') current.append(ch)
+                        if (ch == '\n') current.append(ch)
                         i++
                     }
                     continue
@@ -215,7 +215,7 @@ class MediaCacheDatabase(context: Context) : SQLiteOpenHelper(
                 val ch = sql[i]
                 val next = sql.getOrNull(i + 1)
                 if (lineComment) {
-                    if (ch == '\\n') lineComment = false
+                    if (ch == '\n') lineComment = false
                     i++
                     continue
                 }
