@@ -20,5 +20,11 @@ class MediaStorageException(
         EMPTY_OR_TRUNCATED_MEDIA("Media file is empty or has a truncated header"),
         MEDIA_TOO_LARGE("Media file exceeds the configured size limit"),
         MEDIA_READ_FAILED("Unable to read media file"),
+        INVALID_SESSION_ID("Generated write session identifier is invalid"),
+        SESSION_ALREADY_EXISTS("A write session with this identifier already exists"),
+        SESSION_CLOSED("Write session is no longer active"),
+        INVALID_WRITE_OFFSET("Write chunk offset is not the next expected offset"),
+        WRITE_SIZE_EXCEEDED("Write exceeds the expected media size or configured limit"),
+        WRITE_FAILED("Unable to write or synchronize staged media"),
     }
 }
