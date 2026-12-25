@@ -88,6 +88,30 @@ class MediaFileStore(
 ) {
     init { require(maxBytes > 0L) { "maxBytes must be positive" } }
 
+    /** Resolves only a regular, non-symlink file within the requested owner's cache. */
+    fun resolveExistingAssetFile(ownerNamespace: String, relativePath: String): File {
+        if (!Regex("^[A-Za-z0-9_-]{1,64}$").matches(ownerNamespace) ||
+            relativePath.isBlank() || relativePath.startsWith("/") ||
+            relativePath.contains('\\\\') || relativePath.split('/').any { it.isBlank() || it == "." || it == ".." }) {
+            throw MediaStorageException(MediaStorageException.Reason.PATH_TRAVERSAL)
+        }
+        val root = appPrivateRoot.canonicalFile
+        val owner = File(root, "media-cache/v1/owners/$ownerNamespace").canonicalFile
+        val ownerPrefix = root.path.trimEnd(File.separatorChar) + File.separator
+        if (!owner.path.startsWith(ownerPrefix) || !owner.isDirectory) {
+            throw MediaStorageException(MediaStorageException.Reason.SYMLINK_NOT_ALLOWED)
+        }
+        val candidate = File(root, relativePath)
+        val canonical = candidate.canonicalFile
+        val ownerRoot = File(owner, "blobs").canonicalFile
+        val blobPrefix = ownerRoot.path.trimEnd(File.separatorChar) + File.separator
+        if (!canonical.path.startsWith(blobPrefix) || !candidate.isFile ||
+            candidate.canonicalPath != candidate.absolutePath) {
+            throw MediaStorageException(MediaStorageException.Reason.ASSET_FILE_MISSING)
+        }
+        return canonical
+    }
+
     @Synchronized
     fun beginWrite(ownerNamespace: String, expectedBytes: Long): MediaWriteSession {
         if (expectedBytes <= 0L || expectedBytes > maxBytes ||
