@@ -30,27 +30,42 @@ class MediaFileStoreTest {
     }
 
     @Test fun rejectsGapDuplicateAndBackwardOffsetsAndCleansUp() {
-        listOf(2L, 0L).forEachIndexed { index, bad ->
-            val root = temporaryFolder.newFolder("offset$index")
-            val id = "offset_session_$index"
+        // Each invalid offset gets a fresh session so cleanup from one rejection
+        // cannot hide whether the next rejection is independently enforced.
+        run {
+            val root = temporaryFolder.newFolder("gap-offset")
+            val id = "gap_offset"
             val session = MediaFileStore(root, sessionIdGenerator = { id })
                 .beginWrite("owner_a", 4)
             session.append(0, byteArrayOf(1, 2))
             expect(MediaStorageException.Reason.INVALID_WRITE_OFFSET) {
-                session.append(bad, byteArrayOf(3))
+                session.append(3, byteArrayOf(3))
             }
             assertFalse(staged(root, "owner_a", id).exists())
         }
-        val root = temporaryFolder.newFolder("duplicate-offset")
-        val session = MediaFileStore(root, sessionIdGenerator = { "duplicate_offset" })
-            .beginWrite("owner_a", 4)
-        session.append(0, byteArrayOf(1))
-        expect(MediaStorageException.Reason.INVALID_WRITE_OFFSET) {
-            session.append(0, byteArrayOf(2))
+        run {
+            val root = temporaryFolder.newFolder("duplicate-offset")
+            val id = "duplicate_offset"
+            val session = MediaFileStore(root, sessionIdGenerator = { id })
+                .beginWrite("owner_a", 4)
+            session.append(0, byteArrayOf(1, 2))
+            expect(MediaStorageException.Reason.INVALID_WRITE_OFFSET) {
+                session.append(0, byteArrayOf(3))
+            }
+            assertFalse(staged(root, "owner_a", id).exists())
         }
-        assertFalse(staged(root, "owner_a", "duplicate_offset").exists())
+        run {
+            val root = temporaryFolder.newFolder("backward-offset")
+            val id = "backward_offset"
+            val session = MediaFileStore(root, sessionIdGenerator = { id })
+                .beginWrite("owner_a", 4)
+            session.append(0, byteArrayOf(1, 2))
+            expect(MediaStorageException.Reason.INVALID_WRITE_OFFSET) {
+                session.append(1, byteArrayOf(3))
+            }
+            assertFalse(staged(root, "owner_a", id).exists())
+        }
     }
-
     @Test fun rejectsExpectedSizeOverflowBeforeWritingChunk() {
         val root = temporaryFolder.newFolder("expected")
         val id = "expected_overflow"
