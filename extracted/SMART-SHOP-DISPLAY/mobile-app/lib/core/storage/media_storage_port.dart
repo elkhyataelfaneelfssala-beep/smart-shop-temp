@@ -32,6 +32,12 @@ abstract interface class MediaStoragePort {
     MediaAssetDescriptor asset,
   );
 
+  /// Lists metadata for one owner only; never returns another owner's assets.
+  Future<List<MediaAssetDescriptor>> listAssets(String ownerId);
+
+  /// Resolves one owner-scoped asset and its existing local file path.
+  Future<ResolvedMediaAsset> resolveAsset(String ownerId, String assetId);
+
   /// Opens a registered, verified asset and returns an opaque read handle.
   Future<MediaReadHandle> openAsset(String assetId);
 
