@@ -116,7 +116,7 @@ abstract final class MediaStorageChannelContract {
 
     if (expiresAt != null) {
       final utcIso8601 = RegExp(
-        r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$',
+        r'^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$',
       );
       final match = utcIso8601.firstMatch(expiresAt);
       final parsed = DateTime.tryParse(expiresAt);
