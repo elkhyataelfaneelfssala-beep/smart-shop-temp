@@ -110,10 +110,13 @@ class MediaAssetDescriptor {
       _allowedExtensions.contains(value.toLowerCase());
 
   static bool _isSafeRelativePath(String value) {
-    if (value.isEmpty || value.startsWith('/') || value.startsWith(r'\\')) {
+    final windowsSeparator = String.fromCharCode(92);
+    if (value.isEmpty ||
+        value.startsWith('/') ||
+        value.startsWith(windowsSeparator)) {
       return false;
     }
-    if (value.contains(r'\\') || value.contains(':')) return false;
+    if (value.contains(windowsSeparator) || value.contains(':')) return false;
     final segments = value.split('/');
     return segments.every(
       (segment) => segment.isNotEmpty && segment != '.' && segment != '..',
