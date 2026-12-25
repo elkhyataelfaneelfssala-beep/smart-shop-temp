@@ -8,6 +8,10 @@ class MediaStorageException(
     cause: Throwable? = null,
 ) : IOException(reason.description, cause) {
     enum class Reason(val description: String) {
+        ASSET_NOT_FOUND("Media asset was not found"),
+        ASSET_OWNER_MISMATCH("Media asset belongs to another owner"),
+        ASSET_FILE_MISSING("Media asset file is missing"),
+        ASSET_ERROR_STATE("Media asset is in ERROR state"),
         INVALID_OWNER_NAMESPACE("Invalid owner namespace"),
         PATH_TRAVERSAL("Path traversal is not allowed"),
         SYMLINK_NOT_ALLOWED("Symbolic links are not allowed in the cache"),
