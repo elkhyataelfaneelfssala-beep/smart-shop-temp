@@ -1,0 +1,199 @@
+import 'dart:typed_data';
+
+import 'package:smart_shop_display/core/storage/media_storage_port.dart';
+import 'package:smart_shop_display/core/storage/storage_errors.dart';
+import 'package:smart_shop_display/core/storage/storage_models.dart';
+
+/// In-memory test double for [MediaStoragePort].
+///
+/// This fake deliberately does not calculate a cryptographic digest or write
+/// to a filesystem. By default it echoes the request digest; tests can provide
+/// [verifiedSha256Override] to simulate an integrity-check failure.
+class FakeMediaStorageAdapter implements MediaStoragePort {
+  FakeMediaStorageAdapter({
+    this.storageInfo = const _DefaultStorageInfo(),
+    this.verifiedSha256Override,
+  });
+
+  final MediaStorageInfo Function() storageInfo;
+  final String? verifiedSha256Override;
+
+  final Map<String, _FakeWriteSession> _sessions = {};
+  final Map<String, MediaAssetDescriptor> _assets = {};
+  int _nextHandle = 0;
+
+  int get stagedWriteCount => _sessions.length;
+  int get committedAssetCount => _assets.length;
+
+  @override
+  Future<MediaStorageInfo> resolveStorageInfo() async => storageInfo();
+
+  @override
+  Future<String> beginWrite(MediaWriteRequest request) async {
+    if (_assets.containsKey(request.assetId) ||
+        _sessions.values.any((session) =>
+            session.request.assetId == request.assetId)) {
+      throw const MediaStorageException(
+        code: MediaStorageErrorCode.invalidState,
+        message: 'An asset write with this identifier already exists.',
+      );
+    }
+    final handle = 'fake-write-${_nextHandle++}';
+    _sessions[handle] = _FakeWriteSession(request);
+    return handle;
+  }
+
+  @override
+  Future<void> appendChunk(
+    String writeHandle,
+    Uint8List bytes, {
+    required int offset,
+  }) async {
+    final session = _session(writeHandle);
+    if (session.verified != null || offset != session.bytes.length) {
+      throw const MediaStorageException(
+        code: MediaStorageErrorCode.invalidState,
+        message: 'Unexpected write offset or write session state.',
+      );
+    }
+    if (session.bytes.length + bytes.length > session.request.expectedBytes) {
+      throw const MediaStorageException(
+        code: MediaStorageErrorCode.invalidMetadata,
+        message: 'Write exceeds the declared byte size.',
+      );
+    }
+    session.bytes.addAll(bytes);
+  }
+
+  @override
+  Future<VerifiedMediaWrite> verifyWrite(String writeHandle) async {
+    final session = _session(writeHandle);
+    if (session.bytes.length != session.request.expectedBytes) {
+      throw const MediaStorageException(
+        code: MediaStorageErrorCode.integrityCheckFailed,
+        message: 'Staged byte count does not match the request.',
+      );
+    }
+    final result = VerifiedMediaWrite(
+      sha256: verifiedSha256Override ?? session.request.expectedSha256,
+      byteSize: session.bytes.length,
+      mimeType: session.request.mimeType,
+    );
+    session.verified = result;
+    return result;
+  }
+
+  @override
+  Future<void> commitAsset(
+    String writeHandle,
+    MediaAssetDescriptor asset,
+  ) async {
+    final session = _session(writeHandle);
+    final verified = session.verified;
+    if (verified == null ||
+        verified.sha256.toLowerCase() != asset.sha256.toLowerCase() ||
+        verified.byteSize != asset.byteSize ||
+        verified.mimeType != asset.mimeType ||
+        asset.ownerId != session.request.ownerId ||
+        asset.assetId != session.request.assetId) {
+      throw const MediaStorageException(
+        code: MediaStorageErrorCode.integrityCheckFailed,
+        message: 'Asset metadata does not match the verified fake write.',
+      );
+    }
+    if (_assets.containsKey(asset.assetId)) {
+      throw const MediaStorageException(
+        code: MediaStorageErrorCode.invalidState,
+        message: 'Asset identifier is already committed.',
+      );
+    }
+    _assets[asset.assetId] = asset;
+    _sessions.remove(writeHandle);
+  }
+
+  @override
+  Future<MediaReadHandle> openAsset(String assetId) async {
+    final asset = _assets[assetId];
+    if (asset == null) {
+      throw const MediaStorageException(
+        code: MediaStorageErrorCode.assetNotFound,
+        message: 'Media asset was not found.',
+      );
+    }
+    return MediaReadHandle(
+      handle: 'fake-read-$assetId',
+      byteSize: asset.byteSize,
+      mimeType: asset.mimeType,
+    );
+  }
+
+  @override
+  Future<MediaAssetDescriptor?> getAssetInfo(String assetId) async =>
+      _assets[assetId];
+
+  @override
+  Future<void> deleteInactiveAsset(String assetId) async {
+    final asset = _assets[assetId];
+    if (asset == null) return;
+    if (asset.state == MediaAssetState.active) {
+      throw const MediaStorageException(
+        code: MediaStorageErrorCode.assetInUse,
+        message: 'Active media assets cannot be deleted.',
+      );
+    }
+    _assets.remove(assetId);
+  }
+
+  @override
+  Future<List<MediaRecoveryCandidate>> listRecoveryCandidates() async =>
+      List<MediaRecoveryCandidate>.unmodifiable(
+        _sessions.entries.map(
+          (entry) => MediaRecoveryCandidate(
+            candidateId: entry.key,
+            kind: MediaRecoveryCandidateKind.incompleteWrite,
+            relativePath: 'staging/${entry.key}',
+            assetId: entry.value.request.assetId,
+          ),
+        ),
+      );
+
+  @override
+  Future<void> removeStaging(String writeHandle) async {
+    if (_sessions.remove(writeHandle) == null) {
+      throw const MediaStorageException(
+        code: MediaStorageErrorCode.sessionNotFound,
+        message: 'Staging write handle was not found.',
+      );
+    }
+  }
+
+  _FakeWriteSession _session(String handle) {
+    final session = _sessions[handle];
+    if (session == null) {
+      throw const MediaStorageException(
+        code: MediaStorageErrorCode.sessionNotFound,
+        message: 'Staging write handle was not found.',
+      );
+    }
+    return session;
+  }
+}
+
+class _FakeWriteSession {
+  _FakeWriteSession(this.request);
+
+  final MediaWriteRequest request;
+  final List<int> bytes = [];
+  VerifiedMediaWrite? verified;
+}
+
+class _DefaultStorageInfo {
+  const _DefaultStorageInfo();
+
+  MediaStorageInfo call() => MediaStorageInfo(
+        rootAvailable: true,
+        totalBytes: 1024 * 1024 * 1024,
+        usedBytes: 128 * 1024 * 1024,
+        availableBytes: 896 * 1024 * 1024,
+      );
+}
