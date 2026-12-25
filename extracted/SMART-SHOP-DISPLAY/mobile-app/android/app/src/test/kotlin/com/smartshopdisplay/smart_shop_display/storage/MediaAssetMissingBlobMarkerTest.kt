@@ -101,6 +101,16 @@ class MediaAssetMissingBlobMarkerTest {
         assertTrue(report.alreadyMarked.isEmpty())
         assertEquals("VERIFIED", repository.getAsset("owner_mix", "asset_healthy")!!.state)
         assertEquals("ERROR", repository.getAsset("owner_mix", "asset_missing")!!.state)
+
+        // Assert the persisted state directly, independently of repository mapping.
+        val persistedState = database.readableDatabase.rawQuery(
+            "SELECT state FROM media_assets WHERE owner_id = ? AND asset_id = ?",
+            arrayOf("owner_mix", "asset_missing")
+        ).use { cursor ->
+            assertTrue("Missing asset row must remain present", cursor.moveToFirst())
+            cursor.getString(0)
+        }
+        assertEquals("ERROR", persistedState)
         assertArrayEquals(healthyBytesBefore, healthyFile.readBytes())
         assertEquals(assetsBefore, countRows("media_assets"))
         assertEquals(blobsBefore, countRows("media_blobs"))
