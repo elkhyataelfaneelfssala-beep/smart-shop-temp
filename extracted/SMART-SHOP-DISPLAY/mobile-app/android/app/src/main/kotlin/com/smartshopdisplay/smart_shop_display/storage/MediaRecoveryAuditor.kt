@@ -120,7 +120,7 @@ class MediaRecoveryAuditor(
         return buildList {
             ownerDirectories.sortedBy { it.name }.forEach { ownerDirectory ->
                 val blobsDirectory = File(ownerDirectory, BLOBS_DIRECTORY)
-                blobsDirectory.listFiles()?.filter { it.isFile }?.sortedBy { it.name }?.forEach { file ->
+                blobsDirectory.walkTopDown().filter { it.isFile }.sortedBy { it.path }.forEach { file ->
                     val relative = relativePath(file) ?: return@forEach
                     add(Finding(ownerDirectory.name, file.name, relative))
                 }
