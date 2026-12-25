@@ -212,3 +212,97 @@ class MediaRecoveryCleanerTest {
     private fun stagingPath(owner: String, session: String) =
         File(root, "media-cache/v1/owners/$owner/staging/$session.part")
 }
+
+
+class MediaRecoveryCoordinatorTest {
+    private fun clean() = MediaRecoveryCleaner.Report(1, 1, 1, 0, emptyList())
+    private fun orphans() = MediaOrphanBlobCleaner.Report(
+        listOf(MediaOrphanBlobCleaner.Finding("owner", "media-cache/v1/owners/owner/blobs/a", 1L, 100L)),
+        emptyList(), 1, emptyList()
+    )
+    private fun marker() = MediaAssetMissingBlobMarker.Report(
+        listOf(MediaAssetMissingBlobMarker.AssetFinding("owner", "asset", "sha", "media-cache/v1/owners/owner/blobs/b")),
+        emptyList()
+    )
+    private fun audit() = MediaRecoveryAuditor.Report(
+        emptyList(), emptyList(),
+        listOf(MediaRecoveryAuditor.Finding("owner", "asset", "media-cache/v1/owners/owner/blobs/b")),
+        emptyList()
+    )
+
+    @Test fun coordinatorRunsInOrderAndPassesMinimumAge() {
+        val order = mutableListOf<String>()
+        var age = -1L
+        val result = MediaRecoveryCoordinator(
+            { order += "sessions"; clean() },
+            { value -> order += "orphans"; age = value; orphans() },
+            { order += "assets"; marker() },
+            { order += "audit"; audit() },
+        ).run(86_400_000L)
+        assertEquals(listOf("sessions", "orphans", "assets", "audit"), order)
+        assertEquals(86_400_000L, age)
+        assertTrue(result.allStepsSucceeded)
+        assertEquals(1, result.writeSessionCleanup.report!!.incompleteSessionRowsDeleted)
+        assertEquals(1, result.orphanBlobCleanup.report!!.deletedCount)
+        assertEquals(1, result.missingAssetMarking.report!!.newlyMarkedCount)
+        assertEquals(1, result.finalAudit.report!!.registeredAssetsWithMissingFile.size)
+    }
+
+    @Test fun coordinatorAggregatesAllIssueClassesTogether() {
+        val result = MediaRecoveryCoordinator(
+            { clean() }, { orphans() }, { marker() }, { audit() }
+        ).run(60_000L)
+        assertEquals(1, result.writeSessionCleanup.report!!.incompleteStagingFilesDeleted)
+        assertEquals(1, result.writeSessionCleanup.report!!.committedStagingFilesDeleted)
+        assertEquals(1, result.orphanBlobCleanup.report!!.deletedCount)
+        assertEquals(1, result.orphanBlobCleanup.report!!.registeredPreserved)
+        assertEquals(1, result.missingAssetMarking.report!!.newlyMarkedCount)
+        assertEquals(1, result.finalAudit.report!!.registeredAssetsWithMissingFile.size)
+    }
+
+    @Test fun coordinatorIsRepeatableWithoutAdditionalChanges() {
+        var staging = 1
+        var orphan = 1
+        var newly = 1
+        val coordinator = MediaRecoveryCoordinator(
+            { val n = staging; staging = 0; MediaRecoveryCleaner.Report(n, n, 0, 0, emptyList()) },
+            {
+                val n = orphan; orphan = 0
+                MediaOrphanBlobCleaner.Report(if (n == 1) orphans().deleted else emptyList(), emptyList(), 1, emptyList())
+            },
+            {
+                val n = newly; newly = 0
+                MediaAssetMissingBlobMarker.Report(if (n == 1) marker().newlyMarked else emptyList(),
+                    if (n == 0) marker().newlyMarked else emptyList())
+            },
+            { audit() },
+        )
+        val first = coordinator.run(86_400_000L)
+        val second = coordinator.run(86_400_000L)
+        assertEquals(1, first.writeSessionCleanup.report!!.incompleteSessionRowsDeleted)
+        assertEquals(0, second.writeSessionCleanup.report!!.incompleteSessionRowsDeleted)
+        assertEquals(1, first.orphanBlobCleanup.report!!.deletedCount)
+        assertEquals(0, second.orphanBlobCleanup.report!!.deletedCount)
+        assertEquals(1, first.missingAssetMarking.report!!.newlyMarkedCount)
+        assertEquals(0, second.missingAssetMarking.report!!.newlyMarkedCount)
+        assertEquals(1, second.missingAssetMarking.report!!.alreadyMarkedCount)
+    }
+
+    @Test fun coordinatorRecordsFailureAndContinuesRemainingSteps() {
+        val order = mutableListOf<String>()
+        val result = MediaRecoveryCoordinator(
+            { order += "sessions"; clean() },
+            { order += "orphans"; error("simulated orphan cleanup failure") },
+            { order += "assets"; marker() },
+            { order += "audit"; audit() },
+        ).run(86_400_000L)
+        assertEquals(listOf("sessions", "orphans", "assets", "audit"), order)
+        assertTrue(result.writeSessionCleanup.succeeded)
+        assertFalse(result.orphanBlobCleanup.succeeded)
+        assertNull(result.orphanBlobCleanup.report)
+        assertEquals("simulated orphan cleanup failure", result.orphanBlobCleanup.failure)
+        assertTrue(result.missingAssetMarking.succeeded)
+        assertTrue(result.finalAudit.succeeded)
+        assertFalse(result.allStepsSucceeded)
+    }
+}
