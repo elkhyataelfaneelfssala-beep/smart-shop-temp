@@ -29,7 +29,8 @@ class MediaStorageInfo {
     if (totalBytes < 0 || usedBytes < 0 || availableBytes < 0) {
       throw ArgumentError('Storage byte counts cannot be negative.');
     }
-    if (usedBytes > totalBytes || availableBytes > totalBytes) {
+    if (usedBytes > totalBytes ||
+        availableBytes > totalBytes - usedBytes) {
       throw ArgumentError('Storage byte counts exceed total capacity.');
     }
   }
