@@ -1,0 +1,4 @@
+SMART SHOP DISPLAY — GitHub write-permission check
+Branch: work/smart-shop-display-v2.2-media-cache
+Purpose: verify write access for the connected ChatGPT Codex Connector.
+This is a temporary permission test, not a product feature.
