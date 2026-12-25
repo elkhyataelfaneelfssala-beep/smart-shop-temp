@@ -23,6 +23,11 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
   int get stagedWriteCount => _sessions.length;
   int get committedAssetCount => _assets.length;
 
+  /// Seeds metadata for tests that need to model pre-existing cache state.
+  void seedAssetForTest(MediaAssetDescriptor asset) {
+    _assets[asset.assetId] = asset;
+  }
+
   @override
   Future<MediaStorageInfo> resolveStorageInfo() async => _storageInfo();
 

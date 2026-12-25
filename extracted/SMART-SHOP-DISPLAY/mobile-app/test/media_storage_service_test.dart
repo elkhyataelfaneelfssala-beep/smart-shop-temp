@@ -149,11 +149,7 @@ void main() {
     test('protects active assets from deletion', () async {
       final fake = FakeMediaStorageAdapter();
       final service = MediaStorageService(fake);
-      await service.storeMedia(
-        request: request(),
-        chunks: [Uint8List.fromList([1, 2, 3, 4])],
-        asset: asset(state: MediaAssetState.active),
-      );
+      fake.seedAssetForTest(asset(state: MediaAssetState.active));
 
       await expectLater(
         service.deleteInactiveAsset('asset-a'),
