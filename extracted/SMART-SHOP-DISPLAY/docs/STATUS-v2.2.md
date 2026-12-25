@@ -46,3 +46,14 @@ LRU eviction orders inactive assets by least-recently-used time, considers expir
 Expiry is fail-closed: if any asset in the active playlist expires, the entire playlist pointer is invalidated; the expired asset becomes EXPIRED and still-valid assets return to VERIFIED. A new valid revision must be activated before playback resumes.
 
 Local unittest result: 30 focused tests passed (OK) using python -m unittest discover -s tools -p 'test_media_cache*.py' -v. This was a local run, not GitHub Actions or the complete historical suite. Contract checks used a local fixture; no full Draft 2020-12 validator is claimed.
+
+
+### Phase 4 — Persistent cache and storage adapter (reconstructed)
+
+Added a Python standard-library reference adapter in `tools/persistent_cache.py` using SQLite metadata and content-addressed filesystem payloads. It includes owner-scoped records, payload hash/signature verification, atomic temporary-file replacement, quota/LRU handling with active-item protection, persistent playlist records, restart recovery checks, and orphan/temp cleanup.
+
+Added `tools/test_persistent_cache.py` with focused tests for persistence/restart, owner isolation, corruption/missing-file recovery, playlist recovery, quota behavior, content-addressed reuse, and active-asset protection.
+
+Added `docs/protocols/persistent-cache-v1.md` describing storage layout, write protocol, recovery, isolation, and production boundaries.
+
+Important: Phase 4 files were reconstructed anew for this upload sequence and are not claimed to be byte-identical to the earlier local implementation. The Phase 4 tests have not yet been executed in this environment; their results are pending. This adapter is a Python reference implementation, not native Android/iOS storage, Flutter integration, Firebase sync, encryption-at-rest, or production security certification.
