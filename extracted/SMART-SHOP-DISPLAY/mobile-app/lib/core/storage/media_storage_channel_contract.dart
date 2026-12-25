@@ -19,6 +19,7 @@ abstract final class MediaStorageChannelContract {
   static const String removeStaging = 'removeStaging';
   static const String listAssets = 'listAssets';
   static const String resolveAsset = 'resolveAsset';
+  static const String deleteAsset = 'deleteAsset';
 
   static const String protocolVersionKey = 'protocolVersion';
   static const String ownerNamespaceKey = 'ownerNamespace';
@@ -62,6 +63,7 @@ abstract final class MediaStorageChannelContract {
     removeStaging: {protocolVersionKey, writeHandleKey},
     listAssets: {protocolVersionKey, ownerIdKey},
     resolveAsset: {protocolVersionKey, ownerIdKey, assetIdKey},
+    deleteAsset: {protocolVersionKey, ownerIdKey, assetIdKey},
   };
 
   /// Asset description keys accepted by commitAsset. Server/native-generated
