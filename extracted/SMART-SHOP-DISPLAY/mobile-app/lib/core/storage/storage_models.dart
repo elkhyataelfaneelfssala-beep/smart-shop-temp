@@ -87,32 +87,22 @@ class MediaAssetDescriptor {
   static const int maxMediaBytes = 100 * 1024 * 1024;
   static const int maxVideoDurationMs = 55000;
 
-  static const Set<String> _allowedMimeTypes = {
-    'image/jpeg',
-    'image/png',
-    'image/webp',
-    'video/mp4',
-    'audio/mpeg',
-    'audio/mp4',
-    'video/webm',
-  };
-
-  static const Set<String> _allowedExtensions = {
-    'jpg',
-    'jpeg',
-    'png',
-    'webp',
-    'mp4',
-    'mp3',
-    'm4a',
-    'webm',
+  /// Unified MIME/extension pairs; extensions omit the leading dot in Dart metadata.
+  static const Map<String, Set<String>> supportedFormats = {
+    'image/jpeg': {'jpg', 'jpeg'},
+    'image/png': {'png'},
+    'image/webp': {'webp'},
+    'video/mp4': {'mp4'},
+    'audio/mpeg': {'mp3'},
+    'audio/mp4': {'m4a'},
+    'video/webm': {'webm'},
   };
 
   static bool isSupportedMimeType(String value) =>
-      _allowedMimeTypes.contains(value);
+      supportedFormats.containsKey(value);
 
   static bool isSupportedExtension(String value) =>
-      _allowedExtensions.contains(value.toLowerCase());
+      supportedFormats.values.any((extensions) => extensions.contains(value.toLowerCase()));
 
   static bool _isSafeRelativePath(String value) {
     final windowsSeparator = String.fromCharCode(92);

@@ -54,6 +54,7 @@ void main() {
     expect(MediaAssetDescriptor.isSupportedMimeType('audio/mp4'), isTrue);
     expect(MediaAssetDescriptor.isSupportedExtension('m4a'), isTrue);
     expect(
+      MediaAssetDescriptor.supportedFormats,
       {
         'image/jpeg': {'jpg', 'jpeg'},
         'image/png': {'png'},
@@ -63,17 +64,7 @@ void main() {
         'audio/mp4': {'m4a'},
         'video/webm': {'webm'},
       },
-      {
-        'image/jpeg': {'jpg', 'jpeg'},
-        'image/png': {'png'},
-        'image/webp': {'webp'},
-        'video/mp4': {'mp4'},
-        'audio/mpeg': {'mp3'},
-        'audio/mp4': {'m4a'},
-        'video/webm': {'webm'},
-      },
-    );
-  });
+    );  });
 
   test('wire error names cover every platform-neutral error code exactly', () {
     expect(
