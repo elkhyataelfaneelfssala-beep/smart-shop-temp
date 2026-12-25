@@ -92,3 +92,19 @@ Added the Dart storage foundation under `mobile-app/`:
 The files define storage metadata and asset/write/recovery models, typed storage errors, and the abstract storage port. The tests cover model validation including storage capacity, SHA/path, MIME/extension, size/duration, expiry, write request, and typed errors. `main.dart` and `pubspec.yaml` were not modified, and no dependency was added.
 
 GitHub Actions workflow `flutter-test` run #3 and `test-media-cache` run #18 both completed successfully (green) on commit `d496af04f712dcbe00b888f340cd1c8a968c64de`, as reported. Phase 5.5 is accepted. The storage port is currently an interface/model layer only: no concrete Flutter adapter, MethodChannel implementation, Android Kotlin code, iOS Swift code, SQLite runtime integration, or device-level test is claimed.
+
+### Phase 5.6 — Flutter storage service and startup recovery coordinator (accepted)
+
+Implemented the Dart-side storage orchestration layer under `mobile-app/`:
+
+- `lib/core/storage/media_storage_service.dart`: validates requested media metadata, coordinates ordered chunk writes through `MediaStoragePort`, verifies returned metadata, commits verified assets, and performs best-effort staging cleanup on failure.
+- `test/fakes/fake_media_storage_adapter.dart`: in-memory fake adapter for deterministic service and recovery tests. It does not perform real filesystem I/O or cryptographic hashing.
+- `test/media_storage_service_test.dart`: covers ordered writes, metadata mismatch, incomplete payload cleanup, digest mismatch, owner isolation, active-asset protection, forwarding, and missing-asset behavior.
+- `lib/core/storage/media_recovery_coordinator.dart`: provides startup storage checks and recovery-state reporting; removes only explicitly identified incomplete-write staging sessions and preserves unknown or potentially valid data for safe follow-up.
+- `test/media_recovery_coordinator_test.dart`: covers interrupted-write cleanup, idempotency, unavailable storage, and concurrent startup calls.
+
+GitHub Actions `flutter-test` run #8 and `test-media-cache` run #23 completed successfully (green) on commit `d50e72f658ef0361ea5c32d0f6c2d3aa8add66e9`, accepting the first delivery batch. The repository tree was then checked: 71 files were present under `extracted/SMART-SHOP-DISPLAY/`, and all 48 original v2.1 files were present.
+
+GitHub Actions `flutter-test` run #11 and `test-media-cache` run #26 completed successfully (green) on commit `fbf755f7195e6796acc44915918592095011a2e7`, accepting the second delivery batch and completing Phase 5.6.
+
+The recovery coordinator is intentionally not wired into `main.dart` at this stage. `main.dart` and `pubspec.yaml` were not modified; no new dependencies, native code, or production integrations were added. The fake adapter is test-only. No concrete Android/iOS storage adapter, MethodChannel, SQLite runtime adapter, or device-level recovery validation is claimed.
