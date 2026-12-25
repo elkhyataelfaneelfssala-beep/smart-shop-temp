@@ -15,10 +15,10 @@ class MediaStorageChannelContractTest {
         assertEquals(262144, MediaStorageChannelContract.MAX_CHUNK_BYTES)
     }
 
-    @Test fun onlyTheSixApprovedMethodsAndArgumentSetsAreDeclared() {
+    @Test fun onlyTheEightApprovedMethodsAndArgumentSetsAreDeclared() {
         assertEquals(
             setOf("resolveStorageInfo", "beginWrite", "appendChunk",
-                "verifyWrite", "commitAsset", "removeStaging"),
+                "verifyWrite", "commitAsset", "removeStaging", "listAssets", "resolveAsset"),
             MediaStorageChannelContract.METHOD_ARGUMENTS.keys
         )
         assertEquals(
@@ -131,6 +131,10 @@ class MediaStorageChannelContractTest {
         )
         assertEquals(
             mapOf(
+                MediaStorageException.Reason.ASSET_NOT_FOUND to "assetNotFound",
+                MediaStorageException.Reason.ASSET_OWNER_MISMATCH to "assetOwnerMismatch",
+                MediaStorageException.Reason.ASSET_FILE_MISSING to "assetFileMissing",
+                MediaStorageException.Reason.ASSET_ERROR_STATE to "assetInErrorState",
                 MediaStorageException.Reason.INVALID_OWNER_NAMESPACE to "invalidPath",
                 MediaStorageException.Reason.PATH_TRAVERSAL to "invalidPath",
                 MediaStorageException.Reason.SYMLINK_NOT_ALLOWED to "invalidPath",
