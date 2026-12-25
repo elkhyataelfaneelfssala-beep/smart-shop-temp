@@ -59,17 +59,18 @@ CREATE TABLE IF NOT EXISTS media_assets (
     FOREIGN KEY (owner_id) REFERENCES cache_owners(owner_id) ON DELETE RESTRICT,
     FOREIGN KEY (owner_id, sha256) REFERENCES media_blobs(owner_id, sha256) ON DELETE RESTRICT,
     CHECK (length(asset_id) BETWEEN 1 AND 200),
-    CHECK (mime_type IN ('image/jpeg','image/png','image/webp','video/mp4','audio/mpeg','audio/mp4')),
+    CHECK (mime_type IN ('image/jpeg','image/png','image/webp','video/mp4','video/webm','audio/mpeg','audio/mp4')),
     CHECK (
-        (mime_type = 'image/jpeg' AND extension IN ('.jpg','.jpeg')) OR
-        (mime_type = 'image/png' AND extension = '.png') OR
-        (mime_type = 'image/webp' AND extension = '.webp') OR
-        (mime_type = 'video/mp4' AND extension = '.mp4') OR
-        (mime_type = 'audio/mpeg' AND extension = '.mp3') OR
-        (mime_type = 'audio/mp4' AND extension = '.m4a')
+        (mime_type = 'image/jpeg' AND extension IN ('jpg','jpeg')) OR
+        (mime_type = 'image/png' AND extension = 'png') OR
+        (mime_type = 'image/webp' AND extension = 'webp') OR
+        (mime_type = 'video/mp4' AND extension = 'mp4') OR
+        (mime_type = 'video/webm' AND extension = 'webm') OR
+        (mime_type = 'audio/mpeg' AND extension = 'mp3') OR
+        (mime_type = 'audio/mp4' AND extension = 'm4a')
     ),
     CHECK (byte_size BETWEEN 1 AND 104857600),
-    CHECK ((mime_type <> 'video/mp4') OR (duration_ms IS NOT NULL AND duration_ms BETWEEN 1 AND 55000)),
+    CHECK ((mime_type NOT IN ('video/mp4','video/webm')) OR (duration_ms IS NOT NULL AND duration_ms BETWEEN 1 AND 55000)),
     CHECK (duration_ms IS NULL OR duration_ms > 0),
     CHECK ((width_px IS NULL AND height_px IS NULL) OR
            (width_px IS NOT NULL AND height_px IS NOT NULL AND width_px > 0 AND height_px > 0)),
