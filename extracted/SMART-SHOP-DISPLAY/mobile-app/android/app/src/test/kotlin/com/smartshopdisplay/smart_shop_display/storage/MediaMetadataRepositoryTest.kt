@@ -145,6 +145,128 @@ class MediaMetadataRepositoryTest {
         assertEquals(1, count("SELECT count(*) FROM media_blobs WHERE owner_id='owner-b'"))
     }
 
+
+    @Test fun rejectsActivationOfEmptyDraftPlaylist() {
+        createDraft("owner-a", "screen-a", "empty", 1)
+        assertThrows(IllegalStateException::class.java) {
+            repository.activatePlaylist("owner-a", "screen-a", "empty", TIME_2)
+        }
+        assertEquals("DRAFT", repository.getPlaylist("owner-a", "screen-a", "empty")?.state)
+    }
+
+    @Test fun rejectsItemReferencingAssetOwnedByAnotherOwner() {
+        createVerifiedAsset("owner-a", "asset-a", SHA_A)
+        repository.registerOwner("owner-b", TIME_1)
+        createDraft("owner-b", "screen-a", "playlist-b", 1)
+        assertThrows(android.database.sqlite.SQLiteException::class.java) {
+            repository.addPlaylistItem(
+                "owner-b", "screen-a", "playlist-b", PlaylistItemMetadata("asset-a", 0)
+            )
+        }
+        assertTrue(repository.getPlaylistItems("owner-b", "screen-a", "playlist-b").isEmpty())
+    }
+
+    @Test fun rejectsEditingItemsWhenPlaylistIsNotDraft() {
+        createVerifiedAsset("owner-a", "asset-a", SHA_A)
+        createDraft("owner-a", "screen-a", "playlist-a", 1)
+        repository.addPlaylistItem("owner-a", "screen-a", "playlist-a", PlaylistItemMetadata("asset-a", 0))
+        repository.activatePlaylist("owner-a", "screen-a", "playlist-a", TIME_2)
+        assertThrows(IllegalStateException::class.java) {
+            repository.addPlaylistItem("owner-a", "screen-a", "playlist-a", PlaylistItemMetadata("asset-a", 1))
+        }
+        assertThrows(IllegalStateException::class.java) {
+            repository.updatePlaylistItem("owner-a", "screen-a", "playlist-a", 0, PlaylistItemMetadata("asset-a", 2))
+        }
+        assertThrows(IllegalStateException::class.java) {
+            repository.removePlaylistItem("owner-a", "screen-a", "playlist-a", 0)
+        }
+        assertEquals(listOf(0), repository.getPlaylistItems("owner-a", "screen-a", "playlist-a").map { it.position })
+    }
+
+    @Test fun activatingSecondPlaylistRetiresFirstAndLeavesExactlyOneActivePerScreen() {
+        createVerifiedAsset("owner-a", "asset-a", SHA_A)
+        createVerifiedAsset("owner-a", "asset-b", SHA_B)
+        createDraft("owner-a", "screen-a", "playlist-1", 1)
+        repository.addPlaylistItem("owner-a", "screen-a", "playlist-1", PlaylistItemMetadata("asset-a", 0))
+        repository.activatePlaylist("owner-a", "screen-a", "playlist-1", TIME_2)
+        createDraft("owner-a", "screen-a", "playlist-2", 2)
+        repository.addPlaylistItem("owner-a", "screen-a", "playlist-2", PlaylistItemMetadata("asset-b", 0))
+        repository.activatePlaylist("owner-a", "screen-a", "playlist-2", TIME_2)
+        assertEquals("RETIRED", repository.getPlaylist("owner-a", "screen-a", "playlist-1")?.state)
+        assertEquals("ACTIVE", repository.getPlaylist("owner-a", "screen-a", "playlist-2")?.state)
+        assertEquals(
+            1,
+            count("SELECT count(*) FROM playlists WHERE owner_id='owner-a' AND screen_id='screen-a' AND state='ACTIVE'")
+        )
+    }
+
+    @Test fun activationFailureRollsBackPreviousRetirementAndNewPlaylistTransitions() {
+        createVerifiedAsset("owner-a", "asset-a", SHA_A)
+        createVerifiedAsset("owner-a", "asset-b", SHA_B)
+        createDraft("owner-a", "screen-a", "playlist-1", 1)
+        repository.addPlaylistItem("owner-a", "screen-a", "playlist-1", PlaylistItemMetadata("asset-a", 0))
+        repository.activatePlaylist("owner-a", "screen-a", "playlist-1", TIME_2)
+        createDraft("owner-a", "screen-a", "playlist-2", 2)
+        repository.addPlaylistItem("owner-a", "screen-a", "playlist-2", PlaylistItemMetadata("asset-b", 0))
+        helper.writableDatabase.execSQL(
+            """CREATE TRIGGER fail_playlist_activation_for_test
+                BEFORE UPDATE OF state ON playlists
+                WHEN NEW.state = 'ACTIVE'
+                BEGIN SELECT RAISE(ABORT, 'injected activation failure'); END"""
+        )
+        assertThrows(android.database.sqlite.SQLiteException::class.java) {
+            repository.activatePlaylist("owner-a", "screen-a", "playlist-2", TIME_2)
+        }
+        assertEquals("ACTIVE", repository.getPlaylist("owner-a", "screen-a", "playlist-1")?.state)
+        assertEquals("DRAFT", repository.getPlaylist("owner-a", "screen-a", "playlist-2")?.state)
+        assertEquals(
+            1,
+            count("SELECT count(*) FROM playlists WHERE owner_id='owner-a' AND screen_id='screen-a' AND state='ACTIVE'")
+        )
+    }
+
+    @Test fun playlistsAreIsolatedByOwnerEvenWhenScreenIdMatches() {
+        createVerifiedAsset("owner-a", "asset-a", SHA_A)
+        createVerifiedAsset("owner-b", "asset-b", SHA_B)
+        createDraft("owner-a", "screen-shared", "playlist-a", 1)
+        createDraft("owner-b", "screen-shared", "playlist-b", 1)
+        repository.addPlaylistItem("owner-a", "screen-shared", "playlist-a", PlaylistItemMetadata("asset-a", 0))
+        repository.addPlaylistItem("owner-b", "screen-shared", "playlist-b", PlaylistItemMetadata("asset-b", 0))
+        repository.activatePlaylist("owner-a", "screen-shared", "playlist-a", TIME_2)
+        repository.activatePlaylist("owner-b", "screen-shared", "playlist-b", TIME_2)
+        assertEquals("ACTIVE", repository.getPlaylist("owner-a", "screen-shared", "playlist-a")?.state)
+        assertEquals("ACTIVE", repository.getPlaylist("owner-b", "screen-shared", "playlist-b")?.state)
+        assertNull(repository.getPlaylist("owner-a", "screen-shared", "playlist-b"))
+        assertNull(repository.getPlaylist("owner-b", "screen-shared", "playlist-a"))
+        assertEquals(2, count("SELECT count(*) FROM playlists WHERE screen_id='screen-shared' AND state='ACTIVE'"))
+    }
+
+    @Test fun playlistReadReturnsItemsOrderedByPositionAndSupportsDraftUpdates() {
+        createVerifiedAsset("owner-a", "asset-a", SHA_A)
+        createVerifiedAsset("owner-a", "asset-b", SHA_B)
+        createDraft("owner-a", "screen-a", "ordered", 1)
+        repository.addPlaylistItem("owner-a", "screen-a", "ordered", PlaylistItemMetadata("asset-b", 8, false, 5000))
+        repository.addPlaylistItem("owner-a", "screen-a", "ordered", PlaylistItemMetadata("asset-a", 2))
+        repository.updatePlaylistItem("owner-a", "screen-a", "ordered", 8, PlaylistItemMetadata("asset-b", 4, false, 6000))
+        val playlist = repository.getPlaylist("owner-a", "screen-a", "ordered")
+        assertEquals(listOf(2, 4), playlist?.items?.map { it.position })
+        assertEquals("asset-a", playlist?.items?.first()?.assetId)
+        assertEquals(6000L, playlist?.items?.last()?.durationOverrideMs)
+    }
+
+    private fun createDraft(owner: String, screen: String, id: String, revision: Long) {
+        repository.registerOwner(owner, TIME_1)
+        repository.createDraftPlaylist(owner, screen, id, revision, SHA_A, TIME_1, TIME_1)
+    }
+
+    private fun createVerifiedAsset(owner: String, assetId: String, sha: String): MediaAssetRecord {
+        prepareOwnerAndSession(owner, "session-$assetId", assetId, sha, 10)
+        return repository.commitAsset(
+            owner, "session-$assetId", blob(sha, 10, path(owner, sha)),
+            asset(assetId, sha, "video/webm", "webm", 10, 1000),
+        )
+    }
+
     private fun prepareOwnerAndSession(owner: String, session: String, assetId: String, sha: String, size: Long) {
         repository.registerOwner(owner, TIME_1)
         prepareSessionOnly(owner, session, assetId, sha, size)
