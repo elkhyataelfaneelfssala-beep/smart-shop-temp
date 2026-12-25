@@ -28,7 +28,7 @@ class MediaCacheDatabaseTest {
         val helper = MediaCacheDatabase(context)
         helper.writableDatabase.use { db ->
             val tables = db.rawQuery(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'", null
+                "SELECT name FROM sqlite_master WHERE type='table' AND name != 'android_metadata' AND name NOT LIKE 'sqlite_%' ORDER BY name", null
             ).use { c -> buildSet { while (c.moveToNext()) add(c.getString(0)) } }
             assertEquals(setOf("schema_meta", "cache_owners", "media_blobs", "media_assets",
                 "media_write_sessions", "playlists", "playlist_items"), tables)
