@@ -148,6 +148,154 @@ class MediaFileStoreTest {
         assertFalse(error.message.orEmpty().contains(root.absolutePath))
         assertFalse(error.toString().contains(root.absolutePath))
     }
+ 
+    private class JvmAtomicFileOperations : AtomicMediaFileOperations {
+        override fun linkNoReplace(source: File, destination: File): Boolean {
+            return try {
+                java.nio.file.Files.createLink(destination.toPath(), source.toPath())
+                true
+            } catch (_: java.nio.file.FileAlreadyExistsException) {
+                false
+            } catch (error: java.io.IOException) {
+                throw error
+            }
+        }
+
+        override fun unlink(file: File) {
+            java.nio.file.Files.delete(file.toPath())
+        }
+
+        override fun syncDirectory(directory: File) {
+            // Directory fsync is platform/filesystem-specific; publication semantics are
+            // exercised through the atomic no-replace hard-link operation in JVM tests.
+        }
+    }
+
+    private val pngBytes = byteArrayOf(
+        0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a
+    )
+
+    private fun sha256(bytes: ByteArray): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
+            "%02x".format(it.toInt() and 0xff)
+        }
+
+    private fun createStore(root: File, id: String) =
+        MediaFileStore(
+            root,
+            sessionIdGenerator = { id },
+            fileOperations = JvmAtomicFileOperations()
+        )
+
+    private fun blob(root: File, owner: String, sha: String) =
+        File(root, "media-cache/v1/owners/$owner/blobs/${sha.take(2)}/$sha.png")
+
+    @Test fun publishesVerifiedMediaToContentAddressedBlob() {
+        val root = temporaryFolder.newFolder("publish-success")
+        val store = createStore(root, "publish_success")
+        val session = store.beginWrite("owner_a", pngBytes.size.toLong())
+        session.append(0, pngBytes)
+
+        val published = store.publish(session, sha256(pngBytes), "image/png", ".png")
+
+        assertEquals(sha256(pngBytes), published.sha256)
+        assertEquals(pngBytes.size.toLong(), published.byteSize)
+        assertEquals("image/png", published.mimeType)
+        assertEquals(".png", published.extension)
+        assertFalse(published.reusedExisting)
+        assertArrayEquals(pngBytes, blob(root, "owner_a", sha256(pngBytes)).readBytes())
+        assertFalse(staged(root, "owner_a", "publish_success").exists())
+        assertTrue(published.relativePath.startsWith("media-cache/v1/owners/owner_a/blobs/"))
+    }
+
+    @Test fun wrongDigestNeverPublishesAndStagingIsQuarantined() {
+        val root = temporaryFolder.newFolder("publish-bad-hash")
+        val store = createStore(root, "bad_hash")
+        val session = store.beginWrite("owner_a", pngBytes.size.toLong())
+        session.append(0, pngBytes)
+        val wrongHash = "0".repeat(64)
+
+        expect(MediaStorageException.Reason.HASH_MISMATCH) {
+            store.publish(session, wrongHash, "image/png", ".png")
+        }
+
+        assertFalse(blob(root, "owner_a", wrongHash).exists())
+        assertFalse(staged(root, "owner_a", "bad_hash").exists())
+        assertTrue(File(root, "media-cache/v1/owners/owner_a/quarantine").listFiles()
+            .orEmpty().any { it.name.startsWith("bad_hash.") })
+    }
+
+    @Test fun identicalExistingBlobIsVerifiedReusedAndNeverReplaced() {
+        val root = temporaryFolder.newFolder("publish-reuse")
+        val sha = sha256(pngBytes)
+        val store = createStore(root, "first_write")
+        val first = store.beginWrite("owner_a", pngBytes.size.toLong())
+        first.append(0, pngBytes)
+        store.publish(first, sha, "image/png", ".png")
+        val finalFile = blob(root, "owner_a", sha)
+        val originalBytes = finalFile.readBytes()
+
+        val second = createStore(root, "second_write")
+            .beginWrite("owner_a", pngBytes.size.toLong())
+        second.append(0, pngBytes)
+        val reused = createStore(root, "unused_id").publish(
+            second, sha, "image/png", ".png"
+        )
+
+        assertTrue(reused.reusedExisting)
+        assertArrayEquals(originalBytes, finalFile.readBytes())
+        assertFalse(staged(root, "owner_a", "second_write").exists())
+    }
+
+    @Test fun corruptOrDifferentExistingBlobIsNeverReplacedOrAccepted() {
+        val root = temporaryFolder.newFolder("publish-conflict")
+        val sha = sha256(pngBytes)
+        val finalFile = blob(root, "owner_a", sha)
+        assertTrue(finalFile.parentFile!!.mkdirs())
+        val corruptBytes = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8)
+        finalFile.writeBytes(corruptBytes)
+
+        val store = createStore(root, "conflict_write")
+        val session = store.beginWrite("owner_a", pngBytes.size.toLong())
+        session.append(0, pngBytes)
+
+        expect(MediaStorageException.Reason.BLOB_CONFLICT) {
+            store.publish(session, sha, "image/png", ".png")
+        }
+
+        assertArrayEquals(corruptBytes, finalFile.readBytes())
+        assertFalse(staged(root, "owner_a", "conflict_write").exists())
+        assertTrue(File(root, "media-cache/v1/owners/owner_a/quarantine").listFiles()
+            .orEmpty().any { it.name.startsWith("conflict_write.") })
+    }
+
+    @Test fun publishingSameDigestKeepsOwnersStrictlyIsolated() {
+        val root = temporaryFolder.newFolder("publish-owner-isolation")
+        val sha = sha256(pngBytes)
+        val ownerA = createStore(root, "owner_a_write").beginWrite("owner_a", pngBytes.size.toLong())
+        val ownerB = createStore(root, "owner_b_write").beginWrite("owner_b", pngBytes.size.toLong())
+        ownerA.append(0, pngBytes)
+        ownerB.append(0, pngBytes)
+
+        val resultA = createStore(root, "unused_a").publish(ownerA, sha, "image/png", ".png")
+        val resultB = createStore(root, "unused_b").publish(ownerB, sha, "image/png", ".png")
+
+        assertTrue(blob(root, "owner_a", sha).isFile)
+        assertTrue(blob(root, "owner_b", sha).isFile)
+        assertFalse(resultA.relativePath == resultB.relativePath)
+        assertTrue(resultA.relativePath.contains("/owners/owner_a/"))
+        assertTrue(resultB.relativePath.contains("/owners/owner_b/"))
+    }
+
+    @Test fun publicationResultsAndErrorsNeverExposeAbsolutePaths() {
+        val root = temporaryFolder.newFolder("publish-no-path")
+        val store = createStore(root, "no_path")
+        val session = store.beginWrite("owner_a", pngBytes.size.toLong())
+        session.append(0, pngBytes)
+        val published = store.publish(session, sha256(pngBytes), "image/png", ".png")
+        assertFalse(published.relativePath.contains(root.absolutePath))
+        assertFalse(published.toString().contains(root.absolutePath))
+    }
 
     private fun expect(reason: MediaStorageException.Reason, block: () -> Unit): MediaStorageException {
         try { block(); throw AssertionError("Expected $reason") }
