@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://smartshopdisplay.local/contracts/media-cache-manifest-v1.schema.json",
+  "title": "SMART SHOP DISPLAY media cache manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "shop_id",
+    "screen_id",
+    "playlist_id",
+    "revision",
+    "generated_at",
+    "assets"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "shop_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "screen_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "playlist_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Must include Z or an explicit UTC offset."
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "asset_id",
+          "owner_id",
+          "mime_type",
+          "extension",
+          "size_bytes",
+          "sha256"
+        ],
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "owner_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "mime_type": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "video/mp4",
+              "audio/mpeg",
+              "audio/mp4"
+            ]
+          },
+          "extension": {
+            "type": "string",
+            "enum": [
+              ".jpg",
+              ".jpeg",
+              ".png",
+              ".webp",
+              ".mp4",
+              ".mp3",
+              ".m4a"
+            ]
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 104857600
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[A-Fa-f0-9]{64}$"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "duration_seconds": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 55
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Must include Z or an explicit UTC offset."
+          },
+          "required": {
+            "type": "boolean",
+            "default": true
+          },
+          "cache_policy": {
+            "enum": [
+              "required",
+              "opportunistic",
+              "no-store"
+            ],
+            "default": "required"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "mime_type": {
+                  "const": "video/mp4"
+                }
+              },
+              "required": [
+                "mime_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "duration_seconds"
+              ]
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "width"
+              ]
+            },
+            "then": {
+              "required": [
+                "height"
+              ]
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "height"
+              ]
+            },
+            "then": {
+              "required": [
+                "width"
+              ]
+            }
+          },
+          {
+            "oneOf": [
+              {
+                "properties": {
+                  "mime_type": {
+                    "const": "image/jpeg"
+                  },
+                  "extension": {
+                    "enum": [
+                      ".jpg",
+                      ".jpeg"
+                    ]
+                  }
+                },
+                "required": [
+                  "mime_type",
+                  "extension"
+                ]
+              },
+              {
+                "properties": {
+                  "mime_type": {
+                    "const": "image/png"
+                  },
+                  "extension": {
+                    "const": ".png"
+                  }
+                },
+                "required": [
+                  "mime_type",
+                  "extension"
+                ]
+              },
+              {
+                "properties": {
+                  "mime_type": {
+                    "const": "image/webp"
+                  },
+                  "extension": {
+                    "const": ".webp"
+                  }
+                },
+                "required": [
+                  "mime_type",
+                  "extension"
+                ]
+              },
+              {
+                "properties": {
+                  "mime_type": {
+                    "const": "video/mp4"
+                  },
+                  "extension": {
+                    "const": ".mp4"
+                  }
+                },
+                "required": [
+                  "mime_type",
+                  "extension"
+                ]
+              },
+              {
+                "properties": {
+                  "mime_type": {
+                    "const": "audio/mpeg"
+                  },
+                  "extension": {
+                    "const": ".mp3"
+                  }
+                },
+                "required": [
+                  "mime_type",
+                  "extension"
+                ]
+              },
+              {
+                "properties": {
+                  "mime_type": {
+                    "const": "audio/mp4"
+                  },
+                  "extension": {
+                    "const": ".m4a"
+                  }
+                },
+                "required": [
+                  "mime_type",
+                  "extension"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
