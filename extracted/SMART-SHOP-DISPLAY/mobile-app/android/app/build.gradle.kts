@@ -9,6 +9,7 @@ tasks.withType<Test>().configureEach {
     }
 }
 
+plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Android plugins.
     id("dev.flutter.flutter-gradle-plugin")
