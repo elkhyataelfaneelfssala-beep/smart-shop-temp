@@ -4,6 +4,8 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.security.MessageDigest
+import java.nio.file.Files
+import java.nio.file.FileAlreadyExistsException
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -25,6 +27,19 @@ class MediaStorageMethodHandlerTest {
         override fun notImplemented() { notImplemented = true }
     }
 
+    private val testFileOperations = object : AtomicMediaFileOperations {
+        override fun linkNoReplace(source: File, destination: File): Boolean {
+            return try {
+                Files.createLink(destination.toPath(), source.toPath())
+                true
+            } catch (_: FileAlreadyExistsException) {
+                false
+            }
+        }
+        override fun unlink(file: File) { Files.deleteIfExists(file.toPath()) }
+        override fun syncDirectory(directory: File): Boolean = true
+    }
+
     private val png = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
     private fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes)
         .joinToString("") { "%02x".format(it) }
@@ -34,7 +49,7 @@ class MediaStorageMethodHandlerTest {
         MediaStorageMethodHandler(
             storageInfoProvider = { mapOf("rootAvailable" to true, "totalBytes" to 1000L,
                 "usedBytes" to 250L, "availableBytes" to 750L) },
-            mediaFileStore = MediaFileStore(root, sessionIdGenerator = idGenerator),
+            mediaFileStore = MediaFileStore(root, sessionIdGenerator = idGenerator, fileOperations = testFileOperations),
             handleGenerator = handleGenerator,
         )
     private fun beginArgs(owner: String, assetId: String = "asset_1", bytes: ByteArray = png,
