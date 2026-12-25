@@ -37,12 +37,6 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
-            all {
-                systemProperty(
-                    "robolectric.dependency.repo.url",
-                    "https://maven-central.storage-download.googleapis.com/maven2"
-                )
-            }
         }
     }
 
@@ -52,6 +46,13 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+}
+
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    systemProperty(
+        "robolectric.dependency.repo.url",
+        "https://maven-central.storage-download.googleapis.com/maven2"
+    )
 }
 
 kotlin {
