@@ -65,6 +65,8 @@ class MediaStorageMethodHandler(
                 MediaStorageChannelContract.METHOD_REMOVE_STAGING -> {
                     removeStaging(arguments); result.success(null)
                 }
+                MediaStorageChannelContract.METHOD_LIST_ASSETS -> result.success(listAssets(arguments))
+                MediaStorageChannelContract.METHOD_RESOLVE_ASSET -> result.success(resolveAsset(arguments))
             }
         } catch (error: MediaStorageException) {
             val code = MediaStorageChannelContract.ERROR_MAPPING[error.reason] ?: "platformFailure"
@@ -73,6 +75,47 @@ class MediaStorageMethodHandler(
             result.error("platformFailure", "Media storage operation failed.", null)
         }
     }
+
+    private fun listAssets(args: Map<*, *>): List<Map<String, Any?>> {
+        validateMethodArguments(MediaStorageChannelContract.METHOD_LIST_ASSETS, args)
+        val ownerId = args[MediaStorageChannelContract.KEY_OWNER_ID] as String
+        return metadataRepository.listAssets(ownerId).map { asset -> asset.toWireMap() }
+    }
+
+    private fun resolveAsset(args: Map<*, *>): Map<String, Any?> {
+        validateMethodArguments(MediaStorageChannelContract.METHOD_RESOLVE_ASSET, args)
+        val ownerId = args[MediaStorageChannelContract.KEY_OWNER_ID] as String
+        val assetId = args[MediaStorageChannelContract.KEY_ASSET_ID] as String
+        val asset = metadataRepository.getAsset(ownerId, assetId)
+            ?: if (metadataRepository.assetExistsForAnotherOwner(ownerId, assetId)) {
+                throw MediaStorageException(MediaStorageException.Reason.ASSET_OWNER_MISMATCH)
+            } else {
+                throw MediaStorageException(MediaStorageException.Reason.ASSET_NOT_FOUND)
+            }
+        if (asset.state == "ERROR") {
+            throw MediaStorageException(MediaStorageException.Reason.ASSET_ERROR_STATE)
+        }
+        val file = mediaFileStore.resolveExistingAssetFile(ownerId, asset.blobRelativePath)
+        return asset.toWireMap() + ("filePath" to file.absolutePath)
+    }
+
+    private fun MediaAssetRecord.toWireMap(): Map<String, Any?> = mapOf(
+        "assetId" to assetId,
+        "ownerId" to ownerId,
+        "sha256" to sha256,
+        "mimeType" to mimeType,
+        "extension" to extension,
+        "byteSize" to byteSize,
+        "durationMs" to durationMs,
+        "widthPx" to widthPx,
+        "heightPx" to heightPx,
+        "state" to state,
+        "expiresAt" to expiresAt,
+        "createdAt" to createdAt,
+        "verifiedAt" to verifiedAt,
+        "lastAccessedAt" to lastAccessedAt,
+        "relativePath" to blobRelativePath,
+    )
 
     private fun beginWrite(args: Map<*, *>): Map<String, Any> {
         validateMethodArguments(MediaStorageChannelContract.METHOD_BEGIN_WRITE, args)
@@ -344,6 +387,15 @@ class MediaStorageMethodHandler(
             }
             MediaStorageChannelContract.METHOD_VERIFY_WRITE,
             MediaStorageChannelContract.METHOD_REMOVE_STAGING -> requiredString(MediaStorageChannelContract.KEY_WRITE_HANDLE)
+            MediaStorageChannelContract.METHOD_LIST_ASSETS -> {
+                val owner = requiredString(MediaStorageChannelContract.KEY_OWNER_ID)
+                if (owner.length > 160) invalidArguments()
+            }
+            MediaStorageChannelContract.METHOD_RESOLVE_ASSET -> {
+                val owner = requiredString(MediaStorageChannelContract.KEY_OWNER_ID)
+                val assetId = requiredString(MediaStorageChannelContract.KEY_ASSET_ID)
+                if (owner.length > 160 || assetId.length > 160 || !IDENTIFIER.matches(assetId)) invalidArguments()
+            }
             MediaStorageChannelContract.METHOD_COMMIT_ASSET -> {
                 requiredString(MediaStorageChannelContract.KEY_WRITE_HANDLE)
                 if (args[MediaStorageChannelContract.KEY_ASSET] !is Map<*, *>) invalidArguments()
@@ -361,5 +413,6 @@ class MediaStorageMethodHandler(
     private companion object {
         val OWNER_NAMESPACE = Regex("^[A-Za-z0-9_-]{1,64}$")
         val SHA256_PATTERN = Regex("^[a-fA-F0-9]{64}$")
+        val IDENTIFIER = Regex("^[A-Za-z0-9_-]{1,160}$")
     }
 }
