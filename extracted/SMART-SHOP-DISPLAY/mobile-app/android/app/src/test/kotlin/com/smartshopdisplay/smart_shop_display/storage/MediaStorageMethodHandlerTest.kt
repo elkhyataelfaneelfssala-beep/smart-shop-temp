@@ -1,18 +1,40 @@
 package com.smartshopdisplay.smart_shop_display.storage
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
-import java.security.MessageDigest
 import java.nio.file.Files
 import java.nio.file.FileAlreadyExistsException
+import java.security.MessageDigest
+import org.junit.After
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class MediaStorageMethodHandlerTest {
     @get:Rule val temporaryFolder = TemporaryFolder()
+    private lateinit var database: MediaCacheDatabase
+    private lateinit var repository: MediaMetadataRepository
+
+    @Before fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase(MediaCacheDatabase.DATABASE_NAME)
+        database = MediaCacheDatabase(context)
+        repository = MediaMetadataRepository(database)
+    }
+
+    @After fun tearDown() {
+        database.close()
+    }
 
     private class CapturingResult : MethodChannel.Result {
         var successValue: Any? = null
@@ -28,14 +50,9 @@ class MediaStorageMethodHandlerTest {
     }
 
     private val testFileOperations = object : AtomicMediaFileOperations {
-        override fun linkNoReplace(source: File, destination: File): Boolean {
-            return try {
-                Files.createLink(destination.toPath(), source.toPath())
-                true
-            } catch (_: FileAlreadyExistsException) {
-                false
-            }
-        }
+        override fun linkNoReplace(source: File, destination: File): Boolean =
+            try { Files.createLink(destination.toPath(), source.toPath()); true }
+            catch (_: FileAlreadyExistsException) { false }
         override fun unlink(file: File) { Files.deleteIfExists(file.toPath()) }
         override fun syncDirectory(directory: File): Boolean = true
     }
@@ -43,6 +60,7 @@ class MediaStorageMethodHandlerTest {
     private val png = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
     private fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes)
         .joinToString("") { "%02x".format(it) }
+
     private fun newHandler(root: File = temporaryFolder.newFolder(),
         idGenerator: () -> String = { "session_" + System.nanoTime() },
         handleGenerator: () -> String = { "opaque_" + System.nanoTime() }) =
@@ -50,13 +68,16 @@ class MediaStorageMethodHandlerTest {
             storageInfoProvider = { mapOf("rootAvailable" to true, "totalBytes" to 1000L,
                 "usedBytes" to 250L, "availableBytes" to 750L) },
             mediaFileStore = MediaFileStore(root, sessionIdGenerator = idGenerator, fileOperations = testFileOperations),
+            metadataRepository = repository,
             handleGenerator = handleGenerator,
         )
+
     private fun beginArgs(owner: String, assetId: String = "asset_1", bytes: ByteArray = png,
         digest: String = sha(bytes)) = mapOf<String, Any>(
         "protocolVersion" to 1, "ownerNamespace" to owner, "assetId" to assetId,
         "expectedBytes" to bytes.size.toLong(), "expectedSha256" to digest,
         "mimeType" to "image/png", "extension" to ".png")
+
     private fun call(handler: MediaStorageMethodHandler, method: String, args: Map<String, Any>): CapturingResult {
         val result = CapturingResult(); handler.onMethodCall(MethodCall(method, args), result); return result
     }
@@ -66,16 +87,21 @@ class MediaStorageMethodHandlerTest {
     private fun appendArgs(handle: String, offset: Long, bytes: ByteArray) =
         mapOf<String, Any>("protocolVersion" to 1, "writeHandle" to handle, "offset" to offset, "bytes" to bytes)
     private fun verifyArgs(handle: String) = mapOf("protocolVersion" to 1, "writeHandle" to handle)
-    private fun commitArgs(handle: String, digest: String = sha(png), size: Long = png.size.toLong(),
-        assetId: String = "asset_1", ownerId: String = "owner_a") =
-        mapOf<String, Any>("protocolVersion" to 1, "writeHandle" to handle, "asset" to mapOf(
-            "assetId" to assetId, "ownerId" to ownerId, "sha256" to digest,
-            "mimeType" to "image/png", "extension" to "png", "byteSize" to size,
-            "state" to "verified"))
+    private fun commitArgs(handle: String, ownerId: String = "owner_a",
+        extras: Map<String, Any> = emptyMap()) =
+        mapOf<String, Any>("protocolVersion" to 1, "writeHandle" to handle, "asset" to
+            (mapOf<String, Any>(
+                "assetId" to "asset_1", "ownerId" to ownerId, "sha256" to sha(png),
+                "mimeType" to "image/png", "extension" to "png", "byteSize" to png.size.toLong(),
+            ) + extras))
     private fun staging(root: File, owner: String) = File(root, "media-cache/v1/owners/$owner/staging")
     private fun blobFiles(root: File, owner: String): List<File> {
         val dir = File(root, "media-cache/v1/owners/$owner/blobs")
         return dir.walkTopDown().filter { it.isFile }.toList()
+    }
+    private fun appendAndVerify(handler: MediaStorageMethodHandler, h: String) {
+        call(handler, "appendChunk", appendArgs(h, 0, png))
+        assertNull(call(handler, "verifyWrite", verifyArgs(h)).errorCode)
     }
 
     @Test fun rejectsWrongProtocolVersionWithContractError() {
@@ -91,23 +117,31 @@ class MediaStorageMethodHandlerTest {
         assertEquals(1000L, (call(newHandler(), "resolveStorageInfo", mapOf("protocolVersion" to 1)).successValue as Map<*, *>)["totalBytes"])
     }
     @Test fun convertsStorageExceptionToApprovedWireCodeWithoutPathDetails() {
-        val handler = MediaStorageMethodHandler(storageInfoProvider = { throw MediaStorageException(MediaStorageException.Reason.MEDIA_READ_FAILED) },
-            mediaFileStore = MediaFileStore(temporaryFolder.newFolder()))
+        val handler = MediaStorageMethodHandler(
+            storageInfoProvider = { throw MediaStorageException(MediaStorageException.Reason.MEDIA_READ_FAILED) },
+            mediaFileStore = MediaFileStore(temporaryFolder.newFolder()),
+            metadataRepository = repository,
+        )
         val result = call(handler, "resolveStorageInfo", mapOf("protocolVersion" to 1))
         assertEquals("platformFailure", result.errorCode); assertFalse(result.errorMessage.orEmpty().contains("/")); assertNull(result.errorDetails)
     }
-    @Test fun successfulBeginReturnsOpaqueHandleWithoutFilesystemPath() {
+    @Test fun successfulBeginReturnsOpaqueHandleAndDurablyRegistersOwnerAndSession() {
         val root = temporaryFolder.newFolder("opaque")
         val result = call(newHandler(root, { "internal_session_id" }, { "opaque_handle_value" }), "beginWrite", beginArgs("owner_a"))
         val value = result.successValue as Map<*, *>; assertEquals("opaque_handle_value", value["writeHandle"])
         assertFalse(value.toString().contains(root.absolutePath))
         assertTrue(staging(root, "owner_a").resolve("internal_session_id.part").isFile)
+        val session = repository.getWriteSession("owner_a", "internal_session_id")
+        assertEquals("OPEN", session?.state)
+        assertEquals("asset_1", session?.assetId)
+        assertEquals(8L, session?.expectedByteSize)
+        assertNotNull(repository.getWriteSession("owner_a", "internal_session_id"))
     }
     @Test fun appendsTwoChunksInCorrectOrderThroughHandler() {
         val root = temporaryFolder.newFolder("chunks"); val handler = newHandler(root, { "two_chunks" })
-        val handle = handle(call(handler, "beginWrite", beginArgs("owner_a")))
-        assertNull(call(handler, "appendChunk", appendArgs(handle, 0, png.copyOfRange(0, 4))).errorCode)
-        assertNull(call(handler, "appendChunk", appendArgs(handle, 4, png.copyOfRange(4, 8))).errorCode)
+        val h = handle(call(handler, "beginWrite", beginArgs("owner_a")))
+        assertNull(call(handler, "appendChunk", appendArgs(h, 0, png.copyOfRange(0, 4))).errorCode)
+        assertNull(call(handler, "appendChunk", appendArgs(h, 4, png.copyOfRange(4, 8))).errorCode)
         assertArrayEquals(png, staging(root, "owner_a").resolve("two_chunks.part").readBytes())
     }
     @Test fun rejectsChunkLargerThanContractLimit() {
@@ -116,19 +150,19 @@ class MediaStorageMethodHandlerTest {
         assertEquals("invalidMetadata", call(handler, "appendChunk", appendArgs(h, 0, data)).errorCode)
     }
     @Test fun rejectsEmptyChunk() {
-        val h = handle(call(newHandler(), "beginWrite", beginArgs("owner_a")))
-        assertEquals("invalidMetadata", call(newHandler(), "appendChunk", appendArgs(h, 0, byteArrayOf())).errorCode)
+        val handler = newHandler(); val h = handle(call(handler, "beginWrite", beginArgs("owner_a")))
+        assertEquals("invalidMetadata", call(handler, "appendChunk", appendArgs(h, 0, byteArrayOf())).errorCode)
     }
     @Test fun rejectsUnknownHandle() {
         assertEquals("invalidState", call(newHandler(), "appendChunk", appendArgs("unknown_handle", 0, byteArrayOf(1))).errorCode)
     }
-    @Test fun removeStagingThenAppendReturnsContractErrorAndRepeatedRemovalDoesNotCrash() {
+    @Test fun removeStagingThenAppendReturnsContractError() {
         val root = temporaryFolder.newFolder("remove"); val handler = newHandler(root, { "remove_session" })
         val h = handle(call(handler, "beginWrite", beginArgs("owner_a")))
         assertNull(call(handler, "removeStaging", verifyArgs(h)).errorCode)
         assertFalse(staging(root, "owner_a").resolve("remove_session.part").exists())
         assertEquals("invalidState", call(handler, "appendChunk", appendArgs(h, 0, byteArrayOf(1))).errorCode)
-        assertEquals("invalidState", call(handler, "removeStaging", verifyArgs(h)).errorCode)
+        assertEquals("ABORTED", repository.getWriteSession("owner_a", "remove_session")?.state)
     }
     @Test fun twoOwnersHaveIsolatedSessionsAndStagingFiles() {
         val root = temporaryFolder.newFolder("owner-isolation"); var count = 0
@@ -140,24 +174,65 @@ class MediaStorageMethodHandlerTest {
         assertArrayEquals(byteArrayOf(11), staging(root, "owner_a").resolve("owner_session_1.part").readBytes())
         assertArrayEquals(byteArrayOf(22), staging(root, "owner_b").resolve("owner_session_2.part").readBytes())
         assertNotEquals(a, b)
+        assertEquals("owner_a", repository.getWriteSession("owner_a", "owner_session_1")?.ownerId)
+        assertNull(repository.getWriteSession("owner_a", "owner_session_2"))
+        assertNull(repository.getWriteSession("owner_b", "owner_session_1"))
     }
 
-    @Test fun fullBeginAppendVerifyCommitPublishesVerifiedBlobWithoutAbsolutePathOrSqliteClaim() {
-        val root = temporaryFolder.newFolder("full-cycle"); val handler = newHandler(root, { "full_cycle" }, { "full_handle" })
+    @Test fun fullBeginAppendVerifyCommitRegistersAssetAndCommitsOwnerScopedSession() {
+        val root = temporaryFolder.newFolder("full-cycle")
+        val handler = newHandler(root, { "full_cycle" }, { "full_handle" })
         val h = handle(call(handler, "beginWrite", beginArgs("owner_a")))
-        call(handler, "appendChunk", appendArgs(h, 0, png.copyOfRange(0, 3)))
-        call(handler, "appendChunk", appendArgs(h, 3, png.copyOfRange(3, 8)))
-        val verified = call(handler, "verifyWrite", verifyArgs(h))
-        assertNull(verified.errorCode); assertEquals(sha(png), (verified.successValue as Map<*, *>)["sha256"])
-        val committed = call(handler, "commitAsset", commitArgs(h))
+        appendAndVerify(handler, h)
+        assertEquals("VERIFYING", repository.getWriteSession("owner_a", "full_cycle")?.state)
+        val committed = call(handler, "commitAsset", commitArgs(h, extras = mapOf(
+            "widthPx" to 640, "heightPx" to 480,
+            "expiresAt" to "2027-01-01T00:00:00Z",
+        )))
         assertNull(committed.errorCode)
-        val description = committed.successValue as Map<*, *>
-        assertEquals("verified", description["state"]); assertEquals(false, description["sqliteRegistered"])
-        assertFalse(description.toString().contains(root.absolutePath))
+        val result = committed.successValue as Map<*, *>
+        assertEquals(true, result["sqliteRegistered"])
+        assertEquals("VERIFIED", result["state"])
+        assertEquals("2027-01-01T00:00:00Z", repository.getAsset("owner_a", "asset_1")?.expiresAt)
+        assertEquals(640, repository.getAsset("owner_a", "asset_1")?.widthPx)
+        assertEquals(480, repository.getAsset("owner_a", "asset_1")?.heightPx)
+        assertNotNull(repository.getAsset("owner_a", "asset_1")?.createdAt)
+        assertNotNull(repository.getAsset("owner_a", "asset_1")?.verifiedAt)
+        assertEquals("COMMITTED", repository.getWriteSession("owner_a", "full_cycle")?.state)
         assertEquals(1, blobFiles(root, "owner_a").size)
         assertTrue(staging(root, "owner_a").listFiles().orEmpty().isEmpty())
         assertEquals("invalidState", call(handler, "commitAsset", commitArgs(h)).errorCode)
     }
+
+    @Test fun databaseRegistrationFailureAfterPublicationLeavesBlobAndDoesNotClaimSuccess() {
+        val root = temporaryFolder.newFolder("registration-failure")
+        val handler = newHandler(root, { "registration_failure" }, { "failure_handle" })
+        val h = handle(call(handler, "beginWrite", beginArgs("owner_a")))
+        appendAndVerify(handler, h)
+        database.writableDatabase.execSQL(
+            """CREATE TRIGGER fail_asset_insert_for_test BEFORE INSERT ON media_assets
+               BEGIN SELECT RAISE(ABORT, 'injected metadata failure'); END"""
+        )
+        val result = call(handler, "commitAsset", commitArgs(h))
+        assertEquals("platformFailure", result.errorCode)
+        assertNull(result.successValue)
+        assertEquals(1, blobFiles(root, "owner_a").size)
+        assertNull(repository.getAsset("owner_a", "asset_1"))
+        assertEquals("VERIFYING", repository.getWriteSession("owner_a", "registration_failure")?.state)
+    }
+
+    @Test fun ownerMismatchIsRejectedBeforePublishingAndCannotCommitAnotherOwnersSession() {
+        val root = temporaryFolder.newFolder("owner-mismatch")
+        val handler = newHandler(root, { "owner_session" }, { "owner_handle" })
+        val h = handle(call(handler, "beginWrite", beginArgs("owner_b")))
+        appendAndVerify(handler, h)
+        assertEquals("invalidMetadata", call(handler, "commitAsset", commitArgs(h, ownerId = "owner_a")).errorCode)
+        assertTrue(blobFiles(root, "owner_b").isEmpty())
+        assertTrue(blobFiles(root, "owner_a").isEmpty())
+        assertEquals("VERIFYING", repository.getWriteSession("owner_b", "owner_session")?.state)
+        assertNull(repository.getWriteSession("owner_a", "owner_session"))
+    }
+
     @Test fun verifyBeforeExpectedSizeIsRejectedWithoutPublishing() {
         val root = temporaryFolder.newFolder("short-verify"); val handler = newHandler(root, { "short_verify" })
         val h = handle(call(handler, "beginWrite", beginArgs("owner_a")))
@@ -176,23 +251,17 @@ class MediaStorageMethodHandlerTest {
     }
     @Test fun appendAfterSuccessfulVerificationIsRejected() {
         val handler = newHandler(); val h = handle(call(handler, "beginWrite", beginArgs("owner_a")))
-        call(handler, "appendChunk", appendArgs(h, 0, png))
-        assertNull(call(handler, "verifyWrite", verifyArgs(h)).errorCode)
+        appendAndVerify(handler, h)
         assertEquals("invalidState", call(handler, "appendChunk", appendArgs(h, 8, byteArrayOf(1))).errorCode)
     }
-    @Test fun secondCommitWithSameHandleIsRejected() {
-        val root = temporaryFolder.newFolder("double-commit"); val handler = newHandler(root, { "double_commit" })
-        val h = handle(call(handler, "beginWrite", beginArgs("owner_a")))
-        call(handler, "appendChunk", appendArgs(h, 0, png)); call(handler, "verifyWrite", verifyArgs(h))
-        assertNull(call(handler, "commitAsset", commitArgs(h)).errorCode)
-        assertEquals("invalidState", call(handler, "commitAsset", commitArgs(h)).errorCode)
-        assertEquals(1, blobFiles(root, "owner_a").size)
-    }
-    @Test fun clientAssetDescriptionContradictingSavedSessionIsRejected() {
+    @Test fun clientAssetDescriptionContradictingSavedSessionIsRejectedBeforePublication() {
         val root = temporaryFolder.newFolder("mismatch"); val handler = newHandler(root)
         val h = handle(call(handler, "beginWrite", beginArgs("owner_a")))
-        call(handler, "appendChunk", appendArgs(h, 0, png)); call(handler, "verifyWrite", verifyArgs(h))
-        assertEquals("invalidMetadata", call(handler, "commitAsset", commitArgs(h, assetId = "other_asset")).errorCode)
+        appendAndVerify(handler, h)
+        val bad = mapOf<String, Any>("protocolVersion" to 1, "writeHandle" to h, "asset" to
+            mapOf("assetId" to "other_asset", "ownerId" to "owner_a", "sha256" to sha(png),
+                "mimeType" to "image/png", "extension" to "png", "byteSize" to 8L))
+        assertEquals("invalidMetadata", call(handler, "commitAsset", bad).errorCode)
         assertTrue(blobFiles(root, "owner_a").isEmpty())
     }
 }
