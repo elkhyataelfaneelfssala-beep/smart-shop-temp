@@ -158,7 +158,7 @@ class MediaRecoveryAuditor(
         const val CACHE_OWNERS_PATH = "media-cache/v1/owners"
         const val BLOBS_DIRECTORY = "blobs"
         const val COMMITTED = "COMMITTED"
-        val INCOMPLETE_STATES = setOf("OPEN", "VERIFYING")
+        val INCOMPLETE_STATES = setOf("OPEN", "VERIFYING", "ABORTED", "FAILED")
         val OWNER_PATTERN = Regex("^[A-Za-z0-9_-]{1,64}$")
     }
 }
