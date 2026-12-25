@@ -22,17 +22,18 @@ data class PublishedMediaBlob(
  * Filesystem primitives are injectable for local JVM tests. link() must be an atomic,
  * same-filesystem, no-replace hard-link operation and return false only for EEXIST.
  */
-internal interface AtomicMediaFileOperations {
+interface AtomicMediaFileOperations {
     @Throws(IOException::class)
     fun linkNoReplace(source: File, destination: File): Boolean
     @Throws(IOException::class)
     fun unlink(file: File)
     @Throws(IOException::class)
-    fun syncDirectory(directory: File)
+    /** Returns true only when directory fsync completed; false means unsupported. */
+    fun syncDirectory(directory: File): Boolean
 }
 
 /** Android implementation: link(2) is atomic and fails with EEXIST rather than replacing. */
-internal object AndroidAtomicMediaFileOperations : AtomicMediaFileOperations {
+object AndroidAtomicMediaFileOperations : AtomicMediaFileOperations {
     override fun linkNoReplace(source: File, destination: File): Boolean {
         try {
             Os.link(source.absolutePath, destination.absolutePath)
@@ -44,27 +45,27 @@ internal object AndroidAtomicMediaFileOperations : AtomicMediaFileOperations {
     }
 
     override fun unlink(file: File) {
-        try {
-            Os.unlink(file.absolutePath)
-        } catch (error: ErrnoException) {
-            throw IOException("Media unlink failed", error)
+        // File.delete() removes the directory entry itself (including a symlink), without
+        // following it. Check the result so a failed cleanup is never silently accepted.
+        if (!file.delete() && file.exists()) {
+            throw IOException("Media file deletion failed")
         }
     }
 
-    override fun syncDirectory(directory: File) {
+    override fun syncDirectory(directory: File): Boolean {
         var descriptor: java.io.FileDescriptor? = null
         try {
-            descriptor = Os.open(
-                directory.absolutePath,
-                OsConstants.O_RDONLY or OsConstants.O_DIRECTORY,
-                0
-            )
+            // O_RDONLY directory open is supported on Android API levels without O_DIRECTORY.
+            descriptor = Os.open(directory.absolutePath, OsConstants.O_RDONLY, 0)
             Os.fsync(descriptor)
+            return true
         } catch (error: ErrnoException) {
-            // Some Android filesystems do not support fsync on directory descriptors.
-            if (error.errno != OsConstants.EINVAL) {
-                throw IOException("Media directory synchronization failed", error)
+            // EINVAL/EBADF indicate that this filesystem/runtime does not support
+            // fsync on directory descriptors. Report unsupported, not successful.
+            if (error.errno == OsConstants.EINVAL || error.errno == OsConstants.EBADF) {
+                return false
             }
+            throw IOException("Media directory synchronization failed", error)
         } finally {
             if (descriptor != null) {
                 try { Os.close(descriptor) } catch (_: ErrnoException) { /* best effort */ }
