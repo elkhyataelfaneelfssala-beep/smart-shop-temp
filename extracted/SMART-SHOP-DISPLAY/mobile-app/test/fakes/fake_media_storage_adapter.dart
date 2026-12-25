@@ -116,6 +116,27 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
   }
 
   @override
+  Future<List<MediaAssetDescriptor>> listAssets(String ownerId) async =>
+      List<MediaAssetDescriptor>.unmodifiable(
+        _assets.values.where((asset) => asset.ownerId == ownerId),
+      );
+
+  @override
+  Future<ResolvedMediaAsset> resolveAsset(String ownerId, String assetId) async {
+    final asset = _assets[assetId];
+    if (asset == null) {
+      throw const MediaStorageException(code: MediaStorageErrorCode.assetNotFound, message: 'Media asset was not found.');
+    }
+    if (asset.ownerId != ownerId) {
+      throw const MediaStorageException(code: MediaStorageErrorCode.assetOwnerMismatch, message: 'Media asset belongs to another owner.');
+    }
+    if (asset.state == MediaAssetState.error) {
+      throw const MediaStorageException(code: MediaStorageErrorCode.assetInErrorState, message: 'Media asset is in ERROR state.');
+    }
+    return ResolvedMediaAsset(asset: asset, filePath: '/fake/' + asset.assetId);
+  }
+
+  @override
   Future<MediaReadHandle> openAsset(String assetId) async {
     final asset = _assets[assetId];
     if (asset == null) {
