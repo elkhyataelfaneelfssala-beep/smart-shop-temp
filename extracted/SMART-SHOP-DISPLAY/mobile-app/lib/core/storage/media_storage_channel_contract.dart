@@ -118,8 +118,16 @@ abstract final class MediaStorageChannelContract {
       final utcIso8601 = RegExp(
         r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$',
       );
-      if (!utcIso8601.hasMatch(expiresAt) ||
-          DateTime.tryParse(expiresAt) == null) {
+      final match = utcIso8601.firstMatch(expiresAt);
+      final parsed = DateTime.tryParse(expiresAt);
+      final validCalendarDate = match != null && parsed != null &&
+          parsed.year == int.parse(match[1]!) &&
+          parsed.month == int.parse(match[2]!) &&
+          parsed.day == int.parse(match[3]!) &&
+          parsed.hour == int.parse(match[4]!) &&
+          parsed.minute == int.parse(match[5]!) &&
+          parsed.second == int.parse(match[6]!);
+      if (!validCalendarDate) {
         throw ArgumentError.value(
           expiresAt, expiresAtKey, 'Expiry must be a valid ISO-8601 UTC timestamp ending in Z',
         );
