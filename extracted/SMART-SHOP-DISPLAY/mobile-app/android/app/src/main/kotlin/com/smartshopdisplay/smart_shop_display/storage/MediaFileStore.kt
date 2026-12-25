@@ -1,18 +1,89 @@
 package com.smartshopdisplay.smart_shop_display.storage
 
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
 
+/** Opaque, owner-relative result of a verified content-addressed publication. */
+data class PublishedMediaBlob(
+    val sha256: String,
+    val byteSize: Long,
+    val mimeType: String,
+    val extension: String,
+    val relativePath: String,
+    val reusedExisting: Boolean,
+)
+
 /**
- * Creates owner-isolated staging files using exclusive creation. It does not publish,
- * verify, rename, or move completed assets into the permanent blobs directory.
+ * Filesystem primitives are injectable for local JVM tests. link() must be an atomic,
+ * same-filesystem, no-replace hard-link operation and return false only for EEXIST.
+ */
+internal interface AtomicMediaFileOperations {
+    @Throws(IOException::class)
+    fun linkNoReplace(source: File, destination: File): Boolean
+    @Throws(IOException::class)
+    fun unlink(file: File)
+    @Throws(IOException::class)
+    fun syncDirectory(directory: File)
+}
+
+/** Android implementation: link(2) is atomic and fails with EEXIST rather than replacing. */
+internal object AndroidAtomicMediaFileOperations : AtomicMediaFileOperations {
+    override fun linkNoReplace(source: File, destination: File): Boolean {
+        try {
+            Os.link(source.absolutePath, destination.absolutePath)
+            return true
+        } catch (error: ErrnoException) {
+            if (error.errno == OsConstants.EEXIST) return false
+            throw IOException("Atomic media placement failed", error)
+        }
+    }
+
+    override fun unlink(file: File) {
+        try {
+            Os.unlink(file.absolutePath)
+        } catch (error: ErrnoException) {
+            throw IOException("Media unlink failed", error)
+        }
+    }
+
+    override fun syncDirectory(directory: File) {
+        var descriptor: java.io.FileDescriptor? = null
+        try {
+            descriptor = Os.open(
+                directory.absolutePath,
+                OsConstants.O_RDONLY or OsConstants.O_DIRECTORY,
+                0
+            )
+            Os.fsync(descriptor)
+        } catch (error: ErrnoException) {
+            // Some Android filesystems do not support fsync on directory descriptors.
+            if (error.errno != OsConstants.EINVAL) {
+                throw IOException("Media directory synchronization failed", error)
+            }
+        } finally {
+            if (descriptor != null) {
+                try { Os.close(descriptor) } catch (_: ErrnoException) { /* best effort */ }
+            }
+        }
+    }
+}
+
+/**
+ * Creates owner-isolated staging files and publishes only fully verified, synchronized
+ * payloads into content-addressed blobs. Final placement uses same-filesystem hard links
+ * (atomic and no-replace); staging and blobs share the documented owner cache volume.
  */
 class MediaFileStore(
     private val appPrivateRoot: File,
     private val maxBytes: Long = MediaSha256Verifier.MAX_MEDIA_BYTES,
     private val sessionIdGenerator: () -> String = { UUID.randomUUID().toString() },
+    private val fileOperations: AtomicMediaFileOperations = AndroidAtomicMediaFileOperations,
+    private val verifier: MediaSha256Verifier = MediaSha256Verifier(maxBytes),
 ) {
     init { require(maxBytes > 0L) { "maxBytes must be positive" } }
 
@@ -42,12 +113,168 @@ class MediaFileStore(
             if (!file.createNewFile()) {
                 throw MediaStorageException(MediaStorageException.Reason.SESSION_ALREADY_EXISTS)
             }
-            return MediaWriteSession(id, expectedBytes, file, FileOutputStream(file, false), maxBytes)
+            return MediaWriteSession(
+                id, ownerNamespace, expectedBytes, file, FileOutputStream(file, false), maxBytes
+            )
         } catch (error: MediaStorageException) {
             throw error
         } catch (_: IOException) {
             if (file.exists()) file.delete()
             throw MediaStorageException(MediaStorageException.Reason.WRITE_FAILED)
+        }
+    }
+
+    /**
+     * Durably closes, verifies and atomically publishes a completed session. A failed
+     * candidate is moved into owner quarantine when possible; it is never exposed in blobs.
+     */
+    @Synchronized
+    fun publish(
+        session: MediaWriteSession,
+        expectedSha256: String,
+        mimeType: String,
+        extension: String,
+    ): PublishedMediaBlob {
+        session.prepareForPublish()
+        val owner = ownerDirectory(session.ownerNamespace)
+        val stagingDirectory = safeChildDirectory(owner, "staging")
+        val blobsDirectory = safeChildDirectory(owner, "blobs")
+        val quarantineDirectory = safeChildDirectory(owner, "quarantine")
+
+        val verified = try {
+            verifier.verify(
+                session.stagingFile,
+                session.expectedBytes,
+                expectedSha256,
+                mimeType,
+                extension
+            )
+        } catch (error: MediaStorageException) {
+            quarantineStaging(session, quarantineDirectory, error.reason)
+            throw error
+        }
+
+        val shard = safeChildDirectory(blobsDirectory, verified.sha256.take(2))
+        val finalFile = File(shard, "${verified.sha256}.${verified.extension}")
+        ensureDirectChild(shard, finalFile)
+
+        try {
+            val created = fileOperations.linkNoReplace(session.stagingFile, finalFile)
+            if (!created) {
+                // Never trust a matching filename: verify the existing bytes in full.
+                try {
+                    verifier.verify(
+                        finalFile,
+                        session.expectedBytes,
+                        verified.sha256,
+                        verified.mimeType,
+                        verified.extension
+                    )
+                } catch (error: MediaStorageException) {
+                    quarantineStaging(session, quarantineDirectory, MediaStorageException.Reason.BLOB_CONFLICT)
+                    throw MediaStorageException(MediaStorageException.Reason.BLOB_CONFLICT, error)
+                }
+                fileOperations.unlink(session.stagingFile)
+                fileOperations.syncDirectory(stagingDirectory)
+                return publishedResult(verified, session.ownerNamespace, reused = true)
+            }
+
+            try {
+                fileOperations.syncDirectory(shard)
+            } catch (error: IOException) {
+                // Roll back the just-created final name; payload itself was verified.
+                try {
+                    fileOperations.unlink(finalFile)
+                    fileOperations.syncDirectory(shard)
+                } catch (rollback: IOException) {
+                    error.addSuppressed(rollback)
+                }
+                quarantineStaging(session, quarantineDirectory, MediaStorageException.Reason.PUBLISH_FAILED)
+                throw MediaStorageException(MediaStorageException.Reason.PUBLISH_FAILED, error)
+            }
+
+            // The final hard link is already durable. Removing staging cannot expose
+            // partial content; if cleanup fails, recovery can safely remove the extra link.
+            try {
+                fileOperations.unlink(session.stagingFile)
+                fileOperations.syncDirectory(stagingDirectory)
+            } catch (error: IOException) {
+                throw MediaStorageException(MediaStorageException.Reason.PUBLISH_FAILED, error)
+            }
+            return publishedResult(verified, session.ownerNamespace, reused = false)
+        } catch (error: MediaStorageException) {
+            throw error
+        } catch (error: IOException) {
+            quarantineStaging(session, quarantineDirectory, MediaStorageException.Reason.PUBLISH_FAILED)
+            throw MediaStorageException(MediaStorageException.Reason.PUBLISH_FAILED, error)
+        }
+    }
+
+    private fun publishedResult(
+        verified: MediaSha256Verifier.VerificationResult,
+        ownerNamespace: String,
+        reused: Boolean,
+    ) = PublishedMediaBlob(
+        sha256 = verified.sha256,
+        byteSize = verified.byteSize,
+        mimeType = verified.mimeType,
+        extension = verified.extension,
+        relativePath = "media-cache/v1/owners/$ownerNamespace/blobs/${verified.sha256.take(2)}/${verified.sha256}.${verified.extension}",
+        reusedExisting = reused
+    )
+
+    private fun ownerDirectory(ownerNamespace: String): File {
+        MediaCachePaths(appPrivateRoot).ensureOwnerLayout(ownerNamespace)
+        val root = appPrivateRoot.canonicalFile
+        val owner = File(root, "media-cache/v1/owners/$ownerNamespace").canonicalFile
+        val prefix = root.path.trimEnd(File.separatorChar) + File.separator
+        if (!owner.path.startsWith(prefix)) {
+            throw MediaStorageException(MediaStorageException.Reason.SYMLINK_NOT_ALLOWED)
+        }
+        return owner
+    }
+
+    private fun safeChildDirectory(parent: File, name: String): File {
+        if (!SESSION_ID_PATTERN.matches(name)) {
+            throw MediaStorageException(MediaStorageException.Reason.PATH_TRAVERSAL)
+        }
+        val child = File(parent, name)
+        if (!child.exists() && !child.mkdir() && !child.isDirectory) {
+            throw MediaStorageException(MediaStorageException.Reason.DIRECTORY_CREATION_FAILED)
+        }
+        if (!child.isDirectory || child.canonicalFile != child.absoluteFile.canonicalFile) {
+            throw MediaStorageException(MediaStorageException.Reason.SYMLINK_NOT_ALLOWED)
+        }
+        val prefix = parent.canonicalPath.trimEnd(File.separatorChar) + File.separator
+        if (!child.canonicalPath.startsWith(prefix)) {
+            throw MediaStorageException(MediaStorageException.Reason.SYMLINK_NOT_ALLOWED)
+        }
+        return child.canonicalFile
+    }
+
+    private fun ensureDirectChild(parent: File, child: File) {
+        val prefix = parent.canonicalPath.trimEnd(File.separatorChar) + File.separator
+        if (!child.absolutePath.startsWith(prefix) || child.name.contains('/') || child.name.contains('\\')) {
+            throw MediaStorageException(MediaStorageException.Reason.PATH_TRAVERSAL)
+        }
+    }
+
+    private fun quarantineStaging(
+        session: MediaWriteSession,
+        quarantineDirectory: File,
+        reason: MediaStorageException.Reason,
+    ) {
+        val suffix = reason.name.lowercase(java.util.Locale.ROOT)
+        val target = File(quarantineDirectory, "${session.sessionId}.$suffix")
+        try {
+            val moved = fileOperations.linkNoReplace(session.stagingFile, target)
+            if (moved) {
+                fileOperations.syncDirectory(quarantineDirectory)
+                fileOperations.unlink(session.stagingFile)
+                fileOperations.syncDirectory(File(session.stagingFile.parentFile, "."))
+            }
+        } catch (_: IOException) {
+            // Preserve staging for a later recovery attempt if quarantine cannot be made safe.
         }
     }
 
