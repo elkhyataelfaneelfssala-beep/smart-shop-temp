@@ -157,6 +157,10 @@ class MediaFileStore(
         val shard = safeChildDirectory(blobsDirectory, verified.sha256.take(2))
         val finalFile = File(shard, "${verified.sha256}.${verified.extension}")
         ensureDirectChild(shard, finalFile)
+        if (finalFile.exists() && finalFile.canonicalPath != finalFile.absolutePath) {
+            quarantineStaging(session, quarantineDirectory, MediaStorageException.Reason.BLOB_CONFLICT)
+            throw MediaStorageException(MediaStorageException.Reason.BLOB_CONFLICT)
+        }
 
         try {
             val created = fileOperations.linkNoReplace(session.stagingFile, finalFile)
@@ -238,11 +242,11 @@ class MediaFileStore(
         if (!SESSION_ID_PATTERN.matches(name)) {
             throw MediaStorageException(MediaStorageException.Reason.PATH_TRAVERSAL)
         }
-        val child = File(parent, name)
+        val child = File(parent, name).absoluteFile
         if (!child.exists() && !child.mkdir() && !child.isDirectory) {
             throw MediaStorageException(MediaStorageException.Reason.DIRECTORY_CREATION_FAILED)
         }
-        if (!child.isDirectory || child.canonicalFile != child.absoluteFile.canonicalFile) {
+        if (!child.isDirectory || child.canonicalPath != child.path) {
             throw MediaStorageException(MediaStorageException.Reason.SYMLINK_NOT_ALLOWED)
         }
         val prefix = parent.canonicalPath.trimEnd(File.separatorChar) + File.separator
