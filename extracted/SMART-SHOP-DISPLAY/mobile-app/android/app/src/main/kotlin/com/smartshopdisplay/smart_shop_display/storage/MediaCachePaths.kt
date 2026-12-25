@@ -1,7 +1,6 @@
 package com.smartshopdisplay.smart_shop_display.storage
 
 import java.io.File
-import java.nio.file.Files
 
 /**
  * Creates the documented app-private cache layout. The root is normally Context.filesDir.
@@ -10,7 +9,8 @@ import java.nio.file.Files
 class MediaCachePaths(private val appPrivateRoot: File) {
     fun ensureOwnerLayout(ownerNamespace: String) {
         validateOwnerNamespace(ownerNamespace)
-        val root = appPrivateRoot.absoluteFile
+        // Canonicalize the trusted app-private root once, then build only single-segment children.
+        val root = appPrivateRoot.canonicalFile
         ensureDirectory(root, root)
         val mediaCache = child(root, "media-cache", root)
         val version = child(mediaCache, "v1", root)
@@ -40,15 +40,18 @@ class MediaCachePaths(private val appPrivateRoot: File) {
     }
 
     private fun ensureDirectory(directory: File, root: File) {
-        if (directory.exists() && Files.isSymbolicLink(directory.toPath())) {
+        val expectedPath = directory.absoluteFile.path
+        if (directory.exists() && directory.canonicalFile.path != expectedPath) {
+            // A canonical-path change indicates a symlink in this path segment.
             throw MediaStorageException(MediaStorageException.Reason.SYMLINK_NOT_ALLOWED)
         }
         if (!directory.exists() && !directory.mkdir() && !directory.isDirectory) {
             throw MediaStorageException(MediaStorageException.Reason.DIRECTORY_CREATION_FAILED)
         }
-        if (!directory.isDirectory || Files.isSymbolicLink(directory.toPath())) {
+        if (!directory.isDirectory || directory.canonicalFile.path != expectedPath) {
             throw MediaStorageException(MediaStorageException.Reason.SYMLINK_NOT_ALLOWED)
         }
+
         val canonicalRoot = root.canonicalFile
         val canonicalDirectory = directory.canonicalFile
         val rootPrefix = canonicalRoot.path.trimEnd(File.separatorChar) + File.separator
