@@ -17,6 +17,8 @@ abstract final class MediaStorageChannelContract {
   static const String verifyWrite = 'verifyWrite';
   static const String commitAsset = 'commitAsset';
   static const String removeStaging = 'removeStaging';
+  static const String listAssets = 'listAssets';
+  static const String resolveAsset = 'resolveAsset';
 
   static const String protocolVersionKey = 'protocolVersion';
   static const String ownerNamespaceKey = 'ownerNamespace';
@@ -29,6 +31,7 @@ abstract final class MediaStorageChannelContract {
   static const String offsetKey = 'offset';
   static const String bytesKey = 'bytes';
   static const String assetKey = 'asset';
+  static const String ownerIdKey = 'ownerId';
 
   static const String durationMsKey = 'durationMs';
   static const String widthPxKey = 'widthPx';
@@ -57,6 +60,8 @@ abstract final class MediaStorageChannelContract {
     verifyWrite: {protocolVersionKey, writeHandleKey},
     commitAsset: {protocolVersionKey, writeHandleKey, assetKey},
     removeStaging: {protocolVersionKey, writeHandleKey},
+    listAssets: {protocolVersionKey, ownerIdKey},
+    resolveAsset: {protocolVersionKey, ownerIdKey, assetIdKey},
   };
 
   /// Asset description keys accepted by commitAsset. Server/native-generated
@@ -143,6 +148,9 @@ abstract final class MediaStorageChannelContract {
     MediaStorageErrorCode.invalidPath: 'invalidPath',
     MediaStorageErrorCode.invalidMetadata: 'invalidMetadata',
     MediaStorageErrorCode.assetNotFound: 'assetNotFound',
+    MediaStorageErrorCode.assetOwnerMismatch: 'assetOwnerMismatch',
+    MediaStorageErrorCode.assetFileMissing: 'assetFileMissing',
+    MediaStorageErrorCode.assetInErrorState: 'assetInErrorState',
     MediaStorageErrorCode.assetInUse: 'assetInUse',
     MediaStorageErrorCode.integrityCheckFailed: 'integrityCheckFailed',
     MediaStorageErrorCode.sessionNotFound: 'sessionNotFound',
