@@ -162,9 +162,12 @@ internal class MediaOrphanBlobCleaner(
             ownersDirectory.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name }
                 .orEmpty().forEach { ownerDirectory ->
                     if (!ownerDirectory.name.matches(OWNER_PATTERN)) return@forEach
-                    val blobsDirectory = File(ownerDirectory, BLOBS_DIRECTORY).canonicalFile
+                    val canonicalOwner = ownerDirectory.canonicalFile
+                    // Do not follow an owner-directory symlink outside the cache namespace.
+                    if (!isInside(ownersDirectory, canonicalOwner)) return@forEach
+                    val blobsDirectory = File(canonicalOwner, BLOBS_DIRECTORY).canonicalFile
                     if (!blobsDirectory.exists() || !blobsDirectory.isDirectory) return@forEach
-                    if (!isInside(ownerDirectory.canonicalFile, blobsDirectory)) return@forEach
+                    if (!isInside(canonicalOwner, blobsDirectory)) return@forEach
 
                     blobsDirectory.walkTopDown().filter { it.isFile }.forEach { file ->
                         val canonical = file.canonicalFile
