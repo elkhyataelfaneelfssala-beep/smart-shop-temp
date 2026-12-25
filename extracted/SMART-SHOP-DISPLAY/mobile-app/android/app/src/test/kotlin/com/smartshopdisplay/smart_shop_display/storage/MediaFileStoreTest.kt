@@ -297,6 +297,26 @@ class MediaFileStoreTest {
         assertFalse(published.toString().contains(root.absolutePath))
     }
 
+    @Test fun signatureMismatchNeverPublishesFinalBlob() {
+        val root = temporaryFolder.newFolder("publish-bad-signature")
+        val store = createStore(root, "bad_signature")
+        val session = store.beginWrite("owner_a", pngBytes.size.toLong())
+        session.append(0, pngBytes)
+        val expectedHash = sha256(pngBytes)
+
+        expect(MediaStorageException.Reason.SIGNATURE_MISMATCH) {
+            store.publish(session, expectedHash, "video/mp4", ".mp4")
+        }
+
+        assertFalse(File(
+            root,
+            "media-cache/v1/owners/owner_a/blobs/${expectedHash.take(2)}/$expectedHash.mp4"
+        ).exists())
+        assertFalse(staged(root, "owner_a", "bad_signature").exists())
+        assertTrue(File(root, "media-cache/v1/owners/owner_a/quarantine").listFiles()
+            .orEmpty().any { it.name.startsWith("bad_signature.") })
+    }
+
     private fun expect(reason: MediaStorageException.Reason, block: () -> Unit): MediaStorageException {
         try { block(); throw AssertionError("Expected $reason") }
         catch (error: MediaStorageException) {
