@@ -4,6 +4,7 @@ import android.os.StatFs
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.time.Instant
 import java.util.UUID
 
 fun interface MediaStorageInfoProvider { fun resolve(): Map<String, Any?> }
@@ -38,6 +39,7 @@ private data class ActiveMediaWrite(
 class MediaStorageMethodHandler(
     private val storageInfoProvider: MediaStorageInfoProvider,
     private val mediaFileStore: MediaFileStore,
+    private val metadataRepository: MediaMetadataRepository,
     private val verifier: MediaSha256Verifier = MediaSha256Verifier(),
     private val handleGenerator: () -> String = { UUID.randomUUID().toString() },
 ) : MethodChannel.MethodCallHandler {
@@ -86,6 +88,25 @@ class MediaStorageMethodHandler(
             session.cancel()
             throw MediaStorageException(MediaStorageException.Reason.INVALID_SESSION_ID)
         }
+
+        val createdAt = Instant.now().toString()
+        try {
+            metadataRepository.registerOwner(owner, createdAt)
+            metadataRepository.createWriteSession(
+                ownerId = owner,
+                writeSessionId = session.sessionId,
+                assetId = assetId,
+                stagingRelativePath = stagingRelativePath(owner, session.sessionId),
+                createdAt = createdAt,
+                expectedSha256 = expectedSha256,
+                expectedByteSize = expectedBytes,
+            )
+        } catch (error: Exception) {
+            // A failed durable registration must not leave an untracked open staging file.
+            try { session.cancel() } catch (_: Exception) { /* best-effort pre-publication cleanup */ }
+            throw error
+        }
+
         sessions[handle] = ActiveMediaWrite(handle, owner, assetId, expectedBytes,
             expectedSha256, mimeType, extension, session)
         return mapOf("writeHandle" to handle, "assetId" to assetId, "expectedBytes" to expectedBytes)
@@ -112,6 +133,13 @@ class MediaStorageMethodHandler(
             active.session.flushAndSync()
             val verified = verifier.verify(active.session.stagingFile, active.expectedBytes,
                 active.expectedSha256, active.mimeType, active.extension)
+            metadataRepository.updateWriteSession(
+                ownerId = active.ownerNamespace,
+                writeSessionId = active.session.sessionId,
+                state = "VERIFYING",
+                actualByteSize = verified.byteSize,
+                updatedAt = Instant.now().toString(),
+            )
             active.verified = true
             return mapOf("sha256" to verified.sha256, "byteSize" to verified.byteSize,
                 "mimeType" to verified.mimeType)
@@ -126,55 +154,136 @@ class MediaStorageMethodHandler(
         validateMethodArguments(MediaStorageChannelContract.METHOD_COMMIT_ASSET, args)
         val handle = args[MediaStorageChannelContract.KEY_WRITE_HANDLE] as String
         val active = requireSession(handle)
-        validateAssetDescription(args[MediaStorageChannelContract.KEY_ASSET] as Map<*, *>, active)
+        val description = args[MediaStorageChannelContract.KEY_ASSET] as Map<*, *>
+        val metadata = validateAssetDescription(description, active)
         if (!active.verified) throw MediaStorageException(MediaStorageException.Reason.INVALID_EXPECTED_METADATA)
-        try {
-            // MediaFileStore.publish performs the authoritative full verification again
-            // immediately before its atomic, no-replace content-addressed publication.
-            val published = mediaFileStore.publish(active.session, active.expectedSha256,
+
+        // Publication deliberately precedes SQLite registration. Once this returns, a
+        // metadata failure leaves the immutable blob in place for a later Recovery phase.
+        val published = try {
+            mediaFileStore.publish(active.session, active.expectedSha256,
                 active.mimeType, active.extension)
-            sessions.remove(handle)
-            return mapOf(
-                "assetId" to active.assetId,
-                "ownerId" to active.ownerNamespace,
-                "sha256" to published.sha256,
-                "byteSize" to published.byteSize,
-                "mimeType" to published.mimeType,
-                "extension" to published.extension.removePrefix("."),
-                "relativePath" to published.relativePath,
-                "state" to "verified",
-                "reusedExisting" to published.reusedExisting,
-                "sqliteRegistered" to false,
-            )
-        } catch (error: MediaStorageException) {
-            // MediaFileStore owns staging/quarantine rollback semantics. The opaque handle
-            // is retired even when publication fails; recovery remains a later phase.
+        } catch (error: Exception) {
             sessions.remove(handle)
             throw error
         }
+
+        val createdAt = Instant.now().toString()
+        val verifiedAt = Instant.now().toString()
+        val record = try {
+            metadataRepository.commitAsset(
+                ownerId = active.ownerNamespace,
+                writeSessionId = active.session.sessionId,
+                blob = BlobMetadata(
+                    sha256 = published.sha256,
+                    byteSize = published.byteSize,
+                    relativePath = published.relativePath,
+                    createdAt = createdAt,
+                    verifiedAt = verifiedAt,
+                ),
+                asset = AssetMetadata(
+                    assetId = active.assetId,
+                    sha256 = published.sha256,
+                    mimeType = published.mimeType,
+                    extension = published.extension.removePrefix("."),
+                    byteSize = published.byteSize,
+                    durationMs = metadata.durationMs,
+                    widthPx = metadata.widthPx,
+                    heightPx = metadata.heightPx,
+                    expiresAt = metadata.expiresAt,
+                    createdAt = createdAt,
+                    verifiedAt = verifiedAt,
+                ),
+            )
+        } catch (error: Exception) {
+            // Do not unlink or quarantine the published blob. The VERIFYING write-session
+            // row and unregistered content-addressed blob are intentionally left for Recovery.
+            sessions.remove(handle)
+            throw error
+        }
+
+        sessions.remove(handle)
+        return mapOf(
+            "assetId" to record.assetId,
+            "ownerId" to record.ownerId,
+            "sha256" to record.sha256,
+            "byteSize" to record.byteSize,
+            "mimeType" to record.mimeType,
+            "extension" to record.extension,
+            "relativePath" to record.blobRelativePath,
+            "state" to record.state,
+            "reusedExisting" to published.reusedExisting,
+            "sqliteRegistered" to true,
+            "createdAt" to record.createdAt,
+            "verifiedAt" to (record.verifiedAt ?: verifiedAt),
+        )
     }
 
-    private fun validateAssetDescription(asset: Map<*, *>, active: ActiveMediaWrite) {
-        fun string(key: String): String {
-            val value = asset[key] as? String ?: invalidArguments()
-            return value
+    private data class CommitMetadata(
+        val durationMs: Long?,
+        val widthPx: Int?,
+        val heightPx: Int?,
+        val expiresAt: String?,
+    )
+
+    private fun validateAssetDescription(
+        asset: Map<*, *>,
+        active: ActiveMediaWrite,
+    ): CommitMetadata {
+        val required = setOf("assetId", "ownerId", "sha256", "mimeType", "extension", "byteSize")
+        val allowed = required + MediaStorageChannelContract.OPTIONAL_ASSET_METADATA_KEYS
+        val keys = asset.keys.filterIsInstance<String>().toSet()
+        if (asset.keys.size != keys.size || !keys.containsAll(required) || !allowed.containsAll(keys)) {
+            invalidArguments()
         }
+
+        fun string(key: String): String = asset[key] as? String ?: invalidArguments()
+        fun optionalInteger(key: String): Long? {
+            val value = asset[key] ?: return null
+            val number = value as? Number ?: invalidArguments()
+            val longValue = number.toLong()
+            if (number.toDouble() != longValue.toDouble()) invalidArguments()
+            return longValue
+        }
+
         val assetId = string("assetId")
         val ownerId = string("ownerId")
         val sha = string("sha256")
         val mime = string("mimeType")
         val extension = string("extension").removePrefix(".")
         val size = asset["byteSize"] as? Number ?: invalidArguments()
-        val state = string("state")
+        val sizeLong = size.toLong()
         if (assetId != active.assetId || ownerId != active.ownerNamespace ||
             !sha.equals(active.expectedSha256, ignoreCase = true) ||
             mime != active.mimeType || !extension.equals(active.extension.removePrefix("."), true) ||
-            size.toLong() != active.expectedBytes || size.toDouble() != size.toLong().toDouble() ||
-            state != "verified"
+            sizeLong != active.expectedBytes || size.toDouble() != sizeLong.toDouble()
         ) invalidArguments()
-        // Client-supplied paths/timestamps/duration are descriptive only. They are never
-        // used for publication; the returned path comes solely from MediaFileStore.
+
+        val duration = optionalInteger(MediaStorageChannelContract.KEY_DURATION_MS)
+        val widthLong = optionalInteger(MediaStorageChannelContract.KEY_WIDTH_PX)
+        val heightLong = optionalInteger(MediaStorageChannelContract.KEY_HEIGHT_PX)
+        if (widthLong != null && widthLong !in 1L..Int.MAX_VALUE.toLong()) invalidArguments()
+        if (heightLong != null && heightLong !in 1L..Int.MAX_VALUE.toLong()) invalidArguments()
+        val width = widthLong?.toInt()
+        val height = heightLong?.toInt()
+        val expiry = asset[MediaStorageChannelContract.KEY_EXPIRES_AT]?.let { it as? String ?: invalidArguments() }
+
+        try {
+            MediaStorageChannelContract.validateCommitAssetMetadata(
+                mimeType = mime,
+                durationMs = duration,
+                widthPx = width,
+                heightPx = height,
+                expiresAt = expiry,
+            )
+        } catch (_: IllegalArgumentException) {
+            invalidArguments()
+        }
+        return CommitMetadata(duration, width, height, expiry)
     }
+
+    private fun stagingRelativePath(owner: String, sessionId: String) =
+        "media-cache/v1/owners/$owner/staging/$sessionId.part"
 
     private fun requireSession(handle: String): ActiveMediaWrite =
         sessions[handle] ?: throw MediaStorageException(MediaStorageException.Reason.SESSION_CLOSED)
@@ -184,6 +293,13 @@ class MediaStorageMethodHandler(
         val handle = args[MediaStorageChannelContract.KEY_WRITE_HANDLE] as String
         val active = requireSession(handle)
         active.session.cancel()
+        metadataRepository.updateWriteSession(
+            ownerId = active.ownerNamespace,
+            writeSessionId = active.session.sessionId,
+            state = "ABORTED",
+            actualByteSize = active.session.bytesWritten,
+            updatedAt = Instant.now().toString(),
+        )
         sessions.remove(handle)
     }
 
@@ -209,7 +325,7 @@ class MediaStorageMethodHandler(
             return longValue
         }
         when (method) {
-            MediaStorageChannelContract.METHOD_BEGIN_WRITE -> {
+            MediaStorageMethodHandlerMethodNames.BEGIN_WRITE -> {
                 val owner = requiredString(MediaStorageChannelContract.KEY_OWNER_NAMESPACE)
                 if (!OWNER_NAMESPACE.matches(owner)) invalidArguments()
                 requiredString(MediaStorageChannelContract.KEY_ASSET_ID)
@@ -237,6 +353,10 @@ class MediaStorageMethodHandler(
 
     private fun invalidArguments(): Nothing =
         throw MediaStorageException(MediaStorageException.Reason.INVALID_EXPECTED_METADATA)
+
+    private object MediaStorageMethodHandlerMethodNames {
+        const val BEGIN_WRITE = "beginWrite"
+    }
 
     private companion object {
         val OWNER_NAMESPACE = Regex("^[A-Za-z0-9_-]{1,64}$")
