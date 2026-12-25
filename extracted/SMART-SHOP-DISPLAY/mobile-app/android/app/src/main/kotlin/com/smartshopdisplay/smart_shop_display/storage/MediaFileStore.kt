@@ -162,7 +162,7 @@ class MediaFileStore(
         }
 
         val shard = safeChildDirectory(blobsDirectory, verified.sha256.take(2))
-        val finalFile = File(shard, "${verified.sha256}.${verified.extension}")
+        val finalFile = File(shard, "${verified.sha256}${verified.extension}")
         ensureDirectChild(shard, finalFile)
         if (finalFile.exists() && finalFile.canonicalPath != finalFile.absolutePath) {
             quarantineStaging(session, quarantineDirectory, MediaStorageException.Reason.BLOB_CONFLICT)
@@ -230,7 +230,7 @@ class MediaFileStore(
         byteSize = verified.byteSize,
         mimeType = verified.mimeType,
         extension = verified.extension,
-        relativePath = "media-cache/v1/owners/$ownerNamespace/blobs/${verified.sha256.take(2)}/${verified.sha256}.${verified.extension}",
+        relativePath = "media-cache/v1/owners/$ownerNamespace/blobs/${verified.sha256.take(2)}/${verified.sha256}${verified.extension}",
         reusedExisting = reused
     )
 
