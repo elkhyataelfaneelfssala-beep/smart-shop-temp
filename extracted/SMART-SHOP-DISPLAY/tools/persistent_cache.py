@@ -118,7 +118,13 @@ class PersistentCache:
                   (owner, asset.asset_id, asset.mime_type, asset.extension, asset.size_bytes,
                    asset.sha256.lower(), asset.width, asset.height, asset.duration_seconds,
                    expires, MediaState.VERIFIED.value, str(target), self._clock))
-                self._enforce_quota(owner)
+                # Never evict the incoming asset to satisfy its own put().
+                self._quota_incoming_asset_id = asset.asset_id
+                try:
+                    self._enforce_quota(owner)
+                finally:
+                    del self._quota_incoming_asset_id
+            self._finish_unlinks()
         except Exception:
             if created and target.exists():
                 refs = self.db.execute("SELECT COUNT(*) n FROM assets WHERE blob_path=?",
@@ -172,9 +178,11 @@ class PersistentCache:
             return
         active = {r["asset_id"] for r in self.db.execute(
             "SELECT asset_id FROM assets WHERE state=?", (MediaState.ACTIVE.value,))}
-        rows = self.db.execute("""SELECT * FROM assets WHERE state<>?
+        rows = self.db.execute("""SELECT * FROM assets
+            WHERE state<>? AND NOT (owner_id=? AND asset_id=?)
             ORDER BY CASE WHEN state=? THEN 0 ELSE 1 END, last_used ASC""",
-            (MediaState.ACTIVE.value, MediaState.EXPIRED.value)).fetchall()
+            (MediaState.ACTIVE.value, owner, self._quota_incoming_asset_id,
+             MediaState.EXPIRED.value)).fetchall()
         selected = []
         for row in rows:
             if total <= self.quota_bytes:
@@ -189,7 +197,6 @@ class PersistentCache:
         for row in selected:
             self.db.execute("DELETE FROM assets WHERE owner_id=? AND asset_id=?",
                             (row["owner_id"], row["asset_id"]))
-        self.db.flush if False else None
         # Caller transaction commits metadata; payloads are removed only afterwards.
         self._pending_unlinks = getattr(self, "_pending_unlinks", []) + paths
 
