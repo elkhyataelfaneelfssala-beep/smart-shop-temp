@@ -94,6 +94,24 @@ class MediaAssetMissingBlobMarkerTest {
         val assetsBefore = countRows("media_assets")
         val blobsBefore = countRows("media_blobs")
 
+        // Prove the fixture is in the expected state before invoking the marker:
+        // the healthy payload exists, the missing payload does not, and the new
+        // asset is still VERIFIED (not already ERROR).
+        assertTrue(healthyFile.isFile)
+        assertFalse(File(root, missingPath).exists())
+        assertEquals("VERIFIED", repository.getAsset("owner_mix", "asset_missing")!!.state)
+        val transitionSql = database.readableDatabase.rawQuery(
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+            arrayOf("trg_media_asset_state_transition")
+        ).use { cursor ->
+            assertTrue("State transition trigger must be installed", cursor.moveToFirst())
+            cursor.getString(0)
+        }
+        assertTrue(transitionSql.contains("OLD.state = 'VERIFIED'"))
+        assertTrue(transitionSql.contains("OLD.state = 'ACTIVE'"))
+        assertTrue(transitionSql.contains("NEW.state IN ('VERIFIED','EXPIRED','ERROR')"))
+        assertTrue(transitionSql.contains("OLD.state = 'EXPIRED'"))
+
         val report = marker().markMissingBlobAssets()
 
         assertEquals(1, report.newlyMarkedCount)
