@@ -199,6 +199,259 @@ class MediaMetadataRepository(private val database: MediaCacheDatabase) {
         }
     }
 
+
+    /** Create an immutable-identity DRAFT playlist for one owner and screen. */
+    fun createDraftPlaylist(
+        ownerId: String,
+        screenId: String,
+        playlistId: String,
+        revision: Long,
+        manifestSha256: String,
+        generatedAt: String,
+        createdAt: String,
+        expiresAt: String? = null,
+    ) {
+        requireOwnerId(ownerId)
+        requireIdentifier(screenId, "screenId")
+        requireIdentifier(playlistId, "playlistId")
+        require(revision > 0) { "revision must be positive" }
+        requireSha(manifestSha256)
+        require(generatedAt.isNotBlank() && createdAt.isNotBlank())
+        require(expiresAt == null || expiresAt.isNotBlank())
+        val db = database.writableDatabase
+        checkOwnerExists(db, ownerId)
+        val values = ContentValues().apply {
+            put("owner_id", ownerId)
+            put("screen_id", screenId)
+            put("playlist_id", playlistId)
+            put("revision", revision)
+            put("manifest_sha256", manifestSha256)
+            put("state", PLAYLIST_DRAFT)
+            put("generated_at", generatedAt)
+            putNullable("expires_at", expiresAt)
+            put("created_at", createdAt)
+            putNull("activated_at")
+        }
+        db.insertOrThrow("playlists", null, values)
+    }
+
+    /** Insert a playlist item. The schema's composite FKs enforce same-owner asset references. */
+    fun addPlaylistItem(
+        ownerId: String,
+        screenId: String,
+        playlistId: String,
+        item: PlaylistItemMetadata,
+    ) {
+        requirePlaylistKeys(ownerId, screenId, playlistId)
+        requirePlaylistItem(item)
+        val db = database.writableDatabase
+        requireDraftPlaylist(db, ownerId, screenId, playlistId)
+        db.insertOrThrow("playlist_items", null, playlistItemValues(ownerId, screenId, playlistId, item))
+    }
+
+    /** Replace an item's content/position, but only while its parent remains DRAFT. */
+    fun updatePlaylistItem(
+        ownerId: String,
+        screenId: String,
+        playlistId: String,
+        oldPosition: Int,
+        item: PlaylistItemMetadata,
+    ) {
+        requirePlaylistKeys(ownerId, screenId, playlistId)
+        require(oldPosition >= 0)
+        requirePlaylistItem(item)
+        val db = database.writableDatabase
+        requireDraftPlaylist(db, ownerId, screenId, playlistId)
+        val changed = db.update(
+            "playlist_items",
+            playlistItemValues(ownerId, screenId, playlistId, item),
+            "owner_id = ? AND screen_id = ? AND playlist_id = ? AND position = ?",
+            arrayOf(ownerId, screenId, playlistId, oldPosition.toString()),
+        )
+        check(changed == 1) { "Playlist item not found for owner and screen" }
+    }
+
+    fun removePlaylistItem(ownerId: String, screenId: String, playlistId: String, position: Int) {
+        requirePlaylistKeys(ownerId, screenId, playlistId)
+        require(position >= 0)
+        val db = database.writableDatabase
+        requireDraftPlaylist(db, ownerId, screenId, playlistId)
+        val removed = db.delete(
+            "playlist_items",
+            "owner_id = ? AND screen_id = ? AND playlist_id = ? AND position = ?",
+            arrayOf(ownerId, screenId, playlistId, position.toString()),
+        )
+        check(removed == 1) { "Playlist item not found for owner and screen" }
+    }
+
+    fun getPlaylist(ownerId: String, screenId: String, playlistId: String): PlaylistRecord? {
+        requirePlaylistKeys(ownerId, screenId, playlistId)
+        val db = database.readableDatabase
+        return db.rawQuery(
+            """SELECT owner_id, screen_id, playlist_id, revision, manifest_sha256,
+                state, generated_at, expires_at, created_at, activated_at
+                FROM playlists
+                WHERE owner_id = ? AND screen_id = ? AND playlist_id = ?""",
+            arrayOf(ownerId, screenId, playlistId),
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null else PlaylistRecord(
+                ownerId = cursor.getString(0),
+                screenId = cursor.getString(1),
+                playlistId = cursor.getString(2),
+                revision = cursor.getLong(3),
+                manifestSha256 = cursor.getString(4),
+                state = cursor.getString(5),
+                generatedAt = cursor.getString(6),
+                expiresAt = cursor.nullableString(7),
+                createdAt = cursor.getString(8),
+                activatedAt = cursor.nullableString(9),
+                items = getPlaylistItems(ownerId, screenId, playlistId),
+            )
+        }
+    }
+
+    fun getPlaylistItems(
+        ownerId: String,
+        screenId: String,
+        playlistId: String,
+    ): List<PlaylistItemRecord> {
+        requirePlaylistKeys(ownerId, screenId, playlistId)
+        return database.readableDatabase.rawQuery(
+            """SELECT owner_id, screen_id, playlist_id, asset_id, position,
+                is_required, duration_override_ms
+                FROM playlist_items
+                WHERE owner_id = ? AND screen_id = ? AND playlist_id = ?
+                ORDER BY position ASC""",
+            arrayOf(ownerId, screenId, playlistId),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        PlaylistItemRecord(
+                            ownerId = cursor.getString(0),
+                            screenId = cursor.getString(1),
+                            playlistId = cursor.getString(2),
+                            assetId = cursor.getString(3),
+                            position = cursor.getInt(4),
+                            isRequired = cursor.getInt(5) == 1,
+                            durationOverrideMs = cursor.nullableLong(6),
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Atomically retires the previous active playlist for this owner+screen,
+     * transitions this DRAFT through READY, and activates it. Schema triggers
+     * and the partial unique index remain enabled and authoritative.
+     */
+    fun activatePlaylist(
+        ownerId: String,
+        screenId: String,
+        playlistId: String,
+        activatedAt: String,
+    ): PlaylistRecord {
+        requirePlaylistKeys(ownerId, screenId, playlistId)
+        require(activatedAt.isNotBlank())
+        val db = database.writableDatabase
+        db.beginTransaction()
+        try {
+            checkOwnerExists(db, ownerId)
+            val state = getPlaylistState(db, ownerId, screenId, playlistId)
+                ?: throw IllegalStateException("Playlist not found for owner and screen")
+            check(state == PLAYLIST_DRAFT) { "Only a DRAFT playlist can be activated" }
+            check(queryExists(
+                db,
+                """SELECT 1 FROM playlist_items
+                    WHERE owner_id = ? AND screen_id = ? AND playlist_id = ? LIMIT 1""",
+                arrayOf(ownerId, screenId, playlistId),
+            )) { "Cannot activate an empty playlist" }
+
+            val retire = ContentValues().apply { put("state", PLAYLIST_RETIRED) }
+            db.update(
+                "playlists",
+                retire,
+                "owner_id = ? AND screen_id = ? AND state = ?",
+                arrayOf(ownerId, screenId, PLAYLIST_ACTIVE),
+            )
+
+            val ready = ContentValues().apply { put("state", PLAYLIST_READY) }
+            val readyCount = db.update(
+                "playlists",
+                ready,
+                "owner_id = ? AND screen_id = ? AND playlist_id = ? AND state = ?",
+                arrayOf(ownerId, screenId, playlistId, PLAYLIST_DRAFT),
+            )
+            check(readyCount == 1) { "Playlist could not transition from DRAFT to READY" }
+
+            val active = ContentValues().apply {
+                put("state", PLAYLIST_ACTIVE)
+                put("activated_at", activatedAt)
+            }
+            val activeCount = db.update(
+                "playlists",
+                active,
+                "owner_id = ? AND screen_id = ? AND playlist_id = ? AND state = ?",
+                arrayOf(ownerId, screenId, playlistId, PLAYLIST_READY),
+            )
+            check(activeCount == 1) { "Playlist could not transition from READY to ACTIVE" }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return requireNotNull(getPlaylist(ownerId, screenId, playlistId))
+    }
+
+    private fun getPlaylistState(
+        db: SQLiteDatabase,
+        ownerId: String,
+        screenId: String,
+        playlistId: String,
+    ): String? = db.rawQuery(
+        "SELECT state FROM playlists WHERE owner_id = ? AND screen_id = ? AND playlist_id = ?",
+        arrayOf(ownerId, screenId, playlistId),
+    ).use { if (it.moveToFirst()) it.getString(0) else null }
+
+    private fun requireDraftPlaylist(
+        db: SQLiteDatabase,
+        ownerId: String,
+        screenId: String,
+        playlistId: String,
+    ) {
+        val state = getPlaylistState(db, ownerId, screenId, playlistId)
+            ?: throw IllegalStateException("Playlist not found for owner and screen")
+        check(state == PLAYLIST_DRAFT) { "Playlist items can only be changed in DRAFT" }
+    }
+
+    private fun requirePlaylistKeys(ownerId: String, screenId: String, playlistId: String) {
+        requireOwnerId(ownerId)
+        requireIdentifier(screenId, "screenId")
+        requireIdentifier(playlistId, "playlistId")
+    }
+
+    private fun requirePlaylistItem(item: PlaylistItemMetadata) {
+        requireIdentifier(item.assetId, "assetId")
+        require(item.position >= 0)
+        require(item.durationOverrideMs == null || item.durationOverrideMs > 0)
+    }
+
+    private fun playlistItemValues(
+        ownerId: String,
+        screenId: String,
+        playlistId: String,
+        item: PlaylistItemMetadata,
+    ) = ContentValues().apply {
+        put("owner_id", ownerId)
+        put("screen_id", screenId)
+        put("playlist_id", playlistId)
+        put("asset_id", item.assetId)
+        put("position", item.position)
+        put("is_required", if (item.isRequired) 1 else 0)
+        putNullable("duration_override_ms", item.durationOverrideMs)
+    }
+
     fun getAsset(ownerId: String, assetId: String): MediaAssetRecord? {
         requireOwnerId(ownerId)
         requireIdentifier(assetId, "assetId")
@@ -339,6 +592,10 @@ class MediaMetadataRepository(private val database: MediaCacheDatabase) {
         private const val SESSION_ABORTED = "ABORTED"
         private const val SESSION_FAILED = "FAILED"
         private const val ASSET_VERIFIED = "VERIFIED"
+        private const val PLAYLIST_DRAFT = "DRAFT"
+        private const val PLAYLIST_READY = "READY"
+        private const val PLAYLIST_ACTIVE = "ACTIVE"
+        private const val PLAYLIST_RETIRED = "RETIRED"
         private val SESSION_STATES = setOf(
             SESSION_OPEN, SESSION_VERIFYING, SESSION_COMMITTED, SESSION_ABORTED, SESSION_FAILED
         )
@@ -397,4 +654,35 @@ data class MediaAssetRecord(
     val verifiedAt: String?,
     val lastAccessedAt: String?,
     val blobRelativePath: String,
+)
+
+data class PlaylistItemMetadata(
+    val assetId: String,
+    val position: Int,
+    val isRequired: Boolean = true,
+    val durationOverrideMs: Long? = null,
+)
+
+data class PlaylistRecord(
+    val ownerId: String,
+    val screenId: String,
+    val playlistId: String,
+    val revision: Long,
+    val manifestSha256: String,
+    val state: String,
+    val generatedAt: String,
+    val expiresAt: String?,
+    val createdAt: String,
+    val activatedAt: String?,
+    val items: List<PlaylistItemRecord>,
+)
+
+data class PlaylistItemRecord(
+    val ownerId: String,
+    val screenId: String,
+    val playlistId: String,
+    val assetId: String,
+    val position: Int,
+    val isRequired: Boolean,
+    val durationOverrideMs: Long?,
 )
