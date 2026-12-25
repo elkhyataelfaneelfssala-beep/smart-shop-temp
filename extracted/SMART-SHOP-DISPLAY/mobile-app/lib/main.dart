@@ -1,0 +1,64 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+void main() => runApp(const SmartShopDisplayApp());
+
+class Product {
+  Product({required this.name, required this.price, required this.currency, this.promoPrice});
+  final String name;
+  final double price;
+  final String currency;
+  final double? promoPrice;
+}
+
+class SmartShopDisplayApp extends StatelessWidget {
+  const SmartShopDisplayApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'SMART SHOP DISPLAY', debugShowCheckedModeBanner: false,
+    supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
+    localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
+    locale: const Locale('ar'), theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
+    home: const DashboardScreen(),
+  );
+}
+
+class DashboardScreen extends StatefulWidget {
+  const DashboardScreen({super.key});
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  final List<Product> products = [
+    Product(name: 'قميص رجالي', price: 180, currency: 'MAD', promoPrice: 149),
+    Product(name: 'سروال كلاسيكي', price: 220, currency: 'MAD'),
+  ];
+  Future<void> addProduct() async {
+    final name = TextEditingController();
+    final price = TextEditingController();
+    final result = await showDialog<Product>(context: context, builder: (context) => AlertDialog(
+      title: const Text('إضافة منتج'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'اسم المنتج')),
+        TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'السعر بالدرهم')),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+        FilledButton(onPressed: () { final value = double.tryParse(price.text.replaceAll(',', '.')); if (name.text.trim().isNotEmpty && value != null && value > 0) Navigator.pop(context, Product(name: name.text.trim(), price: value, currency: 'MAD')); }, child: const Text('إضافة'))],
+    ));
+    if (result != null && mounted) setState(() => products.add(result));
+  }
+  @override
+  Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
+    appBar: AppBar(title: const Text('SMART SHOP DISPLAY'), actions: [IconButton(onPressed: addProduct, icon: const Icon(Icons.add_box_outlined), tooltip: 'إضافة منتج')]),
+    body: ListView(padding: const EdgeInsets.all(16), children: [
+      Card(child: ListTile(leading: const Icon(Icons.storefront), title: const Text('متجري'), subtitle: const Text('وضع تجريبي محلي — لم يتم ربط Firebase'))),
+      Card(child: ListTile(leading: const Icon(Icons.tv), title: const Text('الشاشات'), subtitle: const Text('لا توجد شاشة مقترنة بعد'))),
+      const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('كتالوج المنتجات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
+      ...products.map((product) => Card(child: ListTile(leading: const Icon(Icons.inventory_2_outlined), title: Text(product.name), subtitle: Text(product.promoPrice == null ? '${product.price.toStringAsFixed(2)} ${product.currency}' : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}  •  قبل التخفيض ${product.price.toStringAsFixed(2)}'), trailing: const Icon(Icons.drag_handle)))),
+      const SizedBox(height: 12),
+      const Card(child: ListTile(leading: Icon(Icons.sync), title: Text('المزامنة'), subtitle: Text('غير متصلة — البيانات الحالية تجريبية ومؤقتة'))),
+    ]),
+    floatingActionButton: FloatingActionButton.extended(onPressed: addProduct, icon: const Icon(Icons.add), label: const Text('إضافة منتج')),
+  ));
+}
