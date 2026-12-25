@@ -1,7 +1,7 @@
 name: test-media-cache
 on:
   push:
-    branches: [work/smart-shop-display-v2.2-media-cache]
+    branches: [work/smart-shop-display-v2.2-media-cache, work/smart-shop-display-v2.3-recovery-audit]
 jobs:
   test:
     runs-on: ubuntu-latest
