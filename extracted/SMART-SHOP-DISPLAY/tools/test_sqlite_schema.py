@@ -7,7 +7,7 @@ import unittest
 
 
 SCHEMA_PATH = (
-    Path(__file__).resolve().parents[1]
+    Path(__file__).resolve().parents[3]
     / "docs"
     / "contracts"
     / "mobile-media-cache-v1.sql"
