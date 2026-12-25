@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS schema_meta (
 );
 
 INSERT OR IGNORE INTO schema_meta(schema_key, schema_value)
-VALUES ('mobile_media_cache_schema_version', '1');
+VALUES ('mobile_media_cache_schema_version', '2');
 
 CREATE TABLE IF NOT EXISTS cache_owners (
     owner_id TEXT PRIMARY KEY,
@@ -192,7 +192,8 @@ WHEN NEW.state <> OLD.state AND NOT (
     (OLD.state = 'STAGED' AND NEW.state IN ('DOWNLOADING','ERROR')) OR
     (OLD.state = 'DOWNLOADING' AND NEW.state IN ('VERIFIED','ERROR')) OR
     (OLD.state = 'VERIFIED' AND NEW.state IN ('ACTIVE','EXPIRED','ERROR')) OR
-    (OLD.state = 'ACTIVE' AND NEW.state IN ('VERIFIED','EXPIRED')) OR
+    (OLD.state = 'ACTIVE' AND NEW.state IN ('VERIFIED','EXPIRED','ERROR')) OR
+    (OLD.state = 'EXPIRED' AND NEW.state = 'ERROR') OR
     (OLD.state = 'ERROR' AND NEW.state = 'STAGED')
 )
 BEGIN
