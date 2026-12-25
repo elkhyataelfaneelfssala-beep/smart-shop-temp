@@ -4,17 +4,19 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 
-/** Exclusive staging writer. Publishing into blobs is intentionally deferred to Phase 6.1D. */
+/** Exclusive staging writer. Completed writes are published by MediaFileStore. */
 class MediaWriteSession internal constructor(
     val sessionId: String,
+    internal val ownerNamespace: String,
     val expectedBytes: Long,
-    private val stagingFile: File,
+    internal val stagingFile: File,
     private val output: FileOutputStream,
     private val maxBytes: Long,
 ) {
     var bytesWritten: Long = 0L
         private set
     private var active = true
+    private var outputClosed = false
 
     /** Appends only at the exact next offset; invalid input aborts and removes staging. */
     @Synchronized
@@ -47,12 +49,31 @@ class MediaWriteSession internal constructor(
         }
     }
 
-    /** Cancels this session and removes its staging file. */
+    /** Closes a complete staging stream after durable synchronization for publication. */
+    @Synchronized
+    internal fun prepareForPublish() {
+        ensureActive()
+        if (bytesWritten != expectedBytes) {
+            fail(MediaStorageException.Reason.SIZE_MISMATCH)
+        }
+        try {
+            output.flush()
+            output.fd.sync()
+            output.close()
+            outputClosed = true
+            active = false
+        } catch (_: IOException) {
+            active = false
+            closeQuietly()
+            throw MediaStorageException(MediaStorageException.Reason.WRITE_FAILED)
+        }
+    }
+
+    /** Cancels this session and removes its staging file, including after publish preparation. */
     @Synchronized
     fun cancel() {
-        if (!active) return
         active = false
-        try { output.close() } catch (_: IOException) { /* best effort */ }
+        closeQuietly()
         if (stagingFile.exists() && !stagingFile.delete()) {
             throw MediaStorageException(MediaStorageException.Reason.WRITE_FAILED)
         }
@@ -60,7 +81,16 @@ class MediaWriteSession internal constructor(
 
     @Synchronized
     private fun ensureActive() {
-        if (!active) throw MediaStorageException(MediaStorageException.Reason.SESSION_CLOSED)
+        if (!active || outputClosed) {
+            throw MediaStorageException(MediaStorageException.Reason.SESSION_CLOSED)
+        }
+    }
+
+    private fun closeQuietly() {
+        if (!outputClosed) {
+            try { output.close() } catch (_: IOException) { /* best effort */ }
+            outputClosed = true
+        }
     }
 
     private fun fail(reason: MediaStorageException.Reason): Nothing {
