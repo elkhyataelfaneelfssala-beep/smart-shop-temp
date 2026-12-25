@@ -182,7 +182,7 @@ class MediaSha256Verifier(
     /** EBML magic alone also identifies Matroska; require the EBML DocType "webm". */
     private fun hasWebmDocType(header: ByteArray): Boolean {
         if (!header.startsWithBytes(EBML_MAGIC)) return false
-        val docTypeId = byteArrayOf(0x42, 0x82)
+        val docTypeId = byteArrayOf(0x42, 0x82.toByte())
         val index = header.indexOfSequence(docTypeId, EBML_MAGIC.size)
         if (index < 0 || index + 3 >= header.size) return false
         val lengthByte = header[index + 2].toInt() and 0xff
