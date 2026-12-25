@@ -115,7 +115,7 @@ class MediaAssetMissingBlobMarkerTest {
         }
         assertTrue(transitionSql.contains("OLD.state = 'VERIFIED'"))
         assertTrue(transitionSql.contains("OLD.state = 'ACTIVE'"))
-        assertTrue(transitionSql.contains("NEW.state IN ('VERIFIED','EXPIRED','ERROR')"))
+        assertTrue(transitionSql.contains("(OLD.state = 'ACTIVE' AND NEW.state IN ('VERIFIED','EXPIRED','ERROR'))"))
         assertTrue(transitionSql.contains("OLD.state = 'EXPIRED'"))
 
         val report = marker().markMissingBlobAssets()
