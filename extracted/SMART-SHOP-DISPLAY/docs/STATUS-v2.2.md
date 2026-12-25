@@ -56,4 +56,8 @@ Added `tools/test_persistent_cache.py` with focused tests for persistence/restar
 
 Added `docs/protocols/persistent-cache-v1.md` describing storage layout, write protocol, recovery, isolation, and production boundaries.
 
-Important: Phase 4 files were reconstructed anew for this upload sequence and are not claimed to be byte-identical to the earlier local implementation. The Phase 4 tests have not yet been executed in this environment; their results are pending. This adapter is a Python reference implementation, not native Android/iOS storage, Flutter integration, Firebase sync, encryption-at-rest, or production security certification.
+Important: Phase 4 files were reconstructed anew for this upload sequence and are not claimed to be byte-identical to the earlier local implementation. This adapter is a Python reference implementation, not native Android/iOS storage, Flutter integration, Firebase sync, encryption-at-rest, or production security certification.
+
+#### Phase 4 verification — accepted
+
+GitHub Actions workflow `test-media-cache` run #3 completed successfully (green) on commit `20e5993` (`20e5993ccea467a7d38ddf92568499c8e739c51e`) on branch `work/smart-shop-display-v2.2-media-cache`. The workflow executed the repository's Python unittest discovery command against `extracted/SMART-SHOP-DISPLAY/tools` with pattern `test_*.py`. Based on this successful CI run, Phase 4 is accepted. This records the GitHub Actions result; no local test run was performed for this acceptance.
