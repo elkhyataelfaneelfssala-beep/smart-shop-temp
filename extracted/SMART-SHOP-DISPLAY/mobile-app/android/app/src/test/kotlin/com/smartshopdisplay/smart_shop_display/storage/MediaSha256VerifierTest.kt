@@ -9,6 +9,8 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class MediaSha256VerifierTest {
+    private data class Sample(val mime: String, val extension: String, val bytes: ByteArray)
+
     @get:Rule val temporaryFolder = TemporaryFolder()
     private val verifier = MediaSha256Verifier()
 
@@ -85,8 +87,8 @@ class MediaSha256VerifierTest {
 
     @Test fun rejectsEmptyFile() {
         val file = writeSample("empty.png", byteArrayOf())
-        expectReason(MediaStorageException.Reason.INVALID_EXPECTED_METADATA) {
-            verifier.verify(file, 0, "0".repeat(64), "image/png", ".png")
+        expectReason(MediaStorageException.Reason.EMPTY_OR_TRUNCATED_MEDIA) {
+            verifier.verify(file, 1, "0".repeat(64), "image/png", ".png")
         }
     }
 
