@@ -1,0 +1,78 @@
+package com.smartshopdisplay.smart_shop_display.storage
+
+/** Versioned wire contract only; no handler or owner authentication is installed here. */
+object MediaStorageChannelContract {
+    const val CHANNEL_NAME =
+        "com.smartshopdisplay.smart_shop_display/media_storage_v1"
+    const val PROTOCOL_VERSION = 1
+    const val MAX_CHUNK_BYTES = 256 * 1024
+
+    const val METHOD_RESOLVE_STORAGE_INFO = "resolveStorageInfo"
+    const val METHOD_BEGIN_WRITE = "beginWrite"
+    const val METHOD_APPEND_CHUNK = "appendChunk"
+    const val METHOD_VERIFY_WRITE = "verifyWrite"
+    const val METHOD_COMMIT_ASSET = "commitAsset"
+    const val METHOD_REMOVE_STAGING = "removeStaging"
+
+    const val KEY_PROTOCOL_VERSION = "protocolVersion"
+    const val KEY_OWNER_NAMESPACE = "ownerNamespace"
+    const val KEY_ASSET_ID = "assetId"
+    const val KEY_EXPECTED_BYTES = "expectedBytes"
+    const val KEY_EXPECTED_SHA256 = "expectedSha256"
+    const val KEY_MIME_TYPE = "mimeType"
+    const val KEY_EXTENSION = "extension"
+    const val KEY_WRITE_HANDLE = "writeHandle"
+    const val KEY_OFFSET = "offset"
+    const val KEY_BYTES = "bytes"
+    const val KEY_ASSET = "asset"
+
+    val METHOD_ARGUMENTS: Map<String, Set<String>> = mapOf(
+        METHOD_RESOLVE_STORAGE_INFO to setOf(KEY_PROTOCOL_VERSION),
+        METHOD_BEGIN_WRITE to setOf(
+            KEY_PROTOCOL_VERSION, KEY_OWNER_NAMESPACE, KEY_ASSET_ID,
+            KEY_EXPECTED_BYTES, KEY_EXPECTED_SHA256, KEY_MIME_TYPE, KEY_EXTENSION
+        ),
+        METHOD_APPEND_CHUNK to setOf(
+            KEY_PROTOCOL_VERSION, KEY_WRITE_HANDLE, KEY_OFFSET, KEY_BYTES
+        ),
+        METHOD_VERIFY_WRITE to setOf(KEY_PROTOCOL_VERSION, KEY_WRITE_HANDLE),
+        METHOD_COMMIT_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_WRITE_HANDLE, KEY_ASSET),
+        METHOD_REMOVE_STAGING to setOf(KEY_PROTOCOL_VERSION, KEY_WRITE_HANDLE),
+    )
+
+    /** MIME to dotted extensions, matching MediaSha256Verifier.SUPPORTED_TYPES. */
+    val SUPPORTED_FORMATS: Map<String, Set<String>> = mapOf(
+        "image/jpeg" to setOf(".jpg", ".jpeg"),
+        "image/png" to setOf(".png"),
+        "image/webp" to setOf(".webp"),
+        "video/mp4" to setOf(".mp4"),
+        "audio/mpeg" to setOf(".mp3"),
+        "audio/mp4" to setOf(".m4a"),
+        "video/webm" to setOf(".webm"),
+    )
+
+    /** Maps every current native storage reason to a stable cross-platform wire code. */
+    val ERROR_MAPPING: Map<MediaStorageException.Reason, String> = mapOf(
+        MediaStorageException.Reason.INVALID_OWNER_NAMESPACE to "invalidPath",
+        MediaStorageException.Reason.PATH_TRAVERSAL to "invalidPath",
+        MediaStorageException.Reason.SYMLINK_NOT_ALLOWED to "invalidPath",
+        MediaStorageException.Reason.DIRECTORY_CREATION_FAILED to "platformFailure",
+        MediaStorageException.Reason.INVALID_EXPECTED_METADATA to "invalidMetadata",
+        MediaStorageException.Reason.UNSUPPORTED_FORMAT to "unsupportedOperation",
+        MediaStorageException.Reason.SIZE_MISMATCH to "integrityCheckFailed",
+        MediaStorageException.Reason.HASH_MISMATCH to "integrityCheckFailed",
+        MediaStorageException.Reason.SIGNATURE_MISMATCH to "integrityCheckFailed",
+        MediaStorageException.Reason.EMPTY_OR_TRUNCATED_MEDIA to "integrityCheckFailed",
+        MediaStorageException.Reason.MEDIA_TOO_LARGE to "invalidMetadata",
+        MediaStorageException.Reason.MEDIA_READ_FAILED to "platformFailure",
+        MediaStorageException.Reason.INVALID_SESSION_ID to "invalidMetadata",
+        MediaStorageException.Reason.SESSION_ALREADY_EXISTS to "busy",
+        MediaStorageException.Reason.SESSION_CLOSED to "invalidState",
+        MediaStorageException.Reason.INVALID_WRITE_OFFSET to "invalidState",
+        MediaStorageException.Reason.WRITE_SIZE_EXCEEDED to "invalidMetadata",
+        MediaStorageException.Reason.WRITE_FAILED to "platformFailure",
+        MediaStorageException.Reason.SESSION_OWNER_MISMATCH to "invalidPath",
+        MediaStorageException.Reason.BLOB_CONFLICT to "integrityCheckFailed",
+        MediaStorageException.Reason.PUBLISH_FAILED to "platformFailure",
+    )
+}

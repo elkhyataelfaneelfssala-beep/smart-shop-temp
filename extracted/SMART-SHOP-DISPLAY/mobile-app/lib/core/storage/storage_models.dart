@@ -92,6 +92,8 @@ class MediaAssetDescriptor {
     'image/png',
     'image/webp',
     'video/mp4',
+    'audio/mpeg',
+    'audio/mp4',
     'video/webm',
   };
 
@@ -101,6 +103,8 @@ class MediaAssetDescriptor {
     'png',
     'webp',
     'mp4',
+    'mp3',
+    'm4a',
     'webm',
   };
 
