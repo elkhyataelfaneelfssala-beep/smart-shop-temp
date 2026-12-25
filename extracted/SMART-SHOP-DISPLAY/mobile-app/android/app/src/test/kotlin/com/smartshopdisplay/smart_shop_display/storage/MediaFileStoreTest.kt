@@ -165,9 +165,9 @@ class MediaFileStoreTest {
             java.nio.file.Files.delete(file.toPath())
         }
 
-        override fun syncDirectory(directory: File) {
-            // Directory fsync is platform/filesystem-specific; publication semantics are
-            // exercised through the atomic no-replace hard-link operation in JVM tests.
+        override fun syncDirectory(directory: File): Boolean {
+            // JVM tests explicitly model a filesystem where directory fsync is unsupported.
+            return false
         }
     }
 
