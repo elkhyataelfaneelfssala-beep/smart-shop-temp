@@ -26,5 +26,7 @@ class MediaStorageException(
         INVALID_WRITE_OFFSET("Write chunk offset is not the next expected offset"),
         WRITE_SIZE_EXCEEDED("Write exceeds the expected media size or configured limit"),
         WRITE_FAILED("Unable to write or synchronize staged media"),
+        BLOB_CONFLICT("An existing content-addressed blob failed integrity verification"),
+        PUBLISH_FAILED("Unable to publish verified media atomically"),
     }
 }
