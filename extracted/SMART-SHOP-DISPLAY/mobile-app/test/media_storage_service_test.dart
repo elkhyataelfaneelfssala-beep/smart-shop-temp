@@ -146,6 +146,58 @@ void main() {
       expect((await service.getAssetInfo('shared-id'))?.ownerId, 'owner-a');
     });
 
+    test('listAssets returns only the requested owner records', () async {
+      final fake = FakeMediaStorageAdapter();
+      final service = MediaStorageService(fake);
+      fake.seedAssetForTest(asset(ownerId: 'owner-a', assetId: 'asset-a'));
+      fake.seedAssetForTest(asset(ownerId: 'owner-b', assetId: 'asset-b'));
+
+      expect(
+        (await service.listAssets('owner-a')).map((value) => value.assetId),
+        ['asset-a'],
+      );
+      expect(await service.listAssets('owner-missing'), isEmpty);
+    });
+
+    test('resolveAsset returns metadata and path only for the owner', () async {
+      final fake = FakeMediaStorageAdapter();
+      final service = MediaStorageService(fake);
+      fake.seedAssetForTest(asset());
+      fake.seedAssetForTest(asset(ownerId: 'owner-b', assetId: 'foreign'));
+      fake.seedAssetForTest(
+        asset(assetId: 'broken', state: MediaAssetState.error),
+      );
+
+      final resolved = await service.resolveAsset('owner-a', 'asset-a');
+      expect(resolved.asset.assetId, 'asset-a');
+      expect(resolved.filePath, '/fake/asset-a');
+
+      await expectLater(
+        service.resolveAsset('owner-a', 'missing'),
+        throwsA(isA<MediaStorageException>().having(
+          (error) => error.code,
+          'code',
+          MediaStorageErrorCode.assetNotFound,
+        )),
+      );
+      await expectLater(
+        service.resolveAsset('owner-a', 'foreign'),
+        throwsA(isA<MediaStorageException>().having(
+          (error) => error.code,
+          'code',
+          MediaStorageErrorCode.assetOwnerMismatch,
+        )),
+      );
+      await expectLater(
+        service.resolveAsset('owner-a', 'broken'),
+        throwsA(isA<MediaStorageException>().having(
+          (error) => error.code,
+          'code',
+          MediaStorageErrorCode.assetInErrorState,
+        )),
+      );
+    });
+
     test('protects active assets from deletion', () async {
       final fake = FakeMediaStorageAdapter();
       final service = MediaStorageService(fake);
