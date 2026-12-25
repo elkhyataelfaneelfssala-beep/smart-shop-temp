@@ -44,18 +44,21 @@ class MediaAssetMissingBlobMarkerTest {
         sessionId: String,
         relativeBlob: String,
         createBlobFile: Boolean,
+        payload: ByteArray = bytes,
     ) {
+        val payloadDigest = MessageDigest.getInstance("SHA-256").digest(payload)
+            .joinToString("") { "%02x".format(it) }
         repository.registerOwner(owner, "2026-12-25T00:00:00Z")
         val blobFile = File(root, relativeBlob)
         if (createBlobFile) {
             blobFile.parentFile!!.mkdirs()
-            blobFile.writeBytes(bytes)
+            blobFile.writeBytes(payload)
         }
 
         val staging = "media-cache/v1/owners/$owner/staging/$sessionId.part"
         repository.createWriteSession(
             owner, sessionId, assetId, staging,
-            "2026-12-25T00:00:00Z", digest, bytes.size.toLong()
+            "2026-12-25T00:00:00Z", payloadDigest, payload.size.toLong()
         )
         repository.updateWriteSession(
             owner, sessionId, "VERIFYING", bytes.size.toLong(),
@@ -65,11 +68,11 @@ class MediaAssetMissingBlobMarkerTest {
             owner,
             sessionId,
             BlobMetadata(
-                digest, bytes.size.toLong(), relativeBlob,
+                payloadDigest, payload.size.toLong(), relativeBlob,
                 "2026-12-25T00:00:02Z", "2026-12-25T00:00:03Z"
             ),
             AssetMetadata(
-                assetId, digest, "image/png", "png", bytes.size.toLong(),
+                assetId, payloadDigest, "image/png", "png", payload.size.toLong(),
                 createdAt = "2026-12-25T00:00:02Z",
                 verifiedAt = "2026-12-25T00:00:03Z"
             )
@@ -88,7 +91,10 @@ class MediaAssetMissingBlobMarkerTest {
         val healthyPath = "media-cache/v1/owners/owner_mix/blobs/aa/healthy.png"
         val missingPath = "media-cache/v1/owners/owner_mix/blobs/bb/missing.png"
         registerAsset("owner_mix", "asset_healthy", "session_healthy", healthyPath, true)
-        registerAsset("owner_mix", "asset_missing", "session_missing", missingPath, false)
+        registerAsset(
+            "owner_mix", "asset_missing", "session_missing", missingPath, false,
+            payload = byteArrayOf(91, 92, 93, 94),
+        )
         val healthyFile = File(root, healthyPath)
         val healthyBytesBefore = healthyFile.readBytes()
         val assetsBefore = countRows("media_assets")
