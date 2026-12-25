@@ -1,4 +1,15 @@
 plugins {
+import org.gradle.api.tasks.testing.Test
+
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("failed", "skipped")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showCauses = true
+        showStackTraces = true
+    }
+}
+
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Android plugins.
     id("dev.flutter.flutter-gradle-plugin")
@@ -21,17 +32,6 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-    }
-
-    testOptions {
-        unitTests.all {
-            testLogging {
-                events("failed", "skipped")
-                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
-                showCauses = true
-                showStackTraces = true
-            }
-        }
     }
 
     buildTypes {
