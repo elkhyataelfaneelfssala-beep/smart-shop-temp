@@ -69,12 +69,19 @@ internal class MediaRecoveryCleaner(
                     failures += failure(session, error.message ?: "Staging file deletion failed")
                     false
                 }
-                if (!deleted && file.exists()) {
+                // Verify the postcondition, not just the callback's return value.
+                // A failed deletion must retain the incomplete session row.
+                if (file.exists()) {
                     if (failures.none {
                             it.ownerId == session.ownerId &&
                                 it.writeSessionId == session.sessionId
                         }) {
-                        failures += failure(session, "Staging file deletion returned false")
+                        val reason = if (deleted) {
+                            "Staging file still exists after deletion"
+                        } else {
+                            "Staging file deletion returned false"
+                        }
+                        failures += failure(session, reason)
                     }
                     if (session.state in INCOMPLETE_STATES) incompleteRowsRetained++
                     return@forEach
