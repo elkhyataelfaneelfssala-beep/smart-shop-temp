@@ -13,7 +13,7 @@ void main() {
     expect(MediaStorageChannelContract.maxChunkBytes, 262144);
   });
 
-  test('declares exactly the six approved methods and argument sets', () {
+  test('declares approved methods and owner-scoped read argument sets', () {
     expect(
       MediaStorageChannelContract.methodArguments.keys.toSet(),
       {
@@ -23,8 +23,12 @@ void main() {
         'verifyWrite',
         'commitAsset',
         'removeStaging',
+        'listAssets',
+        'resolveAsset',
       },
     );
+    expect(MediaStorageChannelContract.methodArguments['listAssets'], {'protocolVersion', 'ownerId'});
+    expect(MediaStorageChannelContract.methodArguments['resolveAsset'], {'protocolVersion', 'ownerId', 'assetId'});
     expect(
       MediaStorageChannelContract.methodArguments['beginWrite'],
       {
@@ -178,6 +182,9 @@ void main() {
       MediaStorageChannelContract.errorCodes.keys.toSet(),
       MediaStorageErrorCode.values.toSet(),
     );
+    expect(MediaStorageChannelContract.errorCodes[MediaStorageErrorCode.assetOwnerMismatch], 'assetOwnerMismatch');
+    expect(MediaStorageChannelContract.errorCodes[MediaStorageErrorCode.assetFileMissing], 'assetFileMissing');
+    expect(MediaStorageChannelContract.errorCodes[MediaStorageErrorCode.assetInErrorState], 'assetInErrorState');
     for (final code in MediaStorageErrorCode.values) {
       expect(MediaStorageChannelContract.errorCodes[code], code.name);
     }
