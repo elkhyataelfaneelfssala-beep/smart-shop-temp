@@ -185,6 +185,8 @@ BEGIN
     SELECT RAISE(ABORT, 'asset blob missing or byte size mismatch');
 END;
 
+DROP TRIGGER IF EXISTS trg_media_asset_state_transition;
+
 CREATE TRIGGER IF NOT EXISTS trg_media_asset_state_transition
 BEFORE UPDATE OF state ON media_assets
 FOR EACH ROW
