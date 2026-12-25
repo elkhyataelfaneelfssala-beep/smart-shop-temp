@@ -17,6 +17,8 @@ object MediaStorageChannelContract {
     const val METHOD_VERIFY_WRITE = "verifyWrite"
     const val METHOD_COMMIT_ASSET = "commitAsset"
     const val METHOD_REMOVE_STAGING = "removeStaging"
+    const val METHOD_LIST_ASSETS = "listAssets"
+    const val METHOD_RESOLVE_ASSET = "resolveAsset"
 
     const val KEY_PROTOCOL_VERSION = "protocolVersion"
     const val KEY_OWNER_NAMESPACE = "ownerNamespace"
@@ -29,6 +31,7 @@ object MediaStorageChannelContract {
     const val KEY_OFFSET = "offset"
     const val KEY_BYTES = "bytes"
     const val KEY_ASSET = "asset"
+    const val KEY_OWNER_ID = "ownerId"
 
     const val KEY_DURATION_MS = "durationMs"
     const val KEY_WIDTH_PX = "widthPx"
@@ -47,6 +50,8 @@ object MediaStorageChannelContract {
         METHOD_VERIFY_WRITE to setOf(KEY_PROTOCOL_VERSION, KEY_WRITE_HANDLE),
         METHOD_COMMIT_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_WRITE_HANDLE, KEY_ASSET),
         METHOD_REMOVE_STAGING to setOf(KEY_PROTOCOL_VERSION, KEY_WRITE_HANDLE),
+        METHOD_LIST_ASSETS to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID),
+        METHOD_RESOLVE_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID, KEY_ASSET_ID),
     )
 
     /** Accepted nested asset-description fields; state/timestamps are not client-controlled. */
@@ -112,6 +117,10 @@ object MediaStorageChannelContract {
 
     /** Maps every current native storage reason to a stable cross-platform wire code. */
     val ERROR_MAPPING: Map<MediaStorageException.Reason, String> = mapOf(
+        MediaStorageException.Reason.ASSET_NOT_FOUND to "assetNotFound",
+        MediaStorageException.Reason.ASSET_OWNER_MISMATCH to "assetOwnerMismatch",
+        MediaStorageException.Reason.ASSET_FILE_MISSING to "assetFileMissing",
+        MediaStorageException.Reason.ASSET_ERROR_STATE to "assetInErrorState",
         MediaStorageException.Reason.INVALID_OWNER_NAMESPACE to "invalidPath",
         MediaStorageException.Reason.PATH_TRAVERSAL to "invalidPath",
         MediaStorageException.Reason.SYMLINK_NOT_ALLOWED to "invalidPath",
