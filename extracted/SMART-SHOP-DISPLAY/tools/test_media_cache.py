@@ -94,8 +94,9 @@ class MediaCacheTests(unittest.TestCase):
 
     def test_failed_quota_check_does_not_partially_evict_existing_cache(self):
         c=MediaCache(18); c.stage(asset("keep-1"),DATA); c.stage(asset("keep-2"),DATA)
-        large=b"\\xff\\xd8\\xff"+(b"x"*14)+b"\\xff\\xd9"
-        with self.assertRaises(MediaError): c.stage(asset("too-large",large),large)
+        large = bytes([0xff, 0xd8, 0xff]) + (b"x" * 14) + bytes([0xff, 0xd9])
+        with self.assertRaisesRegex(MediaError, "cache quota exceeded"):
+            c.stage(asset("too-large", large), large)
         self.assertEqual(set(c.assets),{"keep-1","keep-2"})
 
     def test_expired_active_asset_invalidates_entire_playlist_fail_closed(self):
