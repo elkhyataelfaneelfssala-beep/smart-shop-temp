@@ -300,9 +300,13 @@ class MediaFileStoreTest {
     @Test fun signatureMismatchNeverPublishesFinalBlob() {
         val root = temporaryFolder.newFolder("publish-bad-signature")
         val store = createStore(root, "bad_signature")
-        val session = store.beginWrite("owner_a", pngBytes.size.toLong())
-        session.append(0, pngBytes)
-        val expectedHash = sha256(pngBytes)
+        // Keep the payload long enough to satisfy the MP4 minimum-header length,
+        // while retaining a PNG signature so the verifier reaches SIGNATURE_MISMATCH
+        // rather than correctly classifying an 8-byte input as truncated MP4.
+        val signatureMismatchBytes = pngBytes + byteArrayOf(0x00, 0x00, 0x00, 0x00)
+        val session = store.beginWrite("owner_a", signatureMismatchBytes.size.toLong())
+        session.append(0, signatureMismatchBytes)
+        val expectedHash = sha256(signatureMismatchBytes)
 
         expect(MediaStorageException.Reason.SIGNATURE_MISMATCH) {
             store.publish(session, expectedHash, "video/mp4", ".mp4")
