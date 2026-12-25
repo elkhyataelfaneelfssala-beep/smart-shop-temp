@@ -25,10 +25,12 @@ void main() {
         'removeStaging',
         'listAssets',
         'resolveAsset',
+        'deleteAsset',
       },
     );
     expect(MediaStorageChannelContract.methodArguments['listAssets'], {'protocolVersion', 'ownerId'});
     expect(MediaStorageChannelContract.methodArguments['resolveAsset'], {'protocolVersion', 'ownerId', 'assetId'});
+    expect(MediaStorageChannelContract.methodArguments['deleteAsset'], {'protocolVersion', 'ownerId', 'assetId'});
     expect(
       MediaStorageChannelContract.methodArguments['beginWrite'],
       {
