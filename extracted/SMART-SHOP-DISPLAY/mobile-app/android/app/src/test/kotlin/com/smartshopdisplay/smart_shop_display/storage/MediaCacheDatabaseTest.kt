@@ -57,7 +57,7 @@ class MediaCacheDatabaseTest {
             assertThrows(SQLiteConstraintException::class.java) {
                 db.execSQL(
                     "INSERT INTO media_blobs(owner_id,sha256,relative_path,byte_size,created_at,verified_at) VALUES(?,?,?,?,?,?)",
-                    arrayOf("missing-owner", "a".repeat(64), "blobs/a", 1,
+                    arrayOf<Any?>("missing-owner", "a".repeat(64), "blobs/a", 1,
                         "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z")
                 )
             }
@@ -79,7 +79,7 @@ class MediaCacheDatabaseTest {
             db.execSQL("INSERT INTO cache_owners(owner_id,created_at) VALUES('owner-a','2026-01-01T00:00:00Z')")
             db.execSQL(
                 "INSERT INTO media_blobs(owner_id,sha256,relative_path,byte_size,created_at,verified_at) VALUES(?,?,?,?,?,?)",
-                arrayOf("owner-a", "b".repeat(64), "blobs/b", 10,
+                arrayOf<Any?>("owner-a", "b".repeat(64), "blobs/b", 10,
                     "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z")
             )
             db.execSQL("""INSERT INTO media_assets(owner_id,asset_id,sha256,mime_type,extension,byte_size,duration_ms,state,created_at)
