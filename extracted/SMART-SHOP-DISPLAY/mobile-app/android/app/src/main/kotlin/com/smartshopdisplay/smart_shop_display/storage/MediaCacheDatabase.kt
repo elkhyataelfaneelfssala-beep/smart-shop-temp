@@ -25,8 +25,10 @@ class MediaCacheDatabase(context: Context) : SQLiteOpenHelper(
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
         db.setForeignKeyConstraintsEnabled(true)
-        // PRAGMA busy_timeout returns a result row; execSQL rejects row-returning
-        // statements on Android. Execute and consume it as a query instead.
+        // Android's native SQLiteConnection initializes every newly opened
+        // connection with BUSY_TIMEOUT_MS=2500. Keep this helper's configured
+        // connection aligned with that platform-wide default; SQLiteOpenHelper
+        // exposes no public hook to change the pool's native connection default.
         db.rawQuery("PRAGMA busy_timeout=$BUSY_TIMEOUT_MS", null).use { cursor ->
             check(cursor.moveToFirst()) { "PRAGMA busy_timeout returned no value" }
             check(cursor.getInt(0) == BUSY_TIMEOUT_MS) {
@@ -73,7 +75,7 @@ class MediaCacheDatabase(context: Context) : SQLiteOpenHelper(
     companion object {
         const val DATABASE_NAME = "cache.sqlite3"
         const val SCHEMA_VERSION = 1
-        const val BUSY_TIMEOUT_MS = 5000
+        const val BUSY_TIMEOUT_MS = 2500
         const val SCHEMA_META_KEY = "mobile_media_cache_schema_version"
         private const val SCHEMA_ASSET = "mobile-media-cache-v1.sql"
 

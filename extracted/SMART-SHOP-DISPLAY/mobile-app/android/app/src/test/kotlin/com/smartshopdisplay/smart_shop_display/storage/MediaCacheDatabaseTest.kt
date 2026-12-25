@@ -45,7 +45,7 @@ class MediaCacheDatabaseTest {
                 .use { assertTrue(it.moveToFirst()); it.getString(0).lowercase() })
             assertEquals(1, db.rawQuery("PRAGMA foreign_keys", null)
                 .use { assertTrue(it.moveToFirst()); it.getInt(0) })
-            assertEquals(5000, db.rawQuery("PRAGMA busy_timeout", null)
+            assertEquals(2500, db.rawQuery("PRAGMA busy_timeout", null)
                 .use { assertTrue(it.moveToFirst()); it.getInt(0) })
             assertEquals(1, db.rawQuery("PRAGMA user_version", null).use { it.moveToFirst(); it.getInt(0) })
         }

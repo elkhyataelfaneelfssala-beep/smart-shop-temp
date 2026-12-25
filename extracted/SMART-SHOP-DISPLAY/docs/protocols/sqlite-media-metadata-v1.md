@@ -111,6 +111,7 @@ The SQL trigger prevents deleting protected assets, but it does not implement th
 - Apply this DDL to a new database only. Existing databases need explicit numbered migrations with backup/rollback planning; do not rerun altered DDL as an implicit migration.
 - The schema uses partial indexes and triggers and targets SQLite 3.24 or later. The mobile adapters must verify the actual SQLite runtime on supported OS versions before implementation.
 - Use WAL mode and a bounded busy timeout as connection configuration decisions in the adapter, not as assumptions about this schema file. Each connection must enable foreign keys.
+- Android adapter baseline: `busy_timeout = 2500 ms`. AOSP's native `SQLiteConnection` initializes each newly opened SQLite connection with `sqlite3_busy_timeout(db, 2500)`; `SQLiteOpenHelper` has no public API to replace that connection-pool default globally. Do not promise 5000 ms across pooled connections. The adapter may explicitly verify/apply 2500 ms on its configured connection, and tests must assert exactly 2500.
 - This is a baseline design. Before production use, add migration tests, corruption recovery tests, concurrency tests, and platform-specific filesystem/SQLite integration tests.
 
 ## Out of scope for Phase 5.3
