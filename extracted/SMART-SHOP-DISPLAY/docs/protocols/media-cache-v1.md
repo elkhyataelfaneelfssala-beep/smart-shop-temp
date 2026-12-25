@@ -49,3 +49,8 @@ Use a bounded cache. Evict expired inactive items first, then least-recently-use
 ## Implementation status and limitations
 
 The v2.2 Python module is an in-memory reference model for metadata/payload verification, expiry checks, quota protection, and all-or-nothing playlist switching. It is not a persistent device cache, production downloader, signed-time service, malware scanner, full media parser, Firebase integration, Flutter/iOS/Android TV integration, or a deployed transfer service. The protocol endpoints in `local-transfer-v1.md` remain proposals, not deployed APIs.
+
+
+## Phase 3 lifecycle reliability addendum
+
+EXPIRED is terminal; ERROR can return only to STAGED through explicit retry. Staging proceeds through STAGED, DOWNLOADING, and VERIFIED. Active assets are not replaced in place. If an active playlist contains an expired asset, invalidate the whole playlist; mark expired media EXPIRED and return still-valid entries to VERIFIED. Activate a fresh valid revision before resuming playback. LRU eviction is restricted to inactive media and quota eviction is planned before deletion.

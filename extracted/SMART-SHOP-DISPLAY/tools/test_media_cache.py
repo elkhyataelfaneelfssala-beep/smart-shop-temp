@@ -81,5 +81,45 @@ class MediaCacheTests(unittest.TestCase):
         c = MediaCache(1000); c.stage(asset("one"), DATA); c.activate(manifest(2, ["one"]), now=NOW)
         with self.assertRaises(MediaError): c.activate(manifest(2, ["one"]), now=NOW)
 
+
+    def test_lru_evicts_least_recently_used_inactive_asset(self):
+        c=MediaCache(27); c.stage(asset("old"),DATA); c.stage(asset("middle"),DATA); c.stage(asset("new"),DATA)
+        c.mark_used("old"); c.stage(asset("trigger"),DATA)
+        self.assertIn("old",c.assets); self.assertIn("trigger",c.assets); self.assertNotIn("middle",c.assets)
+
+    def test_active_asset_is_never_lru_evicted(self):
+        c=MediaCache(25); c.stage(asset("active"),DATA); c.activate(manifest(1,["active"]),now=NOW)
+        c.stage(asset("inactive"),DATA); c.stage(asset("incoming"),DATA)
+        self.assertIn("active",c.assets); self.assertEqual(c.assets["active"].state,MediaState.ACTIVE)
+
+    def test_failed_quota_check_does_not_partially_evict_existing_cache(self):
+        c=MediaCache(18); c.stage(asset("keep-1"),DATA); c.stage(asset("keep-2"),DATA)
+        large=b"\\xff\\xd8\\xff"+(b"x"*14)+b"\\xff\\xd9"
+        with self.assertRaises(MediaError): c.stage(asset("too-large",large),large)
+        self.assertEqual(set(c.assets),{"keep-1","keep-2"})
+
+    def test_expired_active_asset_invalidates_entire_playlist_fail_closed(self):
+        c=MediaCache(1000); c.stage(asset("exp",expires=NOW+timedelta(seconds=1)),DATA); c.stage(asset("valid"),DATA)
+        c.activate(manifest(1,["exp","valid"]),now=NOW)
+        self.assertEqual(c.expire(now=NOW+timedelta(seconds=2)),["exp"])
+        self.assertEqual(c.active_asset_ids,()); self.assertIsNone(c.active_revision); self.assertIsNone(c.active_playlist_id)
+        self.assertEqual(c.assets["exp"].state,MediaState.EXPIRED); self.assertEqual(c.assets["valid"].state,MediaState.VERIFIED)
+
+    def test_illegal_transition_is_rejected(self):
+        c=MediaCache(1000); c.stage(asset("one"),DATA)
+        with self.assertRaises(MediaError): c._transition("one",MediaState.STAGED)
+
+    def test_active_asset_cannot_transition_to_error(self):
+        c=MediaCache(1000); c.stage(asset("one"),DATA); c.activate(manifest(1,["one"]),now=NOW)
+        with self.assertRaises(MediaError): c._transition("one",MediaState.ERROR)
+
+    def test_error_state_allows_explicit_retry_to_staged(self):
+        c=MediaCache(1000); c.stage(asset("one"),DATA); c._transition("one",MediaState.ERROR); c._transition("one",MediaState.STAGED)
+        self.assertEqual(c.assets["one"].state,MediaState.STAGED)
+
+    def test_expired_state_is_terminal(self):
+        c=MediaCache(1000); c.stage(asset("one"),DATA); c._transition("one",MediaState.EXPIRED)
+        with self.assertRaises(MediaError): c._transition("one",MediaState.VERIFIED)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

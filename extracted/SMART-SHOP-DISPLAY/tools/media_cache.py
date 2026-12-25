@@ -31,6 +31,15 @@ class MediaState(str, Enum):
     EXPIRED = "expired"
     ERROR = "error"
 
+ALLOWED_TRANSITIONS = {
+    MediaState.STAGED: {MediaState.DOWNLOADING, MediaState.ERROR},
+    MediaState.DOWNLOADING: {MediaState.VERIFIED, MediaState.ERROR},
+    MediaState.VERIFIED: {MediaState.ACTIVE, MediaState.EXPIRED, MediaState.ERROR},
+    MediaState.ACTIVE: {MediaState.VERIFIED, MediaState.EXPIRED},
+    MediaState.EXPIRED: set(),
+    MediaState.ERROR: {MediaState.STAGED},
+}
+
 @dataclass(frozen=True)
 class MediaAsset:
     asset_id: str
@@ -138,18 +147,40 @@ class MediaCache:
     def used_bytes(self) -> int:
         return sum(len(x.payload) for x in self.assets.values())
 
+    def _transition(self, asset_id: str, target: MediaState) -> None:
+        if asset_id not in self.assets:
+            raise MediaError(f"unknown asset: {asset_id}")
+        current = self.assets[asset_id].state
+        if target not in ALLOWED_TRANSITIONS[current]:
+            raise MediaError(f"illegal media transition: {current.value} -> {target.value}")
+        self.assets[asset_id].state = target
+
     def stage(self, asset: MediaAsset, payload: bytes) -> None:
-        verify_payload(asset, payload)
+        asset.validate()
         old = self.assets.get(asset.asset_id)
-        if old and old.state == MediaState.ACTIVE and old.asset.sha256 != asset.sha256:
-            raise MediaError("cannot replace an active asset in place")
+        if old and old.state == MediaState.ACTIVE:
+            if old.asset.sha256 != asset.sha256 or old.payload != payload:
+                raise MediaError("cannot replace an active asset in place")
+            self.mark_used(asset.asset_id)
+            return
+        if old and old.state == MediaState.EXPIRED:
+            raise MediaError("expired asset IDs cannot be reused")
+        if old and old.state == MediaState.ERROR:
+            self._transition(asset.asset_id, MediaState.STAGED)
         self._clock += 1
-        self.assets[asset.asset_id] = _Cached(asset, payload, MediaState.VERIFIED, self._clock)
+        staged = _Cached(asset, b"", MediaState.STAGED, self._clock)
+        self.assets[asset.asset_id] = staged
         try:
+            self._transition(asset.asset_id, MediaState.DOWNLOADING)
+            verify_payload(asset, payload)
+            staged.payload = payload
+            self._transition(asset.asset_id, MediaState.VERIFIED)
             self._enforce_quota(protect={asset.asset_id, *self.active_asset_ids})
-        except MediaError:
-            if old is None: self.assets.pop(asset.asset_id, None)
-            else: self.assets[asset.asset_id] = old
+        except Exception:
+            if old is None:
+                self.assets.pop(asset.asset_id, None)
+            else:
+                self.assets[asset.asset_id] = old
             raise
 
     def activate(self, manifest: CacheManifest, *, now: datetime) -> None:
@@ -166,9 +197,11 @@ class MediaCache:
         # All checks pass before this active pointer/state swap.
         new_ids = tuple(manifest.asset_ids)
         for asset_id in set(self.active_asset_ids) - set(new_ids):
-            if asset_id in self.assets: self.assets[asset_id].state = MediaState.VERIFIED
+            if asset_id in self.assets:
+                self._transition(asset_id, MediaState.VERIFIED)
         for asset_id in new_ids:
-            self.assets[asset_id].state = MediaState.ACTIVE
+            if self.assets[asset_id].state == MediaState.VERIFIED:
+                self._transition(asset_id, MediaState.ACTIVE)
             self._clock += 1
             self.assets[asset_id].last_used = self._clock
         self.active_asset_ids = new_ids
@@ -181,13 +214,22 @@ class MediaCache:
         self.assets[asset_id].last_used = self._clock
 
     def expire(self, *, now: datetime) -> list[str]:
-        if now.tzinfo is None or now.utcoffset() is None: raise MediaError("now must be timezone-aware")
-        result = []
-        for key, item in self.assets.items():
-            if item.asset.is_expired(now) and item.state != MediaState.ACTIVE:
-                item.state = MediaState.EXPIRED
-                result.append(key)
-        return result
+        if now.tzinfo is None or now.utcoffset() is None:
+            raise MediaError("now must be timezone-aware")
+        expired = [key for key, item in self.assets.items()
+                   if item.asset.is_expired(now) and item.state != MediaState.EXPIRED]
+        if set(expired).intersection(self.active_asset_ids):
+            for key in self.active_asset_ids:
+                if key in self.assets and self.assets[key].state == MediaState.ACTIVE:
+                    target = MediaState.EXPIRED if key in expired else MediaState.VERIFIED
+                    self._transition(key, target)
+            self.active_asset_ids = ()
+            self.active_revision = None
+            self.active_playlist_id = None
+        for key in expired:
+            if key in self.assets and self.assets[key].state != MediaState.EXPIRED:
+                self._transition(key, MediaState.EXPIRED)
+        return expired
 
     def cleanup(self, *, now: datetime) -> list[str]:
         self.expire(now=now)
@@ -200,11 +242,21 @@ class MediaCache:
         return removed
 
     def _enforce_quota(self, *, protect: set[str]) -> None:
-        if self.used_bytes <= self.quota_bytes: return
-        candidates = sorted((x.last_used, key) for key, x in self.assets.items()
-                            if key not in protect and x.state != MediaState.ACTIVE)
-        for _, key in candidates:
-            if self.used_bytes <= self.quota_bytes: break
-            del self.assets[key]
-        if self.used_bytes > self.quota_bytes:
+        if self.used_bytes <= self.quota_bytes:
+            return
+        candidates = sorted(
+            (0 if item.state == MediaState.EXPIRED else 1, item.last_used, key, len(item.payload))
+            for key, item in self.assets.items()
+            if key not in protect and item.state != MediaState.ACTIVE
+        )
+        projected = self.used_bytes
+        selected = []
+        for _, _, key, size in candidates:
+            if projected <= self.quota_bytes:
+                break
+            selected.append(key)
+            projected -= size
+        if projected > self.quota_bytes:
             raise MediaError("cache quota exceeded; active assets are protected")
+        for key in selected:
+            del self.assets[key]
