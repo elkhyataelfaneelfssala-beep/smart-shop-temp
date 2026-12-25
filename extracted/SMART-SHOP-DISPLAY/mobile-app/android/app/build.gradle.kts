@@ -34,6 +34,12 @@ android {
         versionName = flutter.versionName
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
     buildTypes {
         release {
             // Debug signing is retained for local release-mode development.
