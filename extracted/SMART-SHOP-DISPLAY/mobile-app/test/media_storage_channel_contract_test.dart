@@ -125,6 +125,13 @@ void main() {
     expect(
       () => MediaStorageChannelContract.validateCommitAssetMetadata(
         mimeType: 'image/png',
+        expiresAt: '2026-02-30T12:30:00Z',
+      ),
+      throwsArgumentError,
+    );
+    expect(
+      () => MediaStorageChannelContract.validateCommitAssetMetadata(
+        mimeType: 'image/png',
         expiresAt: '2026-12-25T12:30:00Z',
       ),
       returnsNormally,
