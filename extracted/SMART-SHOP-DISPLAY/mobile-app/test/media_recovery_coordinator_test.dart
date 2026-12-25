@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_shop_display/core/storage/media_recovery_coordinator.dart';
 import 'package:smart_shop_display/core/storage/media_storage_service.dart';
@@ -40,7 +42,7 @@ void main() {
       final interruptedHandle = await fake.beginWrite(writeRequest());
       await fake.appendChunk(
         interruptedHandle,
-        [1, 2].toUint8List(),
+        Uint8List.fromList([1, 2]),
         offset: 0,
       );
       final coordinator = MediaRecoveryCoordinator(MediaStorageService(fake));
@@ -114,8 +116,4 @@ void main() {
       expect(fake.stagedWriteCount, 0);
     });
   });
-}
-
-extension on List<int> {
-  List<int> toUint8List() => this;
 }
