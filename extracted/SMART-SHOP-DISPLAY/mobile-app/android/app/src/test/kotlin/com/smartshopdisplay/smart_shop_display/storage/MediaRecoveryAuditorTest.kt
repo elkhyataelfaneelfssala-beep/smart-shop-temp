@@ -80,6 +80,8 @@ class MediaRecoveryAuditorTest {
             "registeredAssetsWithMissingFile" to 0,
             "committedSessionsWithStaging" to 0,
         ), report.counts)
+        assertEquals(report, auditor.audit())
+        assertEquals(report, auditor.audit())
     }
 
     @Test fun detectsEachRecoveryClassAndReportsStableIdentifiers() {
@@ -118,6 +120,21 @@ class MediaRecoveryAuditorTest {
         assertEquals(1, report.counts["publishedBlobsNotRegistered"])
         assertEquals(1, report.counts["registeredAssetsWithMissingFile"])
         assertEquals(1, report.counts["committedSessionsWithStaging"])
+    }
+
+    @Test fun verifyingSessionWithStagingIsAlsoIncomplete() {
+        owner("owner_verifying")
+        repository.createWriteSession("owner_verifying", "session_verifying", "asset_verifying",
+            "media-cache/v1/owners/owner_verifying/staging/session_verifying.part",
+            "2026-12-25T00:00:00Z", digest, bytes.size.toLong())
+        repository.updateWriteSession("owner_verifying", "session_verifying", "VERIFYING",
+            bytes.size.toLong(), "2026-12-25T00:00:01Z")
+        staging("owner_verifying", "session_verifying")
+
+        val report = auditor.audit()
+        assertEquals(listOf("session_verifying"),
+            report.incompleteWritesWithStaging.map { it.id })
+        assertTrue(report.committedSessionsWithStaging.isEmpty())
     }
 
     @Test fun auditIsReadOnlyAndRepeatedRunsAreIdentical() {
