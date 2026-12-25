@@ -1,6 +1,7 @@
 package com.smartshopdisplay.smart_shop_display.storage
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -32,6 +33,76 @@ class MediaStorageChannelContractTest {
         assertTrue(MediaStorageChannelContract.METHOD_ARGUMENTS.values.all {
             "protocolVersion" in it
         })
+    }
+
+    @Test fun commitAssetAcceptsOnlyBaseAndApprovedOptionalAssetFields() {
+        assertEquals(
+            setOf(
+                "assetId", "ownerId", "sha256", "mimeType", "extension", "byteSize",
+                "durationMs", "widthPx", "heightPx", "expiresAt"
+            ),
+            MediaStorageChannelContract.ASSET_DESCRIPTION_KEYS
+        )
+        assertEquals(
+            setOf("durationMs", "widthPx", "heightPx", "expiresAt"),
+            MediaStorageChannelContract.OPTIONAL_ASSET_METADATA_KEYS
+        )
+        assertFalse("state" in MediaStorageChannelContract.ASSET_DESCRIPTION_KEYS)
+        assertFalse("createdAt" in MediaStorageChannelContract.ASSET_DESCRIPTION_KEYS)
+        assertFalse("verifiedAt" in MediaStorageChannelContract.ASSET_DESCRIPTION_KEYS)
+    }
+
+    @Test fun webmDurationIsAcceptedAndVideoDurationIsRequiredAndBounded() {
+        MediaStorageChannelContract.validateCommitAssetMetadata(
+            mimeType = "video/webm",
+            durationMs = 55_000L
+        )
+        assertIllegalArgument {
+            MediaStorageChannelContract.validateCommitAssetMetadata(mimeType = "video/mp4")
+        }
+        assertIllegalArgument {
+            MediaStorageChannelContract.validateCommitAssetMetadata(
+                mimeType = "video/webm",
+                durationMs = 55_001L
+            )
+        }
+    }
+
+    @Test fun dimensionsMustBeAbsentTogetherOrPositiveTogether() {
+        assertIllegalArgument {
+            MediaStorageChannelContract.validateCommitAssetMetadata(
+                mimeType = "image/jpeg",
+                widthPx = 640
+            )
+        }
+        MediaStorageChannelContract.validateCommitAssetMetadata(
+            mimeType = "image/jpeg",
+            widthPx = 640,
+            heightPx = 480
+        )
+    }
+
+    @Test fun expiryMustBeValidIso8601UtcTimestampEndingInZ() {
+        assertIllegalArgument {
+            MediaStorageChannelContract.validateCommitAssetMetadata(
+                mimeType = "image/png",
+                expiresAt = "not-a-timestamp"
+            )
+        }
+        MediaStorageChannelContract.validateCommitAssetMetadata(
+            mimeType = "image/png",
+            expiresAt = "2026-12-25T12:30:00Z"
+        )
+    }
+
+    @Test fun nonVideoDurationFollowsSchemaOptionalButPositiveRule() {
+        MediaStorageChannelContract.validateCommitAssetMetadata(mimeType = "audio/mpeg")
+        assertIllegalArgument {
+            MediaStorageChannelContract.validateCommitAssetMetadata(
+                mimeType = "image/jpeg",
+                durationMs = 0L
+            )
+        }
     }
 
     @Test fun nativeFormatsMatchTheUnifiedSevenMimeEightExtensionPairs() {
@@ -84,5 +155,14 @@ class MediaStorageChannelContractTest {
             ),
             MediaStorageChannelContract.ERROR_MAPPING
         )
+    }
+
+    private fun assertIllegalArgument(block: () -> Unit) {
+        try {
+            block()
+            throw AssertionError("Expected IllegalArgumentException")
+        } catch (_: IllegalArgumentException) {
+            // Expected validation failure.
+        }
     }
 }
