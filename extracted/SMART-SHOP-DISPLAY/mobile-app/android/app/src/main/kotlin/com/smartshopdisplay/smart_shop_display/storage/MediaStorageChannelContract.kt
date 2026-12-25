@@ -1,11 +1,15 @@
 package com.smartshopdisplay.smart_shop_display.storage
 
+import java.time.Instant
+import java.time.format.DateTimeParseException
+
 /** Versioned wire contract only; no handler or owner authentication is installed here. */
 object MediaStorageChannelContract {
     const val CHANNEL_NAME =
         "com.smartshopdisplay.smart_shop_display/media_storage_v1"
     const val PROTOCOL_VERSION = 1
     const val MAX_CHUNK_BYTES = 256 * 1024
+    const val MAX_VIDEO_DURATION_MS = 55_000L
 
     const val METHOD_RESOLVE_STORAGE_INFO = "resolveStorageInfo"
     const val METHOD_BEGIN_WRITE = "beginWrite"
@@ -26,6 +30,11 @@ object MediaStorageChannelContract {
     const val KEY_BYTES = "bytes"
     const val KEY_ASSET = "asset"
 
+    const val KEY_DURATION_MS = "durationMs"
+    const val KEY_WIDTH_PX = "widthPx"
+    const val KEY_HEIGHT_PX = "heightPx"
+    const val KEY_EXPIRES_AT = "expiresAt"
+
     val METHOD_ARGUMENTS: Map<String, Set<String>> = mapOf(
         METHOD_RESOLVE_STORAGE_INFO to setOf(KEY_PROTOCOL_VERSION),
         METHOD_BEGIN_WRITE to setOf(
@@ -39,6 +48,56 @@ object MediaStorageChannelContract {
         METHOD_COMMIT_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_WRITE_HANDLE, KEY_ASSET),
         METHOD_REMOVE_STAGING to setOf(KEY_PROTOCOL_VERSION, KEY_WRITE_HANDLE),
     )
+
+    /** Accepted nested asset-description fields; state/timestamps are not client-controlled. */
+    val ASSET_DESCRIPTION_KEYS: Set<String> = setOf(
+        "assetId", "ownerId", "sha256", "mimeType", "extension", "byteSize",
+        KEY_DURATION_MS, KEY_WIDTH_PX, KEY_HEIGHT_PX, KEY_EXPIRES_AT
+    )
+
+    val OPTIONAL_ASSET_METADATA_KEYS: Set<String> = setOf(
+        KEY_DURATION_MS, KEY_WIDTH_PX, KEY_HEIGHT_PX, KEY_EXPIRES_AT
+    )
+
+    /**
+     * Validate optional metadata against the Phase 5 SQLite v1 constraints.
+     * Video duration is mandatory (1..55000 ms); other media may omit it and,
+     * when supplied, it must be positive. Dimensions are paired positive values.
+     * Expiry timestamps are normalized ISO-8601 UTC strings ending in Z.
+     */
+    fun validateCommitAssetMetadata(
+        mimeType: String,
+        durationMs: Long? = null,
+        widthPx: Int? = null,
+        heightPx: Int? = null,
+        expiresAt: String? = null,
+    ) {
+        val isVideo = mimeType == "video/mp4" || mimeType == "video/webm"
+        if (isVideo) {
+            require(durationMs != null && durationMs in 1L..MAX_VIDEO_DURATION_MS) {
+                "Video duration must be 1..55000 ms"
+            }
+        } else if (durationMs != null) {
+            require(durationMs > 0L) { "Duration must be positive when supplied" }
+        }
+
+        require((widthPx == null) == (heightPx == null)) {
+            "widthPx and heightPx must be absent together"
+        }
+        require(widthPx == null || widthPx > 0) { "widthPx must be positive" }
+        require(heightPx == null || heightPx > 0) { "heightPx must be positive" }
+
+        if (expiresAt != null) {
+            require(expiresAt.endsWith("Z")) {
+                "Expiry must be an ISO-8601 UTC timestamp ending in Z"
+            }
+            try {
+                Instant.parse(expiresAt)
+            } catch (_: DateTimeParseException) {
+                throw IllegalArgumentException("Expiry must be a valid ISO-8601 UTC timestamp")
+            }
+        }
+    }
 
     /** MIME to dotted extensions, matching MediaSha256Verifier.SUPPORTED_TYPES. */
     val SUPPORTED_FORMATS: Map<String, Set<String>> = mapOf(
