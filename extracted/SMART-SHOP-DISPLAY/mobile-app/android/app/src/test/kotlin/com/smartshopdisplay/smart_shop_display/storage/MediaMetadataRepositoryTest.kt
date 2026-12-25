@@ -176,7 +176,7 @@ class MediaMetadataRepositoryTest {
     private companion object {
         const val TIME_1 = "2026-12-25T10:00:00Z"
         const val TIME_2 = "2026-12-25T10:01:00Z"
-        const val SHA_A = "a".repeat(64)
-        const val SHA_B = "b".repeat(64)
+        val SHA_A = "a".repeat(64)
+        val SHA_B = "b".repeat(64)
     }
 }

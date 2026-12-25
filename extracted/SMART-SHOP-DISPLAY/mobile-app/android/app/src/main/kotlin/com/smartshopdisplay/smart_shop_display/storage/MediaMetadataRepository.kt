@@ -332,7 +332,7 @@ class MediaMetadataRepository(private val database: MediaCacheDatabase) {
 
     companion object {
         private const val MAX_MEDIA_BYTES = 104857600L
-        private const val SHA256_PATTERN = "^[0-9a-f]{64}$"
+        private val SHA256_PATTERN = Regex("^[0-9a-f]{64}$")
         private const val SESSION_OPEN = "OPEN"
         private const val SESSION_VERIFYING = "VERIFYING"
         private const val SESSION_COMMITTED = "COMMITTED"
