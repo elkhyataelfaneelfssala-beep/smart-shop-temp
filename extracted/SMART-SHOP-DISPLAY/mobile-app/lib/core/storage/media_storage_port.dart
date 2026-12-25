@@ -1,0 +1,50 @@
+import 'dart:typed_data';
+
+import 'storage_models.dart';
+
+/// Platform-neutral contract implemented by native Android and iOS adapters.
+///
+/// Implementations must use app-private storage, owner-scoped metadata,
+/// safe relative paths, verified writes, and atomic publication. Opaque
+/// handles are used instead of exposing absolute filesystem paths.
+abstract interface class MediaStoragePort {
+  /// Returns capacity and availability for the app-private media root.
+  Future<MediaStorageInfo> resolveStorageInfo();
+
+  /// Creates a staged write and returns an opaque write handle.
+  Future<String> beginWrite(MediaWriteRequest request);
+
+  /// Appends a chunk at [offset]. Implementations must reject unexpected
+  /// offsets and writes that exceed the declared byte count.
+  Future<void> appendChunk(
+    String writeHandle,
+    Uint8List bytes, {
+    required int offset,
+  });
+
+  /// Verifies size, MIME/signature, and SHA-256 before publication.
+  Future<VerifiedMediaWrite> verifyWrite(String writeHandle);
+
+  /// Atomically publishes a verified staged payload and registers metadata.
+  /// The supplied descriptor must match the verified write result.
+  Future<void> commitAsset(
+    String writeHandle,
+    MediaAssetDescriptor asset,
+  );
+
+  /// Opens a registered, verified asset and returns an opaque read handle.
+  Future<MediaReadHandle> openAsset(String assetId);
+
+  /// Returns metadata for an asset, or null when it is not registered.
+  Future<MediaAssetDescriptor?> getAssetInfo(String assetId);
+
+  /// Deletes only an inactive asset that is not referenced by a protected
+  /// playlist, write session, or active playback lease.
+  Future<void> deleteInactiveAsset(String assetId);
+
+  /// Lists bounded, owner-scoped candidates for startup recovery.
+  Future<List<MediaRecoveryCandidate>> listRecoveryCandidates();
+
+  /// Removes an abandoned staging entry after recovery has classified it.
+  Future<void> removeStaging(String writeHandle);
+}
