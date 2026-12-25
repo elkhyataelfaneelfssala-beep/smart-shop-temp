@@ -19,6 +19,7 @@ object MediaStorageChannelContract {
     const val METHOD_REMOVE_STAGING = "removeStaging"
     const val METHOD_LIST_ASSETS = "listAssets"
     const val METHOD_RESOLVE_ASSET = "resolveAsset"
+    const val METHOD_DELETE_ASSET = "deleteAsset"
 
     const val KEY_PROTOCOL_VERSION = "protocolVersion"
     const val KEY_OWNER_NAMESPACE = "ownerNamespace"
@@ -52,6 +53,7 @@ object MediaStorageChannelContract {
         METHOD_REMOVE_STAGING to setOf(KEY_PROTOCOL_VERSION, KEY_WRITE_HANDLE),
         METHOD_LIST_ASSETS to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID),
         METHOD_RESOLVE_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID, KEY_ASSET_ID),
+        METHOD_DELETE_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID, KEY_ASSET_ID),
     )
 
     /** Accepted nested asset-description fields; state/timestamps are not client-controlled. */
