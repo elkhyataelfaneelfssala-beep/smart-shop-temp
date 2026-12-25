@@ -88,10 +88,10 @@ class MediaStorageMethodHandlerTest {
         mapOf<String, Any>("protocolVersion" to 1, "writeHandle" to handle, "offset" to offset, "bytes" to bytes)
     private fun verifyArgs(handle: String) = mapOf("protocolVersion" to 1, "writeHandle" to handle)
     private fun commitArgs(handle: String, ownerId: String = "owner_a",
-        extras: Map<String, Any> = emptyMap()) =
+        extras: Map<String, Any> = emptyMap(), assetId: String = "asset_1") =
         mapOf<String, Any>("protocolVersion" to 1, "writeHandle" to handle, "asset" to
             (mapOf<String, Any>(
-                "assetId" to "asset_1", "ownerId" to ownerId, "sha256" to sha(png),
+                "assetId" to assetId, "ownerId" to ownerId, "sha256" to sha(png),
                 "mimeType" to "image/png", "extension" to "png", "byteSize" to png.size.toLong(),
             ) + extras))
     private fun staging(root: File, owner: String) = File(root, "media-cache/v1/owners/$owner/staging")
@@ -202,6 +202,80 @@ class MediaStorageMethodHandlerTest {
         assertEquals(1, blobFiles(root, "owner_a").size)
         assertTrue(staging(root, "owner_a").listFiles().orEmpty().isEmpty())
         assertEquals("invalidState", call(handler, "commitAsset", commitArgs(h)).errorCode)
+    }
+
+    private fun commitTestAsset(handler: MediaStorageMethodHandler, owner: String, assetId: String = "asset_1"): Map<*, *> {
+        val h = handle(call(handler, "beginWrite", beginArgs(owner, assetId)))
+        appendAndVerify(handler, h)
+        val result = call(handler, "commitAsset", commitArgs(h, ownerId = owner, assetId = assetId))
+        assertNull(result.errorCode)
+        return result.successValue as Map<*, *>
+    }
+
+    @Test fun listAssetsReturnsOnlyRequestedOwnerRecords() {
+        val root = temporaryFolder.newFolder("list-owner-isolation")
+        val handler = newHandler(root)
+        commitTestAsset(handler, "owner_a", "asset_a")
+        commitTestAsset(handler, "owner_b", "asset_b")
+
+        val listedA = call(handler, "listAssets", mapOf("protocolVersion" to 1, "ownerId" to "owner_a"))
+        assertNull(listedA.errorCode)
+        val assetsA = listedA.successValue as List<*>
+        assertEquals(1, assetsA.size)
+        assertEquals("owner_a", (assetsA.single() as Map<*, *>)["ownerId"])
+        assertEquals("asset_a", (assetsA.single() as Map<*, *>)["assetId"])
+
+        val listedUnknown = call(handler, "listAssets", mapOf("protocolVersion" to 1, "ownerId" to "owner_unknown"))
+        assertNull(listedUnknown.errorCode)
+        assertTrue((listedUnknown.successValue as List<*>).isEmpty())
+    }
+
+    @Test fun resolveAssetReturnsVerifiedPathAndMetadataForMatchingOwner() {
+        val root = temporaryFolder.newFolder("resolve-success")
+        val handler = newHandler(root)
+        val committed = commitTestAsset(handler, "owner_a")
+        val result = call(handler, "resolveAsset", mapOf(
+            "protocolVersion" to 1, "ownerId" to "owner_a", "assetId" to "asset_1"))
+        assertNull(result.errorCode)
+        val resolved = result.successValue as Map<*, *>
+        assertEquals("owner_a", resolved["ownerId"])
+        assertEquals("asset_1", resolved["assetId"])
+        assertEquals(8L, resolved["byteSize"])
+        val path = resolved["filePath"] as String
+        assertTrue(File(path).isFile)
+        assertEquals(committed["state"], resolved["state"])
+    }
+
+    @Test fun resolveAssetDistinguishesMissingForeignMissingFileAndErrorState() {
+        val root = temporaryFolder.newFolder("resolve-errors")
+        val handler = newHandler(root)
+        commitTestAsset(handler, "owner_a", "owned_asset")
+        commitTestAsset(handler, "owner_b", "foreign_asset")
+
+        assertEquals("assetNotFound", call(handler, "resolveAsset", mapOf(
+            "protocolVersion" to 1, "ownerId" to "owner_a", "assetId" to "absent")).errorCode)
+        assertEquals("assetOwnerMismatch", call(handler, "resolveAsset", mapOf(
+            "protocolVersion" to 1, "ownerId" to "owner_a", "assetId" to "foreign_asset")).errorCode)
+
+        val owned = repository.getAsset("owner_a", "owned_asset")!!
+        File(root, owned.blobRelativePath).delete()
+        assertEquals("assetFileMissing", call(handler, "resolveAsset", mapOf(
+            "protocolVersion" to 1, "ownerId" to "owner_a", "assetId" to "owned_asset")).errorCode)
+
+        database.writableDatabase.execSQL(
+            "UPDATE media_assets SET state = 'ERROR' WHERE owner_id = ? AND asset_id = ?",
+            arrayOf("owner_a", "owned_asset"),
+        )
+        assertEquals("assetInErrorState", call(handler, "resolveAsset", mapOf(
+            "protocolVersion" to 1, "ownerId" to "owner_a", "assetId" to "owned_asset")).errorCode)
+    }
+
+    @Test fun readMethodsRejectInvalidOwnerAndAssetArguments() {
+        val handler = newHandler()
+        assertEquals("invalidMetadata", call(handler, "listAssets", mapOf(
+            "protocolVersion" to 1, "ownerId" to "")).errorCode)
+        assertEquals("invalidMetadata", call(handler, "resolveAsset", mapOf(
+            "protocolVersion" to 1, "ownerId" to "owner_a", "assetId" to "../escape")).errorCode)
     }
 
     @Test fun databaseRegistrationFailureAfterPublicationLeavesBlobAndDoesNotClaimSuccess() {
