@@ -1,0 +1,115 @@
+import 'dart:typed_data';
+
+import 'media_storage_port.dart';
+import 'storage_errors.dart';
+import 'storage_models.dart';
+
+/// Coordinates validated media writes through a [MediaStoragePort].
+///
+/// Integrity hashing, durable writes, and atomic publication remain the
+/// responsibility of the concrete storage adapter.
+class MediaStorageService {
+  const MediaStorageService(this._port);
+
+  final MediaStoragePort _port;
+
+  Future<MediaStorageInfo> resolveStorageInfo() =>
+      _port.resolveStorageInfo();
+
+  /// Writes chunks in order, verifies the staged payload, then commits it.
+  ///
+  /// The descriptor must match the request and be in the verified state.
+  /// A failed operation triggers best-effort staging cleanup while preserving
+  /// the original error.
+  Future<void> storeMedia({
+    required MediaWriteRequest request,
+    required Iterable<Uint8List> chunks,
+    required MediaAssetDescriptor asset,
+  }) async {
+    _validateAssetMatchesRequest(request, asset);
+
+    String? handle;
+    try {
+      handle = await _port.beginWrite(request);
+      var offset = 0;
+      for (final chunk in chunks) {
+        if (chunk.isEmpty) continue;
+        if (chunk.length > request.expectedBytes - offset) {
+          throw const MediaStorageException(
+            code: MediaStorageErrorCode.invalidMetadata,
+            message: 'Media payload exceeds its declared byte size.',
+          );
+        }
+        await _port.appendChunk(handle, chunk, offset: offset);
+        offset += chunk.length;
+      }
+
+      if (offset != request.expectedBytes) {
+        throw const MediaStorageException(
+          code: MediaStorageErrorCode.invalidMetadata,
+          message: 'Media payload does not match its declared byte size.',
+        );
+      }
+
+      final verified = await _port.verifyWrite(handle);
+      if (verified.sha256.toLowerCase() !=
+              request.expectedSha256.toLowerCase() ||
+          verified.byteSize != request.expectedBytes ||
+          verified.mimeType != request.mimeType ||
+          verified.sha256.toLowerCase() != asset.sha256.toLowerCase() ||
+          verified.byteSize != asset.byteSize ||
+          verified.mimeType != asset.mimeType ||
+          verified.durationMs != asset.durationMs) {
+        throw const MediaStorageException(
+          code: MediaStorageErrorCode.integrityCheckFailed,
+          message: 'Verified media does not match the requested asset metadata.',
+        );
+      }
+
+      await _port.commitAsset(handle, asset);
+      handle = null;
+    } catch (_) {
+      if (handle != null) {
+        try {
+          await _port.removeStaging(handle);
+        } catch (_) {
+          // Preserve the original write, verification, or commit failure.
+        }
+      }
+      rethrow;
+    }
+  }
+
+  Future<MediaReadHandle> openAsset(String assetId) =>
+      _port.openAsset(assetId);
+
+  Future<MediaAssetDescriptor?> getAssetInfo(String assetId) =>
+      _port.getAssetInfo(assetId);
+
+  Future<void> deleteInactiveAsset(String assetId) =>
+      _port.deleteInactiveAsset(assetId);
+
+  Future<List<MediaRecoveryCandidate>> listRecoveryCandidates() =>
+      _port.listRecoveryCandidates();
+
+  Future<void> removeStaging(String writeHandle) =>
+      _port.removeStaging(writeHandle);
+
+  void _validateAssetMatchesRequest(
+    MediaWriteRequest request,
+    MediaAssetDescriptor asset,
+  ) {
+    if (asset.ownerId != request.ownerId ||
+        asset.assetId != request.assetId ||
+        asset.sha256.toLowerCase() != request.expectedSha256.toLowerCase() ||
+        asset.byteSize != request.expectedBytes ||
+        asset.mimeType != request.mimeType ||
+        asset.extension.toLowerCase() != request.extension.toLowerCase() ||
+        asset.state != MediaAssetState.verified) {
+      throw const MediaStorageException(
+        code: MediaStorageErrorCode.invalidMetadata,
+        message: 'Asset descriptor does not match the verified write request.',
+      );
+    }
+  }
+}

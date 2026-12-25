@@ -1,0 +1,192 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_shop_display/core/storage/media_storage_service.dart';
+import 'package:smart_shop_display/core/storage/storage_errors.dart';
+import 'package:smart_shop_display/core/storage/storage_models.dart';
+
+import 'fakes/fake_media_storage_adapter.dart';
+
+void main() {
+  const digest =
+      'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  final createdAt = DateTime.utc(2026, 12, 25);
+
+  MediaWriteRequest request({
+    String ownerId = 'owner-a',
+    String assetId = 'asset-a',
+    String sha = digest,
+  }) =>
+      MediaWriteRequest(
+        ownerId: ownerId,
+        assetId: assetId,
+        expectedSha256: sha,
+        expectedBytes: 4,
+        mimeType: 'image/jpeg',
+        extension: 'jpg',
+      );
+
+  MediaAssetDescriptor asset({
+    String ownerId = 'owner-a',
+    String assetId = 'asset-a',
+    String sha = digest,
+    MediaAssetState state = MediaAssetState.verified,
+  }) =>
+      MediaAssetDescriptor(
+        assetId: assetId,
+        ownerId: ownerId,
+        sha256: sha,
+        mimeType: 'image/jpeg',
+        extension: 'jpg',
+        byteSize: 4,
+        relativePath: 'blobs/aa/$digest.jpg',
+        state: state,
+        createdAt: createdAt,
+      );
+
+  group('MediaStorageService', () {
+    test('stores ordered chunks and exposes committed metadata', () async {
+      final fake = FakeMediaStorageAdapter();
+      final service = MediaStorageService(fake);
+
+      await service.storeMedia(
+        request: request(),
+        chunks: [Uint8List.fromList([1, 2]), Uint8List.fromList([3, 4])],
+        asset: asset(),
+      );
+
+      expect(fake.stagedWriteCount, 0);
+      expect(fake.committedAssetCount, 1);
+      expect((await service.getAssetInfo('asset-a'))?.ownerId, 'owner-a');
+      expect((await service.openAsset('asset-a')).byteSize, 4);
+    });
+
+    test('rejects descriptor mismatch before opening a write session', () async {
+      final fake = FakeMediaStorageAdapter();
+      final service = MediaStorageService(fake);
+
+      await expectLater(
+        service.storeMedia(
+          request: request(),
+          chunks: [Uint8List.fromList([1, 2, 3, 4])],
+          asset: asset(ownerId: 'owner-b'),
+        ),
+        throwsA(
+          isA<MediaStorageException>().having(
+            (error) => error.code,
+            'code',
+            MediaStorageErrorCode.invalidMetadata,
+          ),
+        ),
+      );
+      expect(fake.stagedWriteCount, 0);
+    });
+
+    test('cleans staging when payload is shorter than declared', () async {
+      final fake = FakeMediaStorageAdapter();
+      final service = MediaStorageService(fake);
+
+      await expectLater(
+        service.storeMedia(
+          request: request(),
+          chunks: [Uint8List.fromList([1, 2])],
+          asset: asset(),
+        ),
+        throwsA(isA<MediaStorageException>()),
+      );
+      expect(fake.stagedWriteCount, 0);
+      expect(fake.committedAssetCount, 0);
+    });
+
+    test('cleans staging when verified digest does not match', () async {
+      final fake = FakeMediaStorageAdapter(
+        verifiedSha256Override:
+            'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      );
+      final service = MediaStorageService(fake);
+
+      await expectLater(
+        service.storeMedia(
+          request: request(),
+          chunks: [Uint8List.fromList([1, 2, 3, 4])],
+          asset: asset(),
+        ),
+        throwsA(
+          isA<MediaStorageException>().having(
+            (error) => error.code,
+            'code',
+            MediaStorageErrorCode.integrityCheckFailed,
+          ),
+        ),
+      );
+      expect(fake.stagedWriteCount, 0);
+      expect(fake.committedAssetCount, 0);
+    });
+
+    test('does not allow one owner descriptor to match another owner request',
+        () async {
+      final fake = FakeMediaStorageAdapter();
+      final service = MediaStorageService(fake);
+
+      await service.storeMedia(
+        request: request(ownerId: 'owner-a', assetId: 'shared-id'),
+        chunks: [Uint8List.fromList([1, 2, 3, 4])],
+        asset: asset(ownerId: 'owner-a', assetId: 'shared-id'),
+      );
+      expect((await service.getAssetInfo('shared-id'))?.ownerId, 'owner-a');
+
+      await expectLater(
+        service.storeMedia(
+          request: request(ownerId: 'owner-b', assetId: 'shared-id'),
+          chunks: [Uint8List.fromList([1, 2, 3, 4])],
+          asset: asset(ownerId: 'owner-b', assetId: 'shared-id'),
+        ),
+        throwsA(isA<MediaStorageException>()),
+      );
+      expect((await service.getAssetInfo('shared-id'))?.ownerId, 'owner-a');
+    });
+
+    test('protects active assets from deletion', () async {
+      final fake = FakeMediaStorageAdapter();
+      final service = MediaStorageService(fake);
+      await service.storeMedia(
+        request: request(),
+        chunks: [Uint8List.fromList([1, 2, 3, 4])],
+        asset: asset(state: MediaAssetState.active),
+      );
+
+      await expectLater(
+        service.deleteInactiveAsset('asset-a'),
+        throwsA(
+          isA<MediaStorageException>().having(
+            (error) => error.code,
+            'code',
+            MediaStorageErrorCode.assetInUse,
+          ),
+        ),
+      );
+      expect(fake.committedAssetCount, 1);
+    });
+
+    test('forwards storage information and recovery candidates', () async {
+      final fake = FakeMediaStorageAdapter();
+      final service = MediaStorageService(fake);
+      expect((await service.resolveStorageInfo()).rootAvailable, isTrue);
+
+      final handle = await fake.beginWrite(request());
+      final candidates = await service.listRecoveryCandidates();
+      expect(candidates, hasLength(1));
+      expect(candidates.single.candidateId, handle);
+      await service.removeStaging(handle);
+      expect(await service.listRecoveryCandidates(), isEmpty);
+    });
+
+    test('rejects missing assets when opening', () async {
+      final service = MediaStorageService(FakeMediaStorageAdapter());
+      await expectLater(
+        service.openAsset('missing'),
+        throwsA(isA<MediaStorageException>()),
+      );
+    });
+  });
+}

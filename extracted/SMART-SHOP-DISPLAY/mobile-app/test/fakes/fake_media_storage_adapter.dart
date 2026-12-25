@@ -4,18 +4,16 @@ import 'package:smart_shop_display/core/storage/media_storage_port.dart';
 import 'package:smart_shop_display/core/storage/storage_errors.dart';
 import 'package:smart_shop_display/core/storage/storage_models.dart';
 
-/// In-memory test double for [MediaStoragePort].
-///
-/// This fake deliberately does not calculate a cryptographic digest or write
-/// to a filesystem. By default it echoes the request digest; tests can provide
-/// [verifiedSha256Override] to simulate an integrity-check failure.
+/// In-memory test double; it does not hash bytes or touch a real filesystem.
+/// Its default verification echoes the requested digest, so it is suitable
+/// for orchestration tests, not cryptographic-integrity validation.
 class FakeMediaStorageAdapter implements MediaStoragePort {
   FakeMediaStorageAdapter({
-    this.storageInfo = const _DefaultStorageInfo(),
+    MediaStorageInfo Function()? storageInfo,
     this.verifiedSha256Override,
-  });
+  }) : _storageInfo = storageInfo ?? _defaultStorageInfo;
 
-  final MediaStorageInfo Function() storageInfo;
+  final MediaStorageInfo Function() _storageInfo;
   final String? verifiedSha256Override;
 
   final Map<String, _FakeWriteSession> _sessions = {};
@@ -26,13 +24,14 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
   int get committedAssetCount => _assets.length;
 
   @override
-  Future<MediaStorageInfo> resolveStorageInfo() async => storageInfo();
+  Future<MediaStorageInfo> resolveStorageInfo() async => _storageInfo();
 
   @override
   Future<String> beginWrite(MediaWriteRequest request) async {
     if (_assets.containsKey(request.assetId) ||
-        _sessions.values.any((session) =>
-            session.request.assetId == request.assetId)) {
+        _sessions.values.any(
+          (session) => session.request.assetId == request.assetId,
+        )) {
       throw const MediaStorageException(
         code: MediaStorageErrorCode.invalidState,
         message: 'An asset write with this identifier already exists.',
@@ -179,21 +178,17 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
   }
 }
 
+MediaStorageInfo _defaultStorageInfo() => MediaStorageInfo(
+      rootAvailable: true,
+      totalBytes: 1024 * 1024 * 1024,
+      usedBytes: 128 * 1024 * 1024,
+      availableBytes: 896 * 1024 * 1024,
+    );
+
 class _FakeWriteSession {
   _FakeWriteSession(this.request);
 
   final MediaWriteRequest request;
   final List<int> bytes = [];
   VerifiedMediaWrite? verified;
-}
-
-class _DefaultStorageInfo {
-  const _DefaultStorageInfo();
-
-  MediaStorageInfo call() => MediaStorageInfo(
-        rootAvailable: true,
-        totalBytes: 1024 * 1024 * 1024,
-        usedBytes: 128 * 1024 * 1024,
-        availableBytes: 896 * 1024 * 1024,
-      );
 }
