@@ -61,3 +61,34 @@ Important: Phase 4 files were reconstructed anew for this upload sequence and ar
 #### Phase 4 verification — accepted
 
 GitHub Actions workflow `test-media-cache` run #3 completed successfully (green) on commit `20e5993` (`20e5993ccea467a7d38ddf92568499c8e739c51e`) on branch `work/smart-shop-display-v2.2-media-cache`. The workflow executed the repository's Python unittest discovery command against `extracted/SMART-SHOP-DISPLAY/tools` with pattern `test_*.py`. Based on this successful CI run, Phase 4 is accepted. This records the GitHub Actions result; no local test run was performed for this acceptance.
+
+
+### Phase 5.1 and 5.2 — Mobile storage contract and media file layout (documentation only)
+
+Added:
+- `docs/contracts/mobile-storage-port-v1.md`: platform-neutral `MediaStoragePort` contract for Flutter, with native Android/Kotlin and iOS/Swift adapters planned behind a MethodChannel. The API uses opaque handles rather than exposing absolute filesystem paths and specifies validation, owner scoping, atomicity, durability, and error behavior.
+- `docs/protocols/mobile-media-files-v1.md`: app-private media layout for content-addressed blobs, staging, quarantine, and temporary files; documents write/verify/commit, crash recovery, path safety, quota, and backup boundaries.
+
+These phases were documentation/design only. No Flutter implementation or native Android/iOS code was added.
+
+### Phase 5.3 — SQLite metadata schema design
+
+Added `docs/contracts/mobile-media-cache-v1.sql` and `docs/protocols/sqlite-media-metadata-v1.md`. The version-1 schema defines seven tables: `schema_meta`, `cache_owners`, `media_blobs`, `media_assets`, `media_write_sessions`, `playlists`, and `playlist_items`. It includes owner-scoped composite foreign keys, metadata constraints, lifecycle guards, playlist guards, and a partial unique index enforcing one active playlist per owner/screen.
+
+Added `tools/test_sqlite_schema.py`. GitHub Actions `test-media-cache` run #8 passed on commit `4c7428823b7bf71fa71ff00ece2da78ccaa96645`; Phase 5.3 was accepted on that basis. The related documentation and test files were subsequently moved under the project documentation/tools paths in commit `2a3b10968c0bee1cd27391729b72ac91e44b9abc`, with the schema test path updated accordingly; Actions run #9 passed as reported. The Python workflow remains at the repository root.
+
+### Phase 5.4 — Startup and crash recovery design (documentation only)
+
+Added `docs/protocols/mobile-media-startup-recovery-v1.md`, documenting startup readiness gates, recovery states, staging/temp/orphan discovery, active playlist and required-asset validation, SQLite integrity/WAL/schema migration safety, idempotent cleanup and retries, tenant/path safety, failure handling, and an acceptance test plan. This phase was accepted as a documentation/design deliverable. No native platform recovery implementation is claimed.
+
+### Phase 5.5 — Dart core storage models and port (accepted)
+
+Added the Dart storage foundation under `mobile-app/`:
+- `lib/core/storage/storage_models.dart`
+- `lib/core/storage/storage_errors.dart`
+- `lib/core/storage/media_storage_port.dart`
+- `test/storage_models_test.dart`
+
+The files define storage metadata and asset/write/recovery models, typed storage errors, and the abstract storage port. The tests cover model validation including storage capacity, SHA/path, MIME/extension, size/duration, expiry, write request, and typed errors. `main.dart` and `pubspec.yaml` were not modified, and no dependency was added.
+
+GitHub Actions workflow `flutter-test` run #3 and `test-media-cache` run #18 both completed successfully (green) on commit `d496af04f712dcbe00b888f340cd1c8a968c64de`, as reported. Phase 5.5 is accepted. The storage port is currently an interface/model layer only: no concrete Flutter adapter, MethodChannel implementation, Android Kotlin code, iOS Swift code, SQLite runtime integration, or device-level test is claimed.
