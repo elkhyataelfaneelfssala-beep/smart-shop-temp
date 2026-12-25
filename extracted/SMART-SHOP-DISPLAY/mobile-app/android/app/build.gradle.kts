@@ -23,6 +23,17 @@ android {
         versionName = flutter.versionName
     }
 
+    testOptions {
+        unitTests.all {
+            testLogging {
+                events("failed", "skipped")
+                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+                showCauses = true
+                showStackTraces = true
+            }
+        }
+    }
+
     buildTypes {
         release {
             // Debug signing is retained for local release-mode development.

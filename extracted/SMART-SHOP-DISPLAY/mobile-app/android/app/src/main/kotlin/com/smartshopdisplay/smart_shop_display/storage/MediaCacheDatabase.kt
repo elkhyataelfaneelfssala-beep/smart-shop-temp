@@ -25,7 +25,14 @@ class MediaCacheDatabase(context: Context) : SQLiteOpenHelper(
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
         db.setForeignKeyConstraintsEnabled(true)
-        db.execSQL("PRAGMA busy_timeout=$BUSY_TIMEOUT_MS")
+        // PRAGMA busy_timeout returns a result row; execSQL rejects row-returning
+        // statements on Android. Execute and consume it as a query instead.
+        db.rawQuery("PRAGMA busy_timeout=$BUSY_TIMEOUT_MS", null).use { cursor ->
+            check(cursor.moveToFirst()) { "PRAGMA busy_timeout returned no value" }
+            check(cursor.getInt(0) == BUSY_TIMEOUT_MS) {
+                "SQLite busy_timeout was not applied"
+            }
+        }
     }
 
     override fun onCreate(db: SQLiteDatabase) {

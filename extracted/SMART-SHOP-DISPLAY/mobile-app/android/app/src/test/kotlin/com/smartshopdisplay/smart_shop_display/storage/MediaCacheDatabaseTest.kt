@@ -41,8 +41,12 @@ class MediaCacheDatabaseTest {
                 .use { c -> buildSet { while (c.moveToNext()) add(c.getString(0)) } }
             assertEquals(9, triggers.size)
             assertTrue(db.isWriteAheadLoggingEnabled)
-            assertEquals(1, db.rawQuery("PRAGMA foreign_keys", null).use { it.moveToFirst(); it.getInt(0) })
-            assertEquals(5000, db.rawQuery("PRAGMA busy_timeout", null).use { it.moveToFirst(); it.getInt(0) })
+            assertEquals("wal", db.rawQuery("PRAGMA journal_mode", null)
+                .use { assertTrue(it.moveToFirst()); it.getString(0).lowercase() })
+            assertEquals(1, db.rawQuery("PRAGMA foreign_keys", null)
+                .use { assertTrue(it.moveToFirst()); it.getInt(0) })
+            assertEquals(5000, db.rawQuery("PRAGMA busy_timeout", null)
+                .use { assertTrue(it.moveToFirst()); it.getInt(0) })
             assertEquals(1, db.rawQuery("PRAGMA user_version", null).use { it.moveToFirst(); it.getInt(0) })
         }
         assertEquals("cache.sqlite3", file.name)
