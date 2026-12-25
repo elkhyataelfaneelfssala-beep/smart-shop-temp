@@ -46,15 +46,8 @@ class MediaCacheDatabase(context: Context) : SQLiteOpenHelper(
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion == 1 && newVersion == 2) {
-            db.execSQL("DROP TRIGGER IF EXISTS trg_media_asset_state_transition")
-            db.execSQL(MIGRATE_ASSET_ERROR_TRANSITION_V2)
-            db.execSQL(
-                "UPDATE schema_meta SET schema_value = '2' WHERE schema_key = ?",
-                arrayOf(SCHEMA_META_KEY)
-            )
-            return
-        }
+        // Schema v1 is not published. Future schema changes require explicit
+        // numbered migrations; do not rewrite or replay v1 metadata.
         throw IllegalStateException("No migration path from schema $oldVersion to $newVersion")
     }
 
@@ -81,26 +74,10 @@ class MediaCacheDatabase(context: Context) : SQLiteOpenHelper(
 
     companion object {
         const val DATABASE_NAME = "cache.sqlite3"
-        const val SCHEMA_VERSION = 2
+        const val SCHEMA_VERSION = 1
         const val BUSY_TIMEOUT_MS = 2500
         const val SCHEMA_META_KEY = "mobile_media_cache_schema_version"
         private const val SCHEMA_ASSET = "mobile-media-cache-v1.sql"
-        private const val MIGRATE_ASSET_ERROR_TRANSITION_V2 = """
-            CREATE TRIGGER trg_media_asset_state_transition
-            BEFORE UPDATE OF state ON media_assets
-            FOR EACH ROW
-            WHEN NEW.state <> OLD.state AND NOT (
-                (OLD.state = 'STAGED' AND NEW.state IN ('DOWNLOADING','ERROR')) OR
-                (OLD.state = 'DOWNLOADING' AND NEW.state IN ('VERIFIED','ERROR')) OR
-                (OLD.state = 'VERIFIED' AND NEW.state IN ('ACTIVE','EXPIRED','ERROR')) OR
-                (OLD.state = 'ACTIVE' AND NEW.state IN ('VERIFIED','EXPIRED','ERROR')) OR
-                (OLD.state = 'EXPIRED' AND NEW.state = 'ERROR') OR
-                (OLD.state = 'ERROR' AND NEW.state = 'STAGED')
-            )
-            BEGIN
-                SELECT RAISE(ABORT, 'invalid media asset state transition');
-            END
-        """
 
         /**
          * Split a SQLite schema script without splitting trigger programs at
