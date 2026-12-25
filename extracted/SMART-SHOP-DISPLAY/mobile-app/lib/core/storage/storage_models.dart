@@ -134,6 +134,14 @@ class MediaAssetDescriptor {
   final int? durationMs;
 }
 
+/// Resolved asset metadata plus its verified existing local file path.
+class ResolvedMediaAsset {
+  const ResolvedMediaAsset({required this.asset, required this.filePath});
+
+  final MediaAssetDescriptor asset;
+  final String filePath;
+}
+
 /// Parameters required to begin an app-private staged write.
 class MediaWriteRequest {
   MediaWriteRequest({
