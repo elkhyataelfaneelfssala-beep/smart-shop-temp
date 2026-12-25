@@ -452,6 +452,29 @@ class MediaMetadataRepository(private val database: MediaCacheDatabase) {
         putNullable("duration_override_ms", item.durationOverrideMs)
     }
 
+    fun listAssets(ownerId: String): List<MediaAssetRecord> {
+        requireOwnerId(ownerId)
+        return database.readableDatabase.rawQuery(
+            """SELECT a.owner_id, a.asset_id, a.sha256, a.mime_type, a.extension,
+                a.byte_size, a.duration_ms, a.width_px, a.height_px, a.state,
+                a.expires_at, a.created_at, a.verified_at, a.last_accessed_at, b.relative_path
+                FROM media_assets a JOIN media_blobs b
+                ON b.owner_id = a.owner_id AND b.sha256 = a.sha256
+                WHERE a.owner_id = ? ORDER BY a.created_at DESC, a.asset_id ASC""",
+            arrayOf(ownerId),
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.toAssetRecord()) }
+        }
+    }
+
+    fun assetExistsForAnotherOwner(ownerId: String, assetId: String): Boolean {
+        requireOwnerId(ownerId)
+        requireIdentifier(assetId, "assetId")
+        return queryExists(database.readableDatabase,
+            "SELECT 1 FROM media_assets WHERE asset_id = ? AND owner_id <> ? LIMIT 1",
+            arrayOf(assetId, ownerId))
+    }
+
     fun getAsset(ownerId: String, assetId: String): MediaAssetRecord? {
         requireOwnerId(ownerId)
         requireIdentifier(assetId, "assetId")
