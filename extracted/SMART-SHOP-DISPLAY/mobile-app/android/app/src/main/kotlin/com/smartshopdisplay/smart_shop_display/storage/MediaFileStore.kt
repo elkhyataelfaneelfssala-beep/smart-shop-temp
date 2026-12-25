@@ -135,9 +135,15 @@ class MediaFileStore(
         mimeType: String,
         extension: String,
     ): PublishedMediaBlob {
-        session.prepareForPublish()
         val owner = ownerDirectory(session.ownerNamespace)
         val stagingDirectory = safeChildDirectory(owner, "staging")
+        val expectedStagingFile = File(stagingDirectory, "${session.sessionId}.part").absoluteFile
+        if (session.stagingFile.canonicalPath != expectedStagingFile.path ||
+            session.stagingFile.canonicalPath != session.stagingFile.absolutePath
+        ) {
+            throw MediaStorageException(MediaStorageException.Reason.SESSION_OWNER_MISMATCH)
+        }
+        session.prepareForPublish()
         val blobsDirectory = safeChildDirectory(owner, "blobs")
         val quarantineDirectory = safeChildDirectory(owner, "quarantine")
 
