@@ -9,6 +9,7 @@ abstract final class MediaStorageChannelContract {
       'com.smartshopdisplay.smart_shop_display/media_storage_v1';
   static const int protocolVersion = 1;
   static const int maxChunkBytes = 256 * 1024;
+  static const int maxVideoDurationMs = 55000;
 
   static const String resolveStorageInfo = 'resolveStorageInfo';
   static const String beginWrite = 'beginWrite';
@@ -29,7 +30,13 @@ abstract final class MediaStorageChannelContract {
   static const String bytesKey = 'bytes';
   static const String assetKey = 'asset';
 
-  /// Exact argument keys accepted by each method. protocolVersion is mandatory.
+  static const String durationMsKey = 'durationMs';
+  static const String widthPxKey = 'widthPx';
+  static const String heightPxKey = 'heightPx';
+  static const String expiresAtKey = 'expiresAt';
+
+  /// Exact top-level argument keys accepted by each method.
+  /// Optional asset metadata keys are listed in [optionalAssetMetadataKeys].
   static const Map<String, Set<String>> methodArguments = {
     resolveStorageInfo: {protocolVersionKey},
     beginWrite: {
@@ -51,6 +58,74 @@ abstract final class MediaStorageChannelContract {
     commitAsset: {protocolVersionKey, writeHandleKey, assetKey},
     removeStaging: {protocolVersionKey, writeHandleKey},
   };
+
+  /// Asset description keys accepted by commitAsset. Server/native-generated
+  /// timestamps and lifecycle state are intentionally not client inputs.
+  static const Set<String> assetDescriptionKeys = {
+    'assetId',
+    'ownerId',
+    'sha256',
+    'mimeType',
+    'extension',
+    'byteSize',
+    durationMsKey,
+    widthPxKey,
+    heightPxKey,
+    expiresAtKey,
+  };
+
+  static const Set<String> optionalAssetMetadataKeys = {
+    durationMsKey,
+    widthPxKey,
+    heightPxKey,
+    expiresAtKey,
+  };
+
+  /// Validate optional metadata against the Phase 5 SQLite v1 constraints.
+  ///
+  /// Video duration is mandatory and bounded to 1..55000 ms. Other supported
+  /// media may omit duration; when supplied it must be positive, matching the
+  /// schema's general duration_ms CHECK. Dimensions must be both absent or
+  /// both positive. Expiry uses the schema document's ISO-8601 UTC Z format.
+  static void validateCommitAssetMetadata({
+    required String mimeType,
+    int? durationMs,
+    int? widthPx,
+    int? heightPx,
+    String? expiresAt,
+  }) {
+    final isVideo = mimeType == 'video/mp4' || mimeType == 'video/webm';
+    if (isVideo) {
+      if (durationMs == null || durationMs < 1 ||
+          durationMs > maxVideoDurationMs) {
+        throw ArgumentError.value(
+          durationMs, durationMsKey, 'Video duration must be 1..55000 ms',
+        );
+      }
+    } else if (durationMs != null && durationMs <= 0) {
+      throw ArgumentError.value(
+        durationMs, durationMsKey, 'Duration must be positive when supplied',
+      );
+    }
+
+    if ((widthPx == null) != (heightPx == null) ||
+        (widthPx != null && widthPx <= 0) ||
+        (heightPx != null && heightPx <= 0)) {
+      throw ArgumentError('widthPx and heightPx must be absent together or positive together');
+    }
+
+    if (expiresAt != null) {
+      final utcIso8601 = RegExp(
+        r'^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$',
+      );
+      if (!utcIso8601.hasMatch(expiresAt) ||
+          DateTime.tryParse(expiresAt) == null) {
+        throw ArgumentError.value(
+          expiresAt, expiresAtKey, 'Expiry must be a valid ISO-8601 UTC timestamp ending in Z',
+        );
+      }
+    }
+  }
 
   /// Stable wire error names. Values deliberately match MediaStorageErrorCode.
   static const Map<MediaStorageErrorCode, String> errorCodes = {
