@@ -232,13 +232,21 @@ class MediaCache:
         return expired
 
     def cleanup(self, *, now: datetime) -> list[str]:
+        # Preserve assets that were active when cleanup began, even if expiry
+        # invalidates their playlist during this pass. Never delete ACTIVE state.
+        protected_active = {
+            key for key, item in self.assets.items()
+            if item.state == MediaState.ACTIVE or key in self.active_asset_ids
+        }
         self.expire(now=now)
         removed = []
         for key, item in list(self.assets.items()):
-            if item.state == MediaState.EXPIRED and key not in self.active_asset_ids:
+            if (item.state == MediaState.EXPIRED
+                    and key not in self.active_asset_ids
+                    and key not in protected_active):
                 del self.assets[key]
                 removed.append(key)
-        self._enforce_quota(protect=set(self.active_asset_ids))
+        self._enforce_quota(protect=protected_active | set(self.active_asset_ids))
         return removed
 
     def _enforce_quota(self, *, protect: set[str]) -> None:
