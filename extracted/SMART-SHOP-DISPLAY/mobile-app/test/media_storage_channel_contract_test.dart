@@ -13,7 +13,7 @@ void main() {
     expect(MediaStorageChannelContract.maxChunkBytes, 262144);
   });
 
-  test('declares exactly the six approved write-path methods and arguments', () {
+  test('declares exactly the six approved methods and argument sets', () {
     expect(
       MediaStorageChannelContract.methodArguments.keys.toSet(),
       {
@@ -48,6 +48,105 @@ void main() {
     );
   });
 
+  test('commitAsset accepts only base asset fields and approved optional metadata', () {
+    expect(
+      MediaStorageChannelContract.assetDescriptionKeys,
+      {
+        'assetId',
+        'ownerId',
+        'sha256',
+        'mimeType',
+        'extension',
+        'byteSize',
+        'durationMs',
+        'widthPx',
+        'heightPx',
+        'expiresAt',
+      },
+    );
+    expect(
+      MediaStorageChannelContract.optionalAssetMetadataKeys,
+      {'durationMs', 'widthPx', 'heightPx', 'expiresAt'},
+    );
+    expect(MediaStorageChannelContract.assetDescriptionKeys, isNot(contains('state')));
+    expect(MediaStorageChannelContract.assetDescriptionKeys, isNot(contains('createdAt')));
+    expect(MediaStorageChannelContract.assetDescriptionKeys, isNot(contains('verifiedAt')));
+  });
+
+  test('WebM duration is accepted and video duration is mandatory and bounded', () {
+    expect(
+      () => MediaStorageChannelContract.validateCommitAssetMetadata(
+        mimeType: 'video/webm',
+        durationMs: 55000,
+      ),
+      returnsNormally,
+    );
+    expect(
+      () => MediaStorageChannelContract.validateCommitAssetMetadata(
+        mimeType: 'video/mp4',
+      ),
+      throwsArgumentError,
+    );
+    expect(
+      () => MediaStorageChannelContract.validateCommitAssetMetadata(
+        mimeType: 'video/webm',
+        durationMs: 55001,
+      ),
+      throwsArgumentError,
+    );
+  });
+
+  test('dimensions must be both absent or both positive', () {
+    expect(
+      () => MediaStorageChannelContract.validateCommitAssetMetadata(
+        mimeType: 'image/jpeg',
+        widthPx: 640,
+      ),
+      throwsArgumentError,
+    );
+    expect(
+      () => MediaStorageChannelContract.validateCommitAssetMetadata(
+        mimeType: 'image/jpeg',
+        widthPx: 640,
+        heightPx: 480,
+      ),
+      returnsNormally,
+    );
+  });
+
+  test('expiry must be a valid ISO-8601 UTC timestamp ending in Z', () {
+    expect(
+      () => MediaStorageChannelContract.validateCommitAssetMetadata(
+        mimeType: 'image/png',
+        expiresAt: 'not-a-timestamp',
+      ),
+      throwsArgumentError,
+    );
+    expect(
+      () => MediaStorageChannelContract.validateCommitAssetMetadata(
+        mimeType: 'image/png',
+        expiresAt: '2026-12-25T12:30:00Z',
+      ),
+      returnsNormally,
+    );
+  });
+
+  test('duration on non-video media follows schema: optional, positive if supplied', () {
+    expect(
+      () => MediaStorageChannelContract.validateCommitAssetMetadata(
+        mimeType: 'audio/mpeg',
+      ),
+      returnsNormally,
+    );
+    expect(
+      () => MediaStorageChannelContract.validateCommitAssetMetadata(
+        mimeType: 'image/jpeg',
+        durationMs: 0,
+      ),
+      throwsArgumentError,
+    );
+  });
+
   test('Dart format allowlist is the approved seven MIME types and eight pairs', () {
     expect(MediaAssetDescriptor.isSupportedMimeType('audio/mpeg'), isTrue);
     expect(MediaAssetDescriptor.isSupportedExtension('mp3'), isTrue);
@@ -64,7 +163,8 @@ void main() {
         'audio/mp4': {'m4a'},
         'video/webm': {'webm'},
       },
-    );  });
+    );
+  });
 
   test('wire error names cover every platform-neutral error code exactly', () {
     expect(
