@@ -1,5 +1,8 @@
 name: generate-android
 on:
+  push:
+    branches: [work/smart-shop-display-v2.2-media-cache]
+    paths: ['.github/workflows/generate-android.yml']
   workflow_dispatch:
 permissions:
   contents: write
