@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS schema_meta (
 );
 
 INSERT OR IGNORE INTO schema_meta(schema_key, schema_value)
-VALUES ('mobile_media_cache_schema_version', '2');
+VALUES ('mobile_media_cache_schema_version', '1');
 
 CREATE TABLE IF NOT EXISTS cache_owners (
     owner_id TEXT PRIMARY KEY,
