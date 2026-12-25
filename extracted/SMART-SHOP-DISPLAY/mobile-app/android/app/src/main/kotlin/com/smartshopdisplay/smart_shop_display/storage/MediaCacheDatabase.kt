@@ -2,6 +2,7 @@ package com.smartshopdisplay.smart_shop_display.storage
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
 import java.io.File
 
@@ -30,6 +31,7 @@ class MediaCacheDatabase(context: Context) : SQLiteOpenHelper(
     override fun onCreate(db: SQLiteDatabase) {
         val script = appContext.assets.open(SCHEMA_ASSET)
             .bufferedReader(Charsets.UTF_8).use { it.readText() }
+        check(script.isNotBlank()) { "Bundled SQLite schema asset is empty: $SCHEMA_ASSET" }
         executeSqlScript(db, script)
         db.execSQL("PRAGMA user_version=$SCHEMA_VERSION")
     }
@@ -69,59 +71,197 @@ class MediaCacheDatabase(context: Context) : SQLiteOpenHelper(
         private const val SCHEMA_ASSET = "mobile-media-cache-v1.sql"
 
         /**
-         * Executes the SQL contract while preserving trigger bodies containing
-         * internal semicolons. Comments and transaction wrappers are omitted.
+         * Split a SQLite schema script without splitting trigger programs at
+         * semicolons inside BEGIN...END. CASE...END expressions are nested
+         * separately from the trigger's BEGIN...END block.
          */
         internal fun executeSqlScript(db: SQLiteDatabase, source: String) {
-            val clean = source.replace(Regex("(?m)^\\s*--.*$"), "")
+            val statements = splitSqlStatements(source)
+            statements.forEachIndexed { index, statement ->
+                try {
+                    db.execSQL(statement)
+                } catch (error: SQLiteException) {
+                    val preview = statement.replace(Regex("\\s+"), " ").take(180)
+                    throw SQLiteException(
+                        "Failed to execute schema statement #${index + 1}: $preview; SQLite: ${error.message}",
+                        error
+                    )
+                }
+            }
+        }
+
+        /** Visible to tests so trigger-boundary handling is independently checked. */
+        internal fun splitSqlStatements(source: String): List<String> {
             val statements = ArrayList<String>()
             val current = StringBuilder()
             var quote: Char? = null
-            var trigger = false
+            var lineComment = false
+            var blockComment = false
             var i = 0
-            while (i < clean.length) {
-                val ch = clean[i]
+
+            while (i < source.length) {
+                val ch = source[i]
+                val next = source.getOrNull(i + 1)
+
+                if (lineComment) {
+                    if (ch == '\\n') {
+                        lineComment = false
+                        current.append(ch)
+                    }
+                    i++
+                    continue
+                }
+                if (blockComment) {
+                    if (ch == '*' && next == '/') {
+                        blockComment = false
+                        i += 2
+                    } else {
+                        if (ch == '\\n') current.append(ch)
+                        i++
+                    }
+                    continue
+                }
+
                 if (quote != null) {
                     current.append(ch)
                     if (ch == quote) {
-                        if (i + 1 < clean.length && clean[i + 1] == quote) {
-                            current.append(clean[++i])
-                        } else quote = null
-                    }
-                } else {
-                    if (ch == '\'' || ch == '"') {
-                        quote = ch
-                        current.append(ch)
-                    } else if (ch == ';') {
-                        current.append(ch)
-                        val statement = current.toString().trim()
-                        if (statement.isNotEmpty()) {
-                            if (statement.startsWith("CREATE TRIGGER", ignoreCase = true)) {
-                                trigger = true
-                            }
-                            val completeTrigger = if (trigger) {
-                                val tokens = Regex("\\bBEGIN\\b|\\bCASE\\b|\\bEND\\b", RegexOption.IGNORE_CASE)
-                                    .findAll(statement).map { it.value.uppercase() }.toList()
-                                tokens.count { it == "BEGIN" || it == "CASE" } ==
-                                    tokens.count { it == "END" }
-                            } else true
-                            if (completeTrigger) {
-                                val upper = statement.uppercase()
-                                if (!upper.startsWith("PRAGMA") &&
-                                    !upper.matches(Regex("BEGIN\\s*;", RegexOption.IGNORE_CASE)) &&
-                                    !upper.matches(Regex("COMMIT\\s*;", RegexOption.IGNORE_CASE))) {
-                                    statements.add(statement)
-                                }
-                                current.setLength(0)
-                                trigger = false
-                            }
+                        if (next == quote) {
+                            current.append(next)
+                            i += 2
+                            continue
                         }
-                    } else current.append(ch)
+                        quote = null
+                    }
+                    i++
+                    continue
+                }
+
+                if (ch == '-' && next == '-') {
+                    lineComment = true
+                    i += 2
+                    continue
+                }
+                if (ch == '/' && next == '*') {
+                    blockComment = true
+                    i += 2
+                    continue
+                }
+                if (ch == '\'' || ch == '"' || ch == '`') {
+                    quote = ch
+                    current.append(ch)
+                    i++
+                    continue
+                }
+
+                current.append(ch)
+                if (ch == ';') {
+                    val candidate = current.toString().trim()
+                    if (candidate.isNotEmpty()) {
+                        val isTrigger = Regex("^CREATE\\s+TRIGGER\\b", RegexOption.IGNORE_CASE)
+                            .containsMatchIn(candidate)
+                        if (!isTrigger || isTriggerComplete(candidate)) {
+                            val normalized = candidate.uppercase()
+                            if (!normalized.startsWith("PRAGMA") &&
+                                !normalized.matches(Regex("BEGIN\\s*;", RegexOption.IGNORE_CASE)) &&
+                                !normalized.matches(Regex("COMMIT\\s*;", RegexOption.IGNORE_CASE))) {
+                                statements.add(candidate)
+                            }
+                            current.setLength(0)
+                        }
+                    }
                 }
                 i++
             }
+
+            check(!blockComment) { "Unterminated block comment in SQLite schema" }
+            check(quote == null) { "Unterminated quoted value in SQLite schema" }
             check(current.toString().isBlank()) { "Incomplete SQL schema statement" }
-            statements.forEach { db.execSQL(it) }
+            return statements
+        }
+
+        /**
+         * A trigger is complete only when its outer BEGIN block has closed.
+         * CASE...END expressions are pushed/popped independently, so an END
+         * belonging to CASE cannot terminate the trigger.
+         */
+        private fun isTriggerComplete(statement: String): Boolean {
+            val tokens = sqlWordsOutsideQuotes(statement)
+            val stack = ArrayList<String>()
+            var sawTriggerBegin = false
+            for (token in tokens) {
+                when (token) {
+                    "BEGIN" -> {
+                        stack.add("BEGIN")
+                        sawTriggerBegin = true
+                    }
+                    "CASE" -> stack.add("CASE")
+                    "END" -> {
+                        if (stack.isEmpty()) return false
+                        stack.removeAt(stack.lastIndex)
+                    }
+                }
+            }
+            return sawTriggerBegin && stack.isEmpty()
+        }
+
+        /** Extract SQL keywords while ignoring quoted strings and SQL comments. */
+        private fun sqlWordsOutsideQuotes(sql: String): List<String> {
+            val words = ArrayList<String>()
+            var quote: Char? = null
+            var lineComment = false
+            var blockComment = false
+            var i = 0
+            while (i < sql.length) {
+                val ch = sql[i]
+                val next = sql.getOrNull(i + 1)
+                if (lineComment) {
+                    if (ch == '\\n') lineComment = false
+                    i++
+                    continue
+                }
+                if (blockComment) {
+                    if (ch == '*' && next == '/') {
+                        blockComment = false
+                        i += 2
+                    } else i++
+                    continue
+                }
+                if (quote != null) {
+                    if (ch == quote) {
+                        if (next == quote) {
+                            i += 2
+                            continue
+                        }
+                        quote = null
+                    }
+                    i++
+                    continue
+                }
+                if (ch == '-' && next == '-') {
+                    lineComment = true
+                    i += 2
+                    continue
+                }
+                if (ch == '/' && next == '*') {
+                    blockComment = true
+                    i += 2
+                    continue
+                }
+                if (ch == '\'' || ch == '"' || ch == '`') {
+                    quote = ch
+                    i++
+                    continue
+                }
+                if (ch.isLetter() || ch == '_') {
+                    val start = i
+                    i++
+                    while (i < sql.length && (sql[i].isLetterOrDigit() || sql[i] == '_')) i++
+                    words.add(sql.substring(start, i).uppercase())
+                    continue
+                }
+                i++
+            }
+            return words
         }
     }
 }
