@@ -112,6 +112,47 @@ class MediaFileStore(
         return canonical
     }
 
+    /**
+     * Deletes a blob only when its repository-provided relative path resolves to a
+     * regular file directly inside this owner's blob tree. A missing file is already
+     * clean; filesystem errors are reported as false for Recovery to retry.
+     */
+    @Synchronized
+    fun deleteBlobFile(ownerNamespace: String, relativePath: String): Boolean {
+        if (!Regex("^[A-Za-z0-9_-]{1,64}$").matches(ownerNamespace) ||
+            relativePath.isBlank() || relativePath.startsWith("/") ||
+            relativePath.contains('\\\\') ||
+            relativePath.split('/').any { it.isBlank() || it == "." || it == ".." }) {
+            throw MediaStorageException(MediaStorageException.Reason.PATH_TRAVERSAL)
+        }
+        val root = appPrivateRoot.canonicalFile
+        val owner = File(root, "media-cache/v1/owners/$ownerNamespace").canonicalFile
+        val rootPrefix = root.path.trimEnd(File.separatorChar) + File.separator
+        if (!owner.path.startsWith(rootPrefix) || !owner.isDirectory) {
+            throw MediaStorageException(MediaStorageException.Reason.SYMLINK_NOT_ALLOWED)
+        }
+        val blobs = File(owner, "blobs").canonicalFile
+        val blobsPrefix = blobs.path.trimEnd(File.separatorChar) + File.separator
+        val candidate = File(root, relativePath)
+        val canonical = candidate.canonicalFile
+        if (!canonical.path.startsWith(blobsPrefix) ||
+            candidate.canonicalPath != candidate.absolutePath) {
+            throw MediaStorageException(MediaStorageException.Reason.PATH_TRAVERSAL)
+        }
+        if (!candidate.exists()) return true
+        if (!candidate.isFile) {
+            throw MediaStorageException(MediaStorageException.Reason.PATH_TRAVERSAL)
+        }
+        return try {
+            fileOperations.unlink(candidate)
+            !candidate.exists()
+        } catch (_: IOException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
     @Synchronized
     fun beginWrite(ownerNamespace: String, expectedBytes: Long): MediaWriteSession {
         if (expectedBytes <= 0L || expectedBytes > maxBytes ||
