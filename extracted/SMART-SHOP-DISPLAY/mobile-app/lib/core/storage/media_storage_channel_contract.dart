@@ -197,6 +197,7 @@ abstract final class MediaStorageChannelContract {
     MediaStorageErrorCode.databaseUnavailable: 'databaseUnavailable',
     MediaStorageErrorCode.busy: 'busy',
     MediaStorageErrorCode.platformFailure: 'platformFailure',
+    MediaStorageErrorCode.protocolViolation: 'PROTOCOL_VIOLATION',
     MediaStorageErrorCode.unknown: 'unknown',
   };
 }
