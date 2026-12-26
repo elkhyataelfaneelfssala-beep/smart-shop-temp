@@ -463,7 +463,7 @@ class MediaStorageMethodHandlerTest {
     private fun deleteArgs(owner: String, assetId: String) =
         mapOf("protocolVersion" to 1, "ownerId" to owner, "assetId" to assetId)
 
-    @Test fun deleteAssetRejectsReadyPlaylistProtectionAndSucceedsAfterProtectionIsRemoved() {
+    @Test fun deleteAssetRejectsReadyPlaylistProtectionAndPreservesAssetAndFile() {
         val root = temporaryFolder.newFolder("delete-ready-protected")
         val handler = newHandler(root)
         commitTestAsset(handler, "owner_ready", "ready_asset")
@@ -494,7 +494,7 @@ class MediaStorageMethodHandlerTest {
 
     }
 
-    @Test fun deleteAssetRejectsActivePlaylistProtectionAndSucceedsAfterRetirement() {
+    @Test fun deleteAssetRejectsActivePlaylistProtectionAndPreservesAssetAndFile() {
         val root = temporaryFolder.newFolder("delete-active-protected")
         val handler = newHandler(root)
         commitTestAsset(handler, "owner_active", "active_asset")
