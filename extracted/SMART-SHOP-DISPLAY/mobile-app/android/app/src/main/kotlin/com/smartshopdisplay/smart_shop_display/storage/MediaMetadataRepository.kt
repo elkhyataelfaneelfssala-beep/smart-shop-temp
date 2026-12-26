@@ -514,6 +514,26 @@ class MediaMetadataRepository(private val database: MediaCacheDatabase) {
                 )
             }
 
+            // Surface protected playlist references as a stable domain error.
+            // Keep the SQLite trigger as the final race-safe enforcement.
+            val protectedByPlaylist = queryExists(
+                db,
+                """SELECT 1
+                    FROM playlist_items pi
+                    JOIN playlists p
+                      ON p.owner_id = pi.owner_id
+                     AND p.screen_id = pi.screen_id
+                     AND p.playlist_id = pi.playlist_id
+                    WHERE pi.owner_id = ?
+                      AND pi.asset_id = ?
+                      AND p.state IN (?, ?)
+                    LIMIT 1""",
+                arrayOf(ownerId, assetId, PLAYLIST_READY, PLAYLIST_ACTIVE),
+            )
+            if (protectedByPlaylist) {
+                throw MediaStorageException(MediaStorageException.Reason.ASSET_IN_USE)
+            }
+
             val removedAssetCount = db.delete(
                 "media_assets",
                 "owner_id = ? AND asset_id = ?",
