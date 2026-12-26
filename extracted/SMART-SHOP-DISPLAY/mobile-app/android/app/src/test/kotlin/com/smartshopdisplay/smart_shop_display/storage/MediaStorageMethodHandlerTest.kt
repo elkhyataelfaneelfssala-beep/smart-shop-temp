@@ -81,6 +81,12 @@ class MediaStorageMethodHandlerTest {
         "expectedBytes" to bytes.size.toLong(), "expectedSha256" to digest,
         "mimeType" to "image/png", "extension" to ".png")
 
+    private val jpeg = byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0xff.toByte(), 0xd9.toByte())
+    private fun jpegBeginArgs(owner: String, extension: String) = mapOf<String, Any>(
+        "protocolVersion" to 1, "ownerNamespace" to owner, "assetId" to "jpeg_asset",
+        "expectedBytes" to jpeg.size.toLong(), "expectedSha256" to sha(jpeg),
+        "mimeType" to "image/jpeg", "extension" to extension)
+
     private fun call(handler: MediaStorageMethodHandler, method: String, args: Map<String, Any>): CapturingResult {
         val result = CapturingResult(); handler.onMethodCall(MethodCall(method, args), result); return result
     }
@@ -241,6 +247,48 @@ class MediaStorageMethodHandlerTest {
         assertEquals(8L, session?.expectedByteSize)
         assertNotNull(repository.getWriteSession("owner_a", "internal_session_id"))
     }
+    @Test fun beginWriteNormalizesBareJpgExtensionAndVerifierAcceptsStoredDotJpg() {
+        val root = temporaryFolder.newFolder("jpg-bare-extension")
+        val handler = newHandler(root, { "jpg_bare_session" }, { "jpg_bare_handle" })
+        val begun = call(handler, "beginWrite", jpegBeginArgs("owner_jpg_bare", "jpg"))
+        val handle = handle(begun)
+        assertNull(call(handler, "appendChunk", appendArgs(handle, 0, jpeg)).errorCode)
+
+        val verified = call(handler, "verifyWrite", verifyArgs(handle))
+        assertNull(verified.errorCode)
+        val metadata = verified.successValue as Map<*, *>
+        assertEquals(sha(jpeg), metadata["sha256"])
+        assertEquals(jpeg.size.toLong(), metadata["byteSize"])
+        assertEquals("image/jpeg", metadata["mimeType"])
+        assertEquals("VERIFYING", repository.getWriteSession("owner_jpg_bare", "jpg_bare_session")?.state)
+    }
+
+    @Test fun beginWriteKeepsAlreadyDottedJpgExtensionWithoutDoubleDot() {
+        val root = temporaryFolder.newFolder("jpg-dotted-extension")
+        val handler = newHandler(root, { "jpg_dotted_session" }, { "jpg_dotted_handle" })
+        val begun = call(handler, "beginWrite", jpegBeginArgs("owner_jpg_dotted", ".jpg"))
+        val handle = handle(begun)
+        assertNull(call(handler, "appendChunk", appendArgs(handle, 0, jpeg)).errorCode)
+
+        val verified = call(handler, "verifyWrite", verifyArgs(handle))
+        assertNull(verified.errorCode)
+        val metadata = verified.successValue as Map<*, *>
+        assertEquals(sha(jpeg), metadata["sha256"])
+        assertEquals(jpeg.size.toLong(), metadata["byteSize"])
+        assertEquals("image/jpeg", metadata["mimeType"])
+        assertEquals("VERIFYING", repository.getWriteSession("owner_jpg_dotted", "jpg_dotted_session")?.state)
+    }
+
+    @Test fun beginWriteStillRejectsUnsupportedMediaExtensionAsInvalidMetadata() {
+        val root = temporaryFolder.newFolder("unsupported-extension")
+        val handler = newHandler(root, { "unsupported_session" }, { "unsupported_handle" })
+        val result = call(handler, "beginWrite", jpegBeginArgs("owner_unsupported", ".gif"))
+
+        assertEquals("invalidMetadata", result.errorCode)
+        assertNull(repository.getWriteSession("owner_unsupported", "unsupported_session"))
+        assertTrue(staging(root, "owner_unsupported").listFiles().orEmpty().isEmpty())
+    }
+
     @Test fun appendsTwoChunksInCorrectOrderThroughHandler() {
         val root = temporaryFolder.newFolder("chunks"); val handler = newHandler(root, { "two_chunks" })
         val h = handle(call(handler, "beginWrite", beginArgs("owner_a")))
