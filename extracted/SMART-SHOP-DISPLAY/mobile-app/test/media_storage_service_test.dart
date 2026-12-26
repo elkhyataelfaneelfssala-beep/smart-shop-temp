@@ -198,13 +198,43 @@ void main() {
       );
     });
 
+    test('returns deletion outcome for the requested owner', () async {
+      final fake = FakeMediaStorageAdapter();
+      final service = MediaStorageService(fake);
+      fake.seedAssetForTest(asset());
+
+      final result = await service.deleteInactiveAsset('owner-a', 'asset-a');
+      expect(result.assetDeleted, isTrue);
+      expect(result.blobDeleted, isTrue);
+      expect(result.blobStillReferenced, isFalse);
+      expect(result.fileDeleted, isTrue);
+      expect(result.filePendingRecovery, isFalse);
+      expect(fake.committedAssetCount, 0);
+    });
+
+    test('rejects deletion through a different owner scope', () async {
+      final fake = FakeMediaStorageAdapter();
+      final service = MediaStorageService(fake);
+      fake.seedAssetForTest(asset());
+
+      await expectLater(
+        service.deleteInactiveAsset('owner-b', 'asset-a'),
+        throwsA(isA<MediaStorageException>().having(
+          (error) => error.code,
+          'code',
+          MediaStorageErrorCode.assetOwnerMismatch,
+        )),
+      );
+      expect(fake.committedAssetCount, 1);
+    });
+
     test('protects active assets from deletion', () async {
       final fake = FakeMediaStorageAdapter();
       final service = MediaStorageService(fake);
       fake.seedAssetForTest(asset(state: MediaAssetState.active));
 
       await expectLater(
-        service.deleteInactiveAsset('asset-a'),
+        service.deleteInactiveAsset('owner-a', 'asset-a'),
         throwsA(
           isA<MediaStorageException>().having(
             (error) => error.code,
