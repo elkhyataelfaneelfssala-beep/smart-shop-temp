@@ -121,7 +121,7 @@ class MediaFileStore(
     fun deleteBlobFile(ownerNamespace: String, relativePath: String): Boolean {
         if (!Regex("^[A-Za-z0-9_-]{1,64}$").matches(ownerNamespace) ||
             relativePath.isBlank() || relativePath.startsWith("/") ||
-            relativePath.contains('\\\\') ||
+            relativePath.contains('\\') ||
             relativePath.split('/').any { it.isBlank() || it == "." || it == ".." }) {
             throw MediaStorageException(MediaStorageException.Reason.PATH_TRAVERSAL)
         }
