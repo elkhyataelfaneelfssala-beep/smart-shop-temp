@@ -15,10 +15,11 @@ class MediaStorageChannelContractTest {
         assertEquals(262144, MediaStorageChannelContract.MAX_CHUNK_BYTES)
     }
 
-    @Test fun onlyTheNineApprovedMethodsAndArgumentSetsAreDeclared() {
+    @Test fun approvedMethodsAndArgumentSetsAreDeclaredIncludingRecovery() {
         assertEquals(
             setOf("resolveStorageInfo", "beginWrite", "appendChunk",
-                "verifyWrite", "commitAsset", "removeStaging", "listAssets", "resolveAsset", "deleteAsset"),
+                "verifyWrite", "commitAsset", "removeStaging", "listAssets", "resolveAsset",
+                "deleteAsset", "runRecovery"),
             MediaStorageChannelContract.METHOD_ARGUMENTS.keys
         )
         assertEquals(
@@ -29,6 +30,10 @@ class MediaStorageChannelContractTest {
         assertEquals(
             setOf("protocolVersion", "ownerId", "assetId"),
             MediaStorageChannelContract.METHOD_ARGUMENTS["deleteAsset"]
+        )
+        assertEquals(
+            setOf("protocolVersion", "minimumOrphanBlobAgeMillis"),
+            MediaStorageChannelContract.METHOD_ARGUMENTS["runRecovery"]
         )
         assertEquals(
             setOf("protocolVersion", "writeHandle", "offset", "bytes"),
