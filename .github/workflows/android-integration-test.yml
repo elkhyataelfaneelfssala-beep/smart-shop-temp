@@ -1,0 +1,33 @@
+name: android-integration-test
+on:
+  push:
+    branches: [work/smart-shop-display-v2.2-media-cache, work/smart-shop-display-v2.3-recovery-audit]
+  workflow_dispatch:
+
+jobs:
+  media-storage-recovery:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extracted/SMART-SHOP-DISPLAY/mobile-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Run real Android media recovery integration test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: flutter test integration_test/media_storage_recovery_test.dart -d emulator-5554
