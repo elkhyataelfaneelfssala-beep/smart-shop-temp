@@ -64,13 +64,15 @@ class MediaStorageMethodHandlerTest {
     private fun newHandler(root: File = temporaryFolder.newFolder(),
         idGenerator: () -> String = { "session_" + System.nanoTime() },
         handleGenerator: () -> String = { "opaque_" + System.nanoTime() },
-        fileOperations: AtomicMediaFileOperations = testFileOperations) =
+        fileOperations: AtomicMediaFileOperations = testFileOperations,
+        recoveryRunner: (Long) -> Map<String, Any?> = { emptyMap() }) =
         MediaStorageMethodHandler(
             storageInfoProvider = { mapOf("rootAvailable" to true, "totalBytes" to 1000L,
                 "usedBytes" to 250L, "availableBytes" to 750L) },
             mediaFileStore = MediaFileStore(root, sessionIdGenerator = idGenerator, fileOperations = fileOperations),
             metadataRepository = repository,
             handleGenerator = handleGenerator,
+            recoveryRunner = recoveryRunner,
         )
 
     private fun beginArgs(owner: String, assetId: String = "asset_1", bytes: ByteArray = png,
@@ -103,6 +105,107 @@ class MediaStorageMethodHandlerTest {
     private fun appendAndVerify(handler: MediaStorageMethodHandler, h: String) {
         call(handler, "appendChunk", appendArgs(h, 0, png))
         assertNull(call(handler, "verifyWrite", verifyArgs(h)).errorCode)
+    }
+
+    @Test fun runRecoveryReturnsCounterOnlyReportFromInjectedRunner() {
+        var receivedAge = -1L
+        val expected = mapOf<String, Any?>(
+            "allStepsSucceeded" to true,
+            "writeSessionCleanup" to mapOf(
+                "succeeded" to true, "failure" to null,
+                "report" to mapOf(
+                    "incompleteStagingFilesDeleted" to 1,
+                    "incompleteSessionRowsDeleted" to 2,
+                    "committedStagingFilesDeleted" to 3,
+                    "incompleteSessionRowsRetained" to 0,
+                    "failedCount" to 0,
+                    "isClean" to true,
+                ),
+            ),
+            "orphanBlobCleanup" to mapOf(
+                "succeeded" to true, "failure" to null,
+                "report" to mapOf(
+                    "deletedCount" to 4,
+                    "retainedForAgeCount" to 5,
+                    "registeredPreserved" to 6,
+                    "failedCount" to 0,
+                ),
+            ),
+            "missingAssetMarking" to mapOf(
+                "succeeded" to true, "failure" to null,
+                "report" to mapOf(
+                    "newlyMarkedCount" to 7,
+                    "alreadyMarkedCount" to 8,
+                    "totalMissingCount" to 15,
+                ),
+            ),
+            "finalAudit" to mapOf(
+                "succeeded" to true, "failure" to null,
+                "report" to mapOf(
+                    "incompleteWritesWithStaging" to 9,
+                    "publishedBlobsNotRegistered" to 10,
+                    "registeredAssetsWithMissingFile" to 11,
+                    "committedSessionsWithStaging" to 12,
+                    "isClean" to false,
+                ),
+            ),
+        )
+        val handler = newHandler(recoveryRunner = { age ->
+            receivedAge = age
+            expected
+        })
+        val result = call(handler, "runRecovery", mapOf(
+            "protocolVersion" to 1,
+            "minimumOrphanBlobAgeMillis" to 86_400_000,
+        ))
+        assertNull(result.errorCode)
+        assertEquals(86_400_000L, receivedAge)
+        assertEquals(expected, result.successValue)
+        assertFalse(result.successValue.toString().contains("relativePath"))
+        assertFalse(result.successValue.toString().contains("ownerId"))
+        assertFalse(result.successValue.toString().contains("assetId"))
+    }
+
+    @Test fun runRecoveryRejectsNegativeOrphanBlobAge() {
+        var called = false
+        val handler = newHandler(recoveryRunner = {
+            called = true
+            emptyMap()
+        })
+        val result = call(handler, "runRecovery", mapOf(
+            "protocolVersion" to 1,
+            "minimumOrphanBlobAgeMillis" to -1,
+        ))
+        assertEquals("invalidMetadata", result.errorCode)
+        assertFalse(called)
+    }
+
+    @Test fun runRecoveryStepFailureUsesGenericFailureWithoutPaths() {
+        val root = temporaryFolder.newFolder("recovery-failure")
+        val coordinator = MediaRecoveryCoordinator(
+            cleanWriteSessions = { throw IllegalStateException("private /data/user/0/app/cache/path") },
+            cleanOrphanBlobs = { MediaOrphanBlobCleaner(database, root).clean(it) },
+            markMissingAssets = { MediaAssetMissingBlobMarker(database, root).markMissingBlobAssets() },
+            runFinalAudit = { MediaRecoveryAuditor(database, root).audit() },
+        )
+        val handler = newHandler(root, recoveryRunner = { age ->
+            MediaRecoveryCoordinator.toWireMap(coordinator.run(age))
+        })
+        val result = call(handler, "runRecovery", mapOf(
+            "protocolVersion" to 1,
+            "minimumOrphanBlobAgeMillis" to 86_400_000,
+        ))
+        assertNull(result.errorCode)
+        val report = result.successValue as Map<*, *>
+        assertEquals(false, report["allStepsSucceeded"])
+        val step = report["writeSessionCleanup"] as Map<*, *>
+        assertEquals(false, step["succeeded"])
+        assertEquals("stepFailed", step["failure"])
+        assertNull(step["report"])
+        assertFalse(result.successValue.toString().contains("/data/user/0"))
+        assertFalse(result.successValue.toString().contains("private"))
+        assertFalse(result.successValue.toString().contains("relativePath"))
+        assertFalse(result.successValue.toString().contains("ownerId"))
     }
 
     @Test fun rejectsWrongProtocolVersionWithContractError() {
