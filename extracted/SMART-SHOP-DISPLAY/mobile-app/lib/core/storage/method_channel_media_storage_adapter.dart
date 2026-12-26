@@ -649,33 +649,39 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
       MediaStorageChannelContract.finalAuditKey,
     }, 'runRecovery');
 
-    return MediaRecoveryRunReport(
-      allStepsSucceeded: _requiredBool(
-        map,
-        MediaStorageChannelContract.allStepsSucceededKey,
-      ),
-      writeSessionCleanup: _parseRecoveryStep<MediaRecoverySessionCleanupReport>(
-        map[MediaStorageChannelContract.writeSessionCleanupKey],
-        'writeSessionCleanup',
-        _parseSessionCleanupReport,
-      ),
-      orphanBlobCleanup: _parseRecoveryStep<MediaRecoveryOrphanBlobCleanupReport>(
-        map[MediaStorageChannelContract.orphanBlobCleanupKey],
-        'orphanBlobCleanup',
-        _parseOrphanBlobCleanupReport,
-      ),
-      missingAssetMarking:
-          _parseRecoveryStep<MediaRecoveryMissingAssetMarkingReport>(
-        map[MediaStorageChannelContract.missingAssetMarkingKey],
-        'missingAssetMarking',
-        _parseMissingAssetMarkingReport,
-      ),
-      finalAudit: _parseRecoveryStep<MediaRecoveryAuditReport>(
-        map[MediaStorageChannelContract.finalAuditKey],
-        'finalAudit',
-        _parseAuditReport,
-      ),
-    );
+    try {
+      return MediaRecoveryRunReport(
+        allStepsSucceeded: _requiredBool(
+          map,
+          MediaStorageChannelContract.allStepsSucceededKey,
+        ),
+        writeSessionCleanup: _parseRecoveryStep<MediaRecoverySessionCleanupReport>(
+          map[MediaStorageChannelContract.writeSessionCleanupKey],
+          'writeSessionCleanup',
+          _parseSessionCleanupReport,
+        ),
+        orphanBlobCleanup: _parseRecoveryStep<MediaRecoveryOrphanBlobCleanupReport>(
+          map[MediaStorageChannelContract.orphanBlobCleanupKey],
+          'orphanBlobCleanup',
+          _parseOrphanBlobCleanupReport,
+        ),
+        missingAssetMarking:
+            _parseRecoveryStep<MediaRecoveryMissingAssetMarkingReport>(
+          map[MediaStorageChannelContract.missingAssetMarkingKey],
+          'missingAssetMarking',
+          _parseMissingAssetMarkingReport,
+        ),
+        finalAudit: _parseRecoveryStep<MediaRecoveryAuditReport>(
+          map[MediaStorageChannelContract.finalAuditKey],
+          'finalAudit',
+          _parseAuditReport,
+        ),
+      );
+    } on ArgumentError catch (error) {
+      throw _protocolError(
+        'Recovery response violates the Dart report model: ${error.message}',
+      );
+    }
   }
 
   MediaRecoveryStepReport<T> _parseRecoveryStep<T>(
@@ -814,7 +820,10 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   }
 
   int _requiredNonNegativeInt(Map<String, Object?> map, String key) {
-    final value = _requiredInt(map, key);
+    final value = map[key];
+    if (value is! int) {
+      throw _protocolError('Recovery counter must be an integer: $key.');
+    }
     if (value < 0) {
       throw _protocolError('Recovery counter cannot be negative: $key.');
     }
