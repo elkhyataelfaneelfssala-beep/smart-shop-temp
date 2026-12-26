@@ -30,12 +30,14 @@ class MediaStorageException implements Exception {
     required this.message,
     this.isRetryable = false,
     this.cause,
+    this.platformCode,
   });
 
   final MediaStorageErrorCode code;
   final String message;
   final bool isRetryable;
   final Object? cause;
+  final String? platformCode;
 
   @override
   String toString() =>
