@@ -27,6 +27,19 @@ interface AtomicMediaFileOperations {
     fun linkNoReplace(source: File, destination: File): Boolean
     @Throws(IOException::class)
     fun unlink(file: File)
+    /**
+     * Atomically moves source to destination without replacing an existing destination.
+     * Returns false only when destination already exists.
+     */
+    @Throws(IOException::class)
+    fun renameNoReplace(source: File, destination: File): Boolean {
+        return try {
+            java.nio.file.Files.move(source.toPath(), destination.toPath())
+            true
+        } catch (_: java.nio.file.FileAlreadyExistsException) {
+            false
+        }
+    }
     @Throws(IOException::class)
     /** Returns true only when directory fsync completed; false means unsupported. */
     fun syncDirectory(directory: File): Boolean
@@ -49,6 +62,24 @@ object AndroidAtomicMediaFileOperations : AtomicMediaFileOperations {
         // following it. Check the result so a failed cleanup is never silently accepted.
         if (!file.delete() && file.exists()) {
             throw IOException("Media file deletion failed")
+        }
+    }
+
+    override fun renameNoReplace(source: File, destination: File): Boolean {
+        // Reserve the destination with O_EXCL semantics before rename(2). Since the
+        // destination is in the app-private blob directory, the reservation prevents
+        // an existing blob from being overwritten while rename atomically replaces
+        // only the placeholder created by this call.
+        if (!destination.createNewFile()) return false
+        try {
+            Os.rename(source.absolutePath, destination.absolutePath)
+            return true
+        } catch (error: ErrnoException) {
+            destination.delete()
+            throw IOException("Atomic media rename failed", error)
+        } catch (error: IOException) {
+            destination.delete()
+            throw error
         }
     }
 
@@ -240,7 +271,15 @@ class MediaFileStore(
 
         var stage = "link"
         try {
-            val created = fileOperations.linkNoReplace(session.stagingFile, finalFile)
+            var publishedByRename = false
+            val created = try {
+                fileOperations.linkNoReplace(session.stagingFile, finalFile)
+            } catch (error: IOException) {
+                if (!isRenameFallbackErrno(error) || finalFile.exists()) throw error
+                val moved = fileOperations.renameNoReplace(session.stagingFile, finalFile)
+                if (moved) publishedByRename = true
+                moved
+            }
             if (!created) {
                 // Never trust a matching filename: verify the existing bytes in full.
                 try {
@@ -268,13 +307,38 @@ class MediaFileStore(
             } catch (error: IOException) {
                 // Roll back the just-created final name; payload itself was verified.
                 try {
-                    fileOperations.unlink(finalFile)
+                    if (publishedByRename) {
+                        fileOperations.renameNoReplace(finalFile, session.stagingFile)
+                    } else {
+                        fileOperations.unlink(finalFile)
+                    }
                     fileOperations.syncDirectory(shard)
+                    if (publishedByRename) fileOperations.syncDirectory(stagingDirectory)
                 } catch (rollback: IOException) {
                     error.addSuppressed(rollback)
                 }
                 quarantineStaging(session, quarantineDirectory, MediaStorageException.Reason.PUBLISH_FAILED)
                 throw publishFailure(stage, error)
+            }
+
+            if (publishedByRename) {
+                // rename already removed staging; syncing its directory makes that
+                // removal durable. Do not unlink the staging path after a successful move.
+                stage = "syncStagingDir"
+                try {
+                    fileOperations.syncDirectory(stagingDirectory)
+                } catch (error: IOException) {
+                    try {
+                        fileOperations.renameNoReplace(finalFile, session.stagingFile)
+                        fileOperations.syncDirectory(shard)
+                        fileOperations.syncDirectory(stagingDirectory)
+                    } catch (rollback: IOException) {
+                        error.addSuppressed(rollback)
+                    }
+                    quarantineStaging(session, quarantineDirectory, MediaStorageException.Reason.PUBLISH_FAILED)
+                    throw publishFailure(stage, error)
+                }
+                return publishedResult(verified, session.ownerNamespace, reused = false)
             }
 
             // The final hard link is already durable. Removing staging cannot expose
@@ -290,6 +354,21 @@ class MediaFileStore(
             quarantineStaging(session, quarantineDirectory, MediaStorageException.Reason.PUBLISH_FAILED)
             throw publishFailure(stage, error)
         }
+    }
+
+    private fun isRenameFallbackErrno(error: IOException): Boolean {
+        var current: Throwable? = error
+        while (current != null) {
+            if (current is ErrnoException) {
+                return current.errno == OsConstants.EPERM ||
+                    current.errno == OsConstants.EACCES ||
+                    current.errno == OsConstants.EXDEV ||
+                    current.errno == OsConstants.EOPNOTSUPP ||
+                    current.errno == OsConstants.ENOSYS
+            }
+            current = current.cause
+        }
+        return false
     }
 
     private fun publishFailure(stage: String, cause: IOException): MediaStorageException {
