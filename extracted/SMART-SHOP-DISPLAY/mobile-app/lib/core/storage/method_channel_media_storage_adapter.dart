@@ -516,7 +516,6 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
     final byteSize = _requiredInt(map, MediaStorageChannelContract.byteSizeKey);
     final mimeType = _requiredString(map, MediaStorageChannelContract.mimeTypeKey);
     if (!RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(sha256) ||
-).hasMatch(sha256) ||
         byteSize <= 0 ||
         byteSize > MediaAssetDescriptor.maxMediaBytes ||
         !MediaAssetDescriptor.isSupportedMimeType(mimeType)) {
