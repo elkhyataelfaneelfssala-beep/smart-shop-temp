@@ -159,8 +159,6 @@ class _DeferredRecoveryFake extends FakeMediaStorageAdapter {
 }
 
 class _ThrowingRecoveryFake extends FakeMediaStorageAdapter {
-  int recoveryCallCount = 0;
-
   @override
   Future<MediaRecoveryRunReport> runRecovery({
     required int minimumOrphanBlobAgeMillis,
