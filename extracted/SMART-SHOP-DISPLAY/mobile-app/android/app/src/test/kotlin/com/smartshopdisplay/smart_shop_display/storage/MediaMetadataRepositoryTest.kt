@@ -146,6 +146,61 @@ class MediaMetadataRepositoryTest {
     }
 
 
+    @Test fun deletingUnsharedAssetRemovesAssetAndBlobRowAndReturnsRelativePath() {
+        val created = createVerifiedAsset("owner-a", "asset-delete", SHA_A)
+        val result = repository.deleteAsset("owner-a", "asset-delete")
+
+        assertTrue(result.assetDeleted)
+        assertTrue(result.blobDeleted)
+        assertFalse(result.blobStillReferenced)
+        assertEquals(created.blobRelativePath, result.blobRelativePath)
+        assertNull(repository.getAsset("owner-a", "asset-delete"))
+        assertEquals(0, count("SELECT count(*) FROM media_blobs WHERE owner_id='owner-a' AND sha256='$SHA_A'"))
+    }
+
+    @Test fun deletingOneOfTwoAssetsKeepsSharedBlobRowAndDoesNotReturnPath() {
+        createVerifiedAsset("owner-a", "asset-shared-1", SHA_A)
+        createVerifiedAsset("owner-a", "asset-shared-2", SHA_A)
+
+        val result = repository.deleteAsset("owner-a", "asset-shared-1")
+
+        assertTrue(result.assetDeleted)
+        assertFalse(result.blobDeleted)
+        assertTrue(result.blobStillReferenced)
+        assertNull(result.blobRelativePath)
+        assertNull(repository.getAsset("owner-a", "asset-shared-1"))
+        assertNotNull(repository.getAsset("owner-a", "asset-shared-2"))
+        assertEquals(1, count("SELECT count(*) FROM media_blobs WHERE owner_id='owner-a' AND sha256='$SHA_A'"))
+    }
+
+    @Test fun deleteAssetRejectsAnotherOwnersAssetWithoutChangingEitherOwnersRows() {
+        createVerifiedAsset("owner-a", "asset-owned-a", SHA_A)
+        repository.registerOwner("owner-b", TIME_1)
+
+        val error = assertThrows(MediaStorageException::class.java) {
+            repository.deleteAsset("owner-b", "asset-owned-a")
+        }
+
+        assertEquals(MediaStorageException.Reason.ASSET_OWNER_MISMATCH, error.reason)
+        assertNotNull(repository.getAsset("owner-a", "asset-owned-a"))
+        assertEquals(1, count("SELECT count(*) FROM media_blobs WHERE owner_id='owner-a'"))
+        assertEquals(0, count("SELECT count(*) FROM media_assets WHERE owner_id='owner-b'"))
+    }
+
+    @Test fun deletingSameAssetTwiceReturnsNotFoundOnSecondAttempt() {
+        createVerifiedAsset("owner-a", "asset-delete-twice", SHA_A)
+        val first = repository.deleteAsset("owner-a", "asset-delete-twice")
+        assertTrue(first.assetDeleted)
+
+        val error = assertThrows(MediaStorageException::class.java) {
+            repository.deleteAsset("owner-a", "asset-delete-twice")
+        }
+
+        assertEquals(MediaStorageException.Reason.ASSET_NOT_FOUND, error.reason)
+        assertEquals(0, count("SELECT count(*) FROM media_assets WHERE owner_id='owner-a' AND asset_id='asset-delete-twice'"))
+        assertEquals(0, count("SELECT count(*) FROM media_blobs WHERE owner_id='owner-a' AND sha256='$SHA_A'"))
+    }
+
     @Test fun rejectsActivationOfEmptyDraftPlaylist() {
         createDraft("owner-a", "screen-a", "empty", 1)
         assertThrows(IllegalStateException::class.java) {
