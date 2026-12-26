@@ -194,6 +194,170 @@ void main() {
     });
   });
 
+
+  group('verifyWrite and commitAsset', () {
+    const writeHandle = 'opaque-verified-write';
+    const sha =
+        'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+
+    MediaAssetDescriptor descriptor() => MediaAssetDescriptor(
+          assetId: 'asset-commit-1',
+          ownerId: 'owner-1',
+          sha256: sha,
+          mimeType: 'image/jpeg',
+          extension: 'jpg',
+          byteSize: 2048,
+          relativePath: 'blobs/cc/asset-commit-1.jpg',
+          state: MediaAssetState.verified,
+          createdAt: DateTime.utc(2026, 12, 25, 10),
+          verifiedAt: DateTime.utc(2026, 12, 25, 10, 0, 1),
+          widthPx: 1920,
+          heightPx: 1080,
+        );
+
+    test('verifyWrite sends exact envelope and parses native verified fields',
+        () async {
+      setResponse((call) async {
+        expect(call.method, MediaStorageChannelContract.verifyWrite);
+        expect(call.arguments, <String, Object?>{
+          MediaStorageChannelContract.protocolVersionKey:
+              MediaStorageChannelContract.protocolVersion,
+          MediaStorageChannelContract.writeHandleKey: writeHandle,
+        });
+        return <String, Object?>{
+          MediaStorageChannelContract.sha256Key: sha,
+          MediaStorageChannelContract.byteSizeKey: 2048,
+          MediaStorageChannelContract.mimeTypeKey: 'image/jpeg',
+        };
+      });
+
+      final result = await adapter.verifyWrite(writeHandle);
+      expect(result.sha256, sha);
+      expect(result.byteSize, 2048);
+      expect(result.mimeType, 'image/jpeg');
+      expect(result.durationMs, isNull);
+    });
+
+    test('commitAsset sends only contract description fields and validates native result',
+        () async {
+      final asset = descriptor();
+      setResponse((call) async {
+        expect(call.method, MediaStorageChannelContract.commitAsset);
+        final arguments = call.arguments as Map<Object?, Object?>;
+        expect(arguments.keys.toSet(), <String>{
+          MediaStorageChannelContract.protocolVersionKey,
+          MediaStorageChannelContract.writeHandleKey,
+          MediaStorageChannelContract.assetKey,
+        });
+        expect(arguments[MediaStorageChannelContract.protocolVersionKey],
+            MediaStorageChannelContract.protocolVersion);
+        expect(arguments[MediaStorageChannelContract.writeHandleKey], writeHandle);
+        final description =
+            arguments[MediaStorageChannelContract.assetKey] as Map<Object?, Object?>;
+        expect(description.keys.toSet(), <String>{
+          'assetId',
+          'ownerId',
+          'sha256',
+          'mimeType',
+          'extension',
+          'byteSize',
+          'widthPx',
+          'heightPx',
+        });
+        expect(description['assetId'], asset.assetId);
+        expect(description['ownerId'], asset.ownerId);
+        expect(description['sha256'], asset.sha256);
+        expect(description['mimeType'], asset.mimeType);
+        expect(description['extension'], asset.extension);
+        expect(description['byteSize'], asset.byteSize);
+        expect(description['widthPx'], asset.widthPx);
+        expect(description['heightPx'], asset.heightPx);
+        expect(description.containsKey('relativePath'), isFalse);
+        expect(description.containsKey('createdAt'), isFalse);
+        expect(description.containsKey('verifiedAt'), isFalse);
+
+        return <String, Object?>{
+          'assetId': asset.assetId,
+          'ownerId': asset.ownerId,
+          'sha256': asset.sha256,
+          'byteSize': asset.byteSize,
+          'mimeType': asset.mimeType,
+          'extension': asset.extension,
+          'relativePath': 'media-cache/v1/owners/owner-1/blobs/cc/$sha.jpg',
+          'state': 'VERIFIED',
+          'reusedExisting': false,
+          'sqliteRegistered': true,
+          'createdAt': createdAt,
+          'verifiedAt': verifiedAt,
+        };
+      });
+
+      await expectLater(adapter.commitAsset(writeHandle, asset), completes);
+    });
+
+    test('maps a native platform error from verifyWrite', () async {
+      setResponse((_) async => throw PlatformException(
+            code: 'integrityCheckFailed',
+            message: 'SHA-256 verification failed.',
+          ));
+
+      await expectLater(
+        adapter.verifyWrite(writeHandle),
+        throwsA(isA<MediaStorageException>()
+            .having((error) => error.code, 'code',
+                MediaStorageErrorCode.integrityCheckFailed)
+            .having((error) => error.platformCode, 'platformCode',
+                'integrityCheckFailed')),
+      );
+    });
+
+    test('rejects malformed verifyWrite response as protocol violation',
+        () async {
+      setResponse((_) async => <String, Object?>{
+            'sha256': sha,
+            'byteSize': '2048',
+            'mimeType': 'image/jpeg',
+          });
+
+      await expectLater(
+        adapter.verifyWrite(writeHandle),
+        throwsA(isA<MediaStorageException>().having(
+          (error) => error.code,
+          'code',
+          MediaStorageErrorCode.protocolViolation,
+        )),
+      );
+    });
+
+    test('rejects malformed commitAsset response as protocol violation',
+        () async {
+      final asset = descriptor();
+      setResponse((_) async => <String, Object?>{
+            'assetId': asset.assetId,
+            'ownerId': asset.ownerId,
+            'sha256': asset.sha256,
+            'byteSize': asset.byteSize,
+            'mimeType': asset.mimeType,
+            'extension': asset.extension,
+            'relativePath': 'blobs/cc/file.jpg',
+            'state': 'VERIFIED',
+            'reusedExisting': false,
+            'sqliteRegistered': true,
+            'createdAt': createdAt,
+            // verifiedAt intentionally absent: native result is malformed.
+          });
+
+      await expectLater(
+        adapter.commitAsset(writeHandle, asset),
+        throwsA(isA<MediaStorageException>().having(
+          (error) => error.code,
+          'code',
+          MediaStorageErrorCode.protocolViolation,
+        )),
+      );
+    });
+  });
+
   group('listAssets', () {
     test('sends protocol version and owner and parses asset metadata', () async {
       setResponse((call) async {
