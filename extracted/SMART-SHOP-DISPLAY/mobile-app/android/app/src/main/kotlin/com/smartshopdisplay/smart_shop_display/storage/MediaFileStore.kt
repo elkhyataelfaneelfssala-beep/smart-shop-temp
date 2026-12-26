@@ -372,8 +372,8 @@ class MediaFileStore(
         return false
     }
 
-    private companion object {
-        val SESSION_ID_PATTERN = Regex("[A-Za-z0-9_-]{1,64}")
+    companion object {
+        private val SESSION_ID_PATTERN = Regex("[A-Za-z0-9_-]{1,64}")
 
         /** Pure Linux errno policy shared by publication and direct unit tests. */
         internal fun isRenameFallbackErrno(errno: Int): Boolean =
