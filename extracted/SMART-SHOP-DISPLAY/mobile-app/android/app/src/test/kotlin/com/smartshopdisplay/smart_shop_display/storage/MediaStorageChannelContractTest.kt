@@ -19,7 +19,7 @@ class MediaStorageChannelContractTest {
         assertEquals(
             setOf("resolveStorageInfo", "beginWrite", "appendChunk",
                 "verifyWrite", "commitAsset", "removeStaging", "listAssets", "resolveAsset",
-                "deleteAsset", "runRecovery"),
+                "deleteAsset", "openAsset", "closeAsset", "runRecovery"),
             MediaStorageChannelContract.METHOD_ARGUMENTS.keys
         )
         assertEquals(
@@ -30,6 +30,21 @@ class MediaStorageChannelContractTest {
         assertEquals(
             setOf("protocolVersion", "ownerId", "assetId"),
             MediaStorageChannelContract.METHOD_ARGUMENTS["deleteAsset"]
+        )
+        assertEquals("openAsset", MediaStorageChannelContract.METHOD_OPEN_ASSET)
+        assertEquals(
+            setOf("protocolVersion", "ownerId", "assetId"),
+            MediaStorageChannelContract.METHOD_ARGUMENTS["openAsset"]
+        )
+        assertEquals("closeAsset", MediaStorageChannelContract.METHOD_CLOSE_ASSET)
+        assertEquals(
+            setOf("protocolVersion", "readHandle"),
+            MediaStorageChannelContract.METHOD_ARGUMENTS["closeAsset"]
+        )
+        assertEquals("readHandle", MediaStorageChannelContract.KEY_READ_HANDLE)
+        assertEquals(
+            setOf("readHandle", "byteSize", "mimeType"),
+            MediaStorageChannelContract.OPEN_ASSET_RESULT_KEYS
         )
         assertEquals(
             setOf("protocolVersion", "minimumOrphanBlobAgeMillis"),
@@ -145,6 +160,7 @@ class MediaStorageChannelContractTest {
                 MediaStorageException.Reason.ASSET_FILE_MISSING to "assetFileMissing",
                 MediaStorageException.Reason.ASSET_ERROR_STATE to "assetInErrorState",
                 MediaStorageException.Reason.ASSET_IN_USE to "assetInUse",
+                MediaStorageException.Reason.READ_LEASE_LIMIT to "busy",
                 MediaStorageException.Reason.INVALID_OWNER_NAMESPACE to "invalidPath",
                 MediaStorageException.Reason.PATH_TRAVERSAL to "invalidPath",
                 MediaStorageException.Reason.SYMLINK_NOT_ALLOWED to "invalidPath",
