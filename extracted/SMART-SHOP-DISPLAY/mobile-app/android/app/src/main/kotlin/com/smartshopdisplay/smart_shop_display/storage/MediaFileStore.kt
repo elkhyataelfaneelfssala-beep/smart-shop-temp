@@ -372,14 +372,16 @@ class MediaFileStore(
         return false
     }
 
-    companion object {
-        /** Pure errno policy shared by publication and direct unit tests. */
+    private companion object {
+        val SESSION_ID_PATTERN = Regex("[A-Za-z0-9_-]{1,64}")
+
+        /** Pure Linux errno policy shared by publication and direct unit tests. */
         internal fun isRenameFallbackErrno(errno: Int): Boolean =
-            errno == OsConstants.EPERM ||
-                errno == OsConstants.EACCES ||
-                errno == OsConstants.EXDEV ||
-                errno == OsConstants.EOPNOTSUPP ||
-                errno == OsConstants.ENOSYS
+            errno == 1 ||   // EPERM
+                errno == 13 ||  // EACCES
+                errno == 18 ||  // EXDEV
+                errno == 95 ||  // EOPNOTSUPP
+                errno == 38     // ENOSYS
     }
 
     private fun publishFailure(stage: String, cause: IOException): MediaStorageException {
@@ -462,7 +464,4 @@ class MediaFileStore(
         }
     }
 
-    private companion object {
-        val SESSION_ID_PATTERN = Regex("[A-Za-z0-9_-]{1,64}")
-    }
 }
