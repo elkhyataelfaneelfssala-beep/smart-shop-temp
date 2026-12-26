@@ -194,6 +194,9 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
       map,
       MediaStorageChannelContract.durationMsKey,
     );
+    if (durationMs != null && durationMs <= 0) {
+      throw _protocolError('durationMs must be positive when supplied.');
+    }
     final widthPx = _optionalInt(
       map,
       MediaStorageChannelContract.widthPxKey,
