@@ -98,8 +98,20 @@ class MediaStorageService {
   ) =>
       _port.deleteInactiveAsset(ownerId, assetId);
 
-  Future<List<MediaRecoveryCandidate>> listRecoveryCandidates() =>
-      _port.listRecoveryCandidates();
+  Future<MediaRecoveryRunReport> runRecovery({
+    required int minimumOrphanBlobAgeMillis,
+  }) {
+    if (minimumOrphanBlobAgeMillis < 0) {
+      throw ArgumentError.value(
+        minimumOrphanBlobAgeMillis,
+        'minimumOrphanBlobAgeMillis',
+        'Must not be negative.',
+      );
+    }
+    return _port.runRecovery(
+      minimumOrphanBlobAgeMillis: minimumOrphanBlobAgeMillis,
+    );
+  }
 
   Future<void> removeStaging(String writeHandle) =>
       _port.removeStaging(writeHandle);
