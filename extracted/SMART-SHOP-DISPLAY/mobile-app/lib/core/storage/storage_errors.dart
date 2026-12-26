@@ -16,6 +16,7 @@ enum MediaStorageErrorCode {
   databaseUnavailable,
   busy,
   platformFailure,
+  protocolViolation,
   unknown,
 }
 
