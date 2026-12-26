@@ -64,11 +64,13 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
       'resolveAsset',
     );
 
-    final asset = _parseAsset(map, expectedOwnerId: ownerId);
     final filePath = _requiredString(
       map,
       MediaStorageChannelContract.filePathKey,
     );
+    final assetFields = Map<String, Object?>.of(map)
+      ..remove(MediaStorageChannelContract.filePathKey);
+    final asset = _parseAsset(assetFields, expectedOwnerId: ownerId);
 
     return ResolvedMediaAsset(asset: asset, filePath: filePath);
   }
