@@ -463,6 +463,89 @@ class MediaStorageMethodHandlerTest {
     private fun deleteArgs(owner: String, assetId: String) =
         mapOf("protocolVersion" to 1, "ownerId" to owner, "assetId" to assetId)
 
+    @Test fun deleteAssetRejectsReadyPlaylistProtectionAndSucceedsAfterProtectionIsRemoved() {
+        val root = temporaryFolder.newFolder("delete-ready-protected")
+        val handler = newHandler(root)
+        commitTestAsset(handler, "owner_ready", "ready_asset")
+        val blob = blobFiles(root, "owner_ready").single()
+        val manifest = sha(png)
+        repository.createDraftPlaylist(
+            ownerId = "owner_ready", screenId = "screen_ready", playlistId = "playlist_ready",
+            revision = 1, manifestSha256 = manifest, generatedAt = "2026-12-26T00:00:00Z",
+            createdAt = "2026-12-26T00:00:00Z",
+        )
+        repository.addPlaylistItem(
+            ownerId = "owner_ready", screenId = "screen_ready", playlistId = "playlist_ready",
+            item = PlaylistItemMetadata(assetId = "ready_asset", position = 0),
+        )
+        database.writableDatabase.execSQL(
+            "UPDATE playlists SET state = 'READY' WHERE owner_id = ? AND screen_id = ? AND playlist_id = ?",
+            arrayOf("owner_ready", "screen_ready", "playlist_ready"),
+        )
+
+        val rejected = call(handler, "deleteAsset", deleteArgs("owner_ready", "ready_asset"))
+        assertEquals("assetInUse", rejected.errorCode)
+        assertNull(rejected.successValue)
+        assertNotNull(repository.getAsset("owner_ready", "ready_asset"))
+        assertTrue(blob.isFile)
+
+        database.writableDatabase.execSQL(
+            "UPDATE playlists SET state = 'INVALID' WHERE owner_id = ? AND screen_id = ? AND playlist_id = ?",
+            arrayOf("owner_ready", "screen_ready", "playlist_ready"),
+        )
+        val deleted = call(handler, "deleteAsset", deleteArgs("owner_ready", "ready_asset"))
+        assertNull(deleted.errorCode)
+        val outcome = deleted.successValue as Map<*, *>
+        assertEquals(true, outcome["assetDeleted"])
+        assertEquals(true, outcome["blobDeleted"])
+        assertEquals(false, outcome["blobStillReferenced"])
+        assertEquals(true, outcome["fileDeleted"])
+        assertEquals(false, outcome["filePendingRecovery"])
+        assertNull(repository.getAsset("owner_ready", "ready_asset"))
+        assertFalse(blob.exists())
+    }
+
+    @Test fun deleteAssetRejectsActivePlaylistProtectionAndSucceedsAfterRetirement() {
+        val root = temporaryFolder.newFolder("delete-active-protected")
+        val handler = newHandler(root)
+        commitTestAsset(handler, "owner_active", "active_asset")
+        val blob = blobFiles(root, "owner_active").single()
+        repository.createDraftPlaylist(
+            ownerId = "owner_active", screenId = "screen_active", playlistId = "playlist_active",
+            revision = 1, manifestSha256 = sha(png), generatedAt = "2026-12-26T00:00:00Z",
+            createdAt = "2026-12-26T00:00:00Z",
+        )
+        repository.addPlaylistItem(
+            ownerId = "owner_active", screenId = "screen_active", playlistId = "playlist_active",
+            item = PlaylistItemMetadata(assetId = "active_asset", position = 0),
+        )
+        repository.activatePlaylist(
+            ownerId = "owner_active", screenId = "screen_active", playlistId = "playlist_active",
+            activatedAt = "2026-12-26T00:00:01Z",
+        )
+
+        val rejected = call(handler, "deleteAsset", deleteArgs("owner_active", "active_asset"))
+        assertEquals("assetInUse", rejected.errorCode)
+        assertNull(rejected.successValue)
+        assertNotNull(repository.getAsset("owner_active", "active_asset"))
+        assertTrue(blob.isFile)
+
+        database.writableDatabase.execSQL(
+            "UPDATE playlists SET state = 'RETIRED' WHERE owner_id = ? AND screen_id = ? AND playlist_id = ?",
+            arrayOf("owner_active", "screen_active", "playlist_active"),
+        )
+        val deleted = call(handler, "deleteAsset", deleteArgs("owner_active", "active_asset"))
+        assertNull(deleted.errorCode)
+        val outcome = deleted.successValue as Map<*, *>
+        assertEquals(true, outcome["assetDeleted"])
+        assertEquals(true, outcome["blobDeleted"])
+        assertEquals(false, outcome["blobStillReferenced"])
+        assertEquals(true, outcome["fileDeleted"])
+        assertEquals(false, outcome["filePendingRecovery"])
+        assertNull(repository.getAsset("owner_active", "active_asset"))
+        assertFalse(blob.exists())
+    }
+
     @Test fun deleteAssetRemovesUnsharedBlobFileAndReturnsCompleteOutcome() {
         val root = temporaryFolder.newFolder("delete-file")
         val handler = newHandler(root)
