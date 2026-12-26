@@ -30,4 +30,5 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          working-directory: extracted/SMART-SHOP-DISPLAY/mobile-app
           script: flutter test integration_test/media_storage_recovery_test.dart -d emulator-5554
