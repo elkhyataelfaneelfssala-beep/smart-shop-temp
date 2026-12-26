@@ -67,6 +67,7 @@ class MediaStorageMethodHandler(
                 }
                 MediaStorageChannelContract.METHOD_LIST_ASSETS -> result.success(listAssets(arguments))
                 MediaStorageChannelContract.METHOD_RESOLVE_ASSET -> result.success(resolveAsset(arguments))
+                MediaStorageChannelContract.METHOD_DELETE_ASSET -> result.success(deleteAsset(arguments))
             }
         } catch (error: MediaStorageException) {
             val code = MediaStorageChannelContract.ERROR_MAPPING[error.reason] ?: "platformFailure"
@@ -97,6 +98,26 @@ class MediaStorageMethodHandler(
         }
         val file = mediaFileStore.resolveExistingAssetFile(ownerId, asset.blobRelativePath)
         return asset.toWireMap() + ("filePath" to file.absolutePath)
+    }
+
+    private fun deleteAsset(args: Map<*, *>): Map<String, Any?> {
+        validateMethodArguments(MediaStorageChannelContract.METHOD_DELETE_ASSET, args)
+        val ownerId = args[MediaStorageChannelContract.KEY_OWNER_ID] as String
+        val assetId = args[MediaStorageChannelContract.KEY_ASSET_ID] as String
+        val deletion = metadataRepository.deleteAsset(ownerId, assetId)
+        val fileDeleted = when {
+            deletion.blobStillReferenced -> false
+            deletion.blobRelativePath == null -> false
+            else -> mediaFileStore.deleteBlobFile(ownerId, deletion.blobRelativePath)
+        }
+        val filePendingRecovery = deletion.blobDeleted && !fileDeleted
+        return mapOf(
+            "assetDeleted" to deletion.assetDeleted,
+            "blobDeleted" to deletion.blobDeleted,
+            "blobStillReferenced" to deletion.blobStillReferenced,
+            "fileDeleted" to fileDeleted,
+            "filePendingRecovery" to filePendingRecovery,
+        )
     }
 
     private fun MediaAssetRecord.toWireMap(): Map<String, Any?> = mapOf(
@@ -392,6 +413,11 @@ class MediaStorageMethodHandler(
                 if (owner.length > 160) invalidArguments()
             }
             MediaStorageChannelContract.METHOD_RESOLVE_ASSET -> {
+                val owner = requiredString(MediaStorageChannelContract.KEY_OWNER_ID)
+                val assetId = requiredString(MediaStorageChannelContract.KEY_ASSET_ID)
+                if (owner.length > 160 || assetId.length > 160 || !IDENTIFIER.matches(assetId)) invalidArguments()
+            }
+            MediaStorageChannelContract.METHOD_DELETE_ASSET -> {
                 val owner = requiredString(MediaStorageChannelContract.KEY_OWNER_ID)
                 val assetId = requiredString(MediaStorageChannelContract.KEY_ASSET_ID)
                 if (owner.length > 160 || assetId.length > 160 || !IDENTIFIER.matches(assetId)) invalidArguments()
