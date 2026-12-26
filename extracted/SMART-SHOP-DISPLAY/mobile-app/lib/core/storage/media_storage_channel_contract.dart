@@ -34,6 +34,21 @@ abstract final class MediaStorageChannelContract {
   static const String assetKey = 'asset';
   static const String ownerIdKey = 'ownerId';
 
+  // Native asset response fields.
+  static const String sha256Key = 'sha256';
+  static const String byteSizeKey = 'byteSize';
+  static const String stateKey = 'state';
+  static const String createdAtKey = 'createdAt';
+  static const String verifiedAtKey = 'verifiedAt';
+  static const String lastAccessedAtKey = 'lastAccessedAt';
+  static const String relativePathKey = 'relativePath';
+  static const String filePathKey = 'filePath';
+  static const String assetDeletedKey = 'assetDeleted';
+  static const String blobDeletedKey = 'blobDeleted';
+  static const String blobStillReferencedKey = 'blobStillReferenced';
+  static const String fileDeletedKey = 'fileDeleted';
+  static const String filePendingRecoveryKey = 'filePendingRecovery';
+
   static const String durationMsKey = 'durationMs';
   static const String widthPxKey = 'widthPx';
   static const String heightPxKey = 'heightPx';
