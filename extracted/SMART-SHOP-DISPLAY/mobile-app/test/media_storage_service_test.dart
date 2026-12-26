@@ -12,6 +12,50 @@ void main() {
       'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
   final createdAt = DateTime.utc(2026, 12, 25);
 
+  MediaRecoveryRunReport recoveryReport() {
+    return MediaRecoveryRunReport(
+      allStepsSucceeded: true,
+      writeSessionCleanup: MediaRecoveryStepReport(
+        succeeded: true,
+        report: MediaRecoverySessionCleanupReport(
+          incompleteStagingFilesDeleted: 0,
+          incompleteSessionRowsDeleted: 0,
+          committedStagingFilesDeleted: 0,
+          incompleteSessionRowsRetained: 0,
+          failedCount: 0,
+          isClean: true,
+        ),
+      ),
+      orphanBlobCleanup: MediaRecoveryStepReport(
+        succeeded: true,
+        report: MediaRecoveryOrphanBlobCleanupReport(
+          deletedCount: 0,
+          retainedForAgeCount: 0,
+          registeredPreserved: 0,
+          failedCount: 0,
+        ),
+      ),
+      missingAssetMarking: MediaRecoveryStepReport(
+        succeeded: true,
+        report: MediaRecoveryMissingAssetMarkingReport(
+          newlyMarkedCount: 0,
+          alreadyMarkedCount: 0,
+          totalMissingCount: 0,
+        ),
+      ),
+      finalAudit: MediaRecoveryStepReport(
+        succeeded: true,
+        report: MediaRecoveryAuditReport(
+          incompleteWritesWithStaging: 0,
+          publishedBlobsNotRegistered: 0,
+          registeredAssetsWithMissingFile: 0,
+          committedSessionsWithStaging: 0,
+          isClean: true,
+        ),
+      ),
+    );
+  }
+
   MediaWriteRequest request({
     String ownerId = 'owner-a',
     String assetId = 'asset-a',
@@ -246,17 +290,29 @@ void main() {
       expect(fake.committedAssetCount, 1);
     });
 
-    test('forwards storage information and recovery candidates', () async {
-      final fake = FakeMediaStorageAdapter();
+    test('forwards Recovery report and minimum orphan age unchanged', () async {
+      final report = recoveryReport();
+      final fake = FakeMediaStorageAdapter(recoveryReport: report);
       final service = MediaStorageService(fake);
-      expect((await service.resolveStorageInfo()).rootAvailable, isTrue);
 
-      final handle = await fake.beginWrite(request());
-      final candidates = await service.listRecoveryCandidates();
-      expect(candidates, hasLength(1));
-      expect(candidates.single.candidateId, handle);
-      await service.removeStaging(handle);
-      expect(await service.listRecoveryCandidates(), isEmpty);
+      final result = await service.runRecovery(
+        minimumOrphanBlobAgeMillis: 86400000,
+      );
+
+      expect(identical(result, report), isTrue);
+      expect(fake.recoveryCallCount, 1);
+      expect(fake.lastMinimumOrphanBlobAgeMillis, 86400000);
+    });
+
+    test('rejects a negative minimum orphan age before calling the port', () {
+      final fake = FakeMediaStorageAdapter(recoveryReport: recoveryReport());
+      final service = MediaStorageService(fake);
+
+      expect(
+        () => service.runRecovery(minimumOrphanBlobAgeMillis: -1),
+        throwsArgumentError,
+      );
+      expect(fake.recoveryCallCount, 0);
     });
 
     test('rejects missing assets when opening', () async {
