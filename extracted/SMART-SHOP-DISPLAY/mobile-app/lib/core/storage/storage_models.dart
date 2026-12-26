@@ -55,6 +55,10 @@ class MediaAssetDescriptor {
     required this.createdAt,
     this.expiresAt,
     this.durationMs,
+    this.widthPx,
+    this.heightPx,
+    this.verifiedAt,
+    this.lastAccessedAt,
   }) {
     if (assetId.trim().isEmpty || ownerId.trim().isEmpty) {
       throw ArgumentError('Asset and owner identifiers are required.');
@@ -78,6 +82,10 @@ class MediaAssetDescriptor {
         (durationMs! < 0 ||
             (mimeType.startsWith('video/') && durationMs! > maxVideoDurationMs))) {
       throw ArgumentError('Media duration is outside the supported range.');
+    }
+    if ((widthPx == null) != (heightPx == null) ||
+        (widthPx != null && (widthPx! <= 0 || heightPx! <= 0))) {
+      throw ArgumentError('Media dimensions must be supplied together as positive values.');
     }
     if (expiresAt != null && !expiresAt!.isAfter(createdAt)) {
       throw ArgumentError('Expiry must be later than creation time.');
@@ -132,6 +140,27 @@ class MediaAssetDescriptor {
   final DateTime createdAt;
   final DateTime? expiresAt;
   final int? durationMs;
+  final int? widthPx;
+  final int? heightPx;
+  final DateTime? verifiedAt;
+  final DateTime? lastAccessedAt;
+}
+
+/// Result of deleting an asset and reconciling its underlying blob file.
+class MediaAssetDeletionResult {
+  const MediaAssetDeletionResult({
+    required this.assetDeleted,
+    required this.blobDeleted,
+    required this.blobStillReferenced,
+    required this.fileDeleted,
+    required this.filePendingRecovery,
+  });
+
+  final bool assetDeleted;
+  final bool blobDeleted;
+  final bool blobStillReferenced;
+  final bool fileDeleted;
+  final bool filePendingRecovery;
 }
 
 /// Resolved asset metadata plus its verified existing local file path.
