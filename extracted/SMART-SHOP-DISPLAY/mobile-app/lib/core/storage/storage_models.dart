@@ -248,5 +248,159 @@ class MediaRecoveryCandidate {
   final String? assetId;
 }
 
+
+/// A single Recovery stage result and its counter-only report.
+class MediaRecoveryStepReport<T> {
+  MediaRecoveryStepReport({
+    required this.succeeded,
+    this.failure,
+    this.report,
+  }) {
+    if (succeeded != (failure == null && report != null)) {
+      throw ArgumentError(
+        'A successful Recovery step must have a report and no failure; '
+        'a failed step must have a failure or no report.',
+      );
+    }
+  }
+
+  final bool succeeded;
+  final String? failure;
+  final T? report;
+}
+
+/// Counter-only report for incomplete and committed staging cleanup.
+class MediaRecoverySessionCleanupReport {
+  MediaRecoverySessionCleanupReport({
+    required this.incompleteStagingFilesDeleted,
+    required this.incompleteSessionRowsDeleted,
+    required this.committedStagingFilesDeleted,
+    required this.incompleteSessionRowsRetained,
+    required this.failedCount,
+    required this.isClean,
+  }) {
+    _validateRecoveryCounters([
+      incompleteStagingFilesDeleted,
+      incompleteSessionRowsDeleted,
+      committedStagingFilesDeleted,
+      incompleteSessionRowsRetained,
+      failedCount,
+    ]);
+  }
+
+  final int incompleteStagingFilesDeleted;
+  final int incompleteSessionRowsDeleted;
+  final int committedStagingFilesDeleted;
+  final int incompleteSessionRowsRetained;
+  final int failedCount;
+  final bool isClean;
+}
+
+/// Counter-only report for unregistered published blob cleanup.
+class MediaRecoveryOrphanBlobCleanupReport {
+  MediaRecoveryOrphanBlobCleanupReport({
+    required this.deletedCount,
+    required this.retainedForAgeCount,
+    required this.registeredPreserved,
+    required this.failedCount,
+  }) {
+    _validateRecoveryCounters([
+      deletedCount,
+      retainedForAgeCount,
+      registeredPreserved,
+      failedCount,
+    ]);
+  }
+
+  final int deletedCount;
+  final int retainedForAgeCount;
+  final int registeredPreserved;
+  final int failedCount;
+}
+
+/// Counter-only report for assets whose registered blob is missing.
+class MediaRecoveryMissingAssetMarkingReport {
+  MediaRecoveryMissingAssetMarkingReport({
+    required this.newlyMarkedCount,
+    required this.alreadyMarkedCount,
+    required this.totalMissingCount,
+  }) {
+    _validateRecoveryCounters([
+      newlyMarkedCount,
+      alreadyMarkedCount,
+      totalMissingCount,
+    ]);
+    if (totalMissingCount != newlyMarkedCount + alreadyMarkedCount) {
+      throw ArgumentError(
+        'totalMissingCount must equal newlyMarkedCount + alreadyMarkedCount.',
+      );
+    }
+  }
+
+  final int newlyMarkedCount;
+  final int alreadyMarkedCount;
+  final int totalMissingCount;
+}
+
+/// Counter-only report for the final read-only Recovery audit.
+class MediaRecoveryAuditReport {
+  MediaRecoveryAuditReport({
+    required this.incompleteWritesWithStaging,
+    required this.publishedBlobsNotRegistered,
+    required this.registeredAssetsWithMissingFile,
+    required this.committedSessionsWithStaging,
+    required this.isClean,
+  }) {
+    _validateRecoveryCounters([
+      incompleteWritesWithStaging,
+      publishedBlobsNotRegistered,
+      registeredAssetsWithMissingFile,
+      committedSessionsWithStaging,
+    ]);
+  }
+
+  final int incompleteWritesWithStaging;
+  final int publishedBlobsNotRegistered;
+  final int registeredAssetsWithMissingFile;
+  final int committedSessionsWithStaging;
+  final bool isClean;
+}
+
+/// Complete result of one native Recovery run.
+class MediaRecoveryRunReport {
+  MediaRecoveryRunReport({
+    required this.allStepsSucceeded,
+    required this.writeSessionCleanup,
+    required this.orphanBlobCleanup,
+    required this.missingAssetMarking,
+    required this.finalAudit,
+  }) {
+    final everyStepSucceeded = writeSessionCleanup.succeeded &&
+        orphanBlobCleanup.succeeded &&
+        missingAssetMarking.succeeded &&
+        finalAudit.succeeded;
+    if (allStepsSucceeded != everyStepSucceeded) {
+      throw ArgumentError(
+        'allStepsSucceeded must match the success state of all four steps.',
+      );
+    }
+  }
+
+  final bool allStepsSucceeded;
+  final MediaRecoveryStepReport<MediaRecoverySessionCleanupReport>
+      writeSessionCleanup;
+  final MediaRecoveryStepReport<MediaRecoveryOrphanBlobCleanupReport>
+      orphanBlobCleanup;
+  final MediaRecoveryStepReport<MediaRecoveryMissingAssetMarkingReport>
+      missingAssetMarking;
+  final MediaRecoveryStepReport<MediaRecoveryAuditReport> finalAudit;
+}
+
+void _validateRecoveryCounters(Iterable<int> counters) {
+  if (counters.any((value) => value < 0)) {
+    throw ArgumentError('Recovery counters cannot be negative.');
+  }
+}
+
 /// A chunk type alias keeps the port signature explicit and typed.
 typedef MediaBytes = Uint8List;
