@@ -493,6 +493,11 @@ class MediaStorageMethodHandlerTest {
             "UPDATE playlists SET state = 'INVALID' WHERE owner_id = ? AND screen_id = ? AND playlist_id = ?",
             arrayOf("owner_ready", "screen_ready", "playlist_ready"),
         )
+        // Retire the now-unprotected playlist row so its FK cascade releases the asset reference.
+        database.writableDatabase.execSQL(
+            "DELETE FROM playlists WHERE owner_id = ? AND screen_id = ? AND playlist_id = ?",
+            arrayOf("owner_ready", "screen_ready", "playlist_ready"),
+        )
         val deleted = call(handler, "deleteAsset", deleteArgs("owner_ready", "ready_asset"))
         assertNull(deleted.errorCode)
         val outcome = deleted.successValue as Map<*, *>
@@ -532,6 +537,11 @@ class MediaStorageMethodHandlerTest {
 
         database.writableDatabase.execSQL(
             "UPDATE playlists SET state = 'RETIRED' WHERE owner_id = ? AND screen_id = ? AND playlist_id = ?",
+            arrayOf("owner_active", "screen_active", "playlist_active"),
+        )
+        // Retire the now-unprotected playlist row so its FK cascade releases the asset reference.
+        database.writableDatabase.execSQL(
+            "DELETE FROM playlists WHERE owner_id = ? AND screen_id = ? AND playlist_id = ?",
             arrayOf("owner_active", "screen_active", "playlist_active"),
         )
         val deleted = call(handler, "deleteAsset", deleteArgs("owner_active", "active_asset"))
