@@ -42,6 +42,9 @@ class MediaStorageMethodHandler(
     private val metadataRepository: MediaMetadataRepository,
     private val verifier: MediaSha256Verifier = MediaSha256Verifier(),
     private val handleGenerator: () -> String = { UUID.randomUUID().toString() },
+    private val recoveryRunner: (Long) -> Map<String, Any?> = {
+        throw UnsupportedOperationException("Recovery runner is not configured")
+    },
 ) : MethodChannel.MethodCallHandler {
     private val sessions = mutableMapOf<String, ActiveMediaWrite>()
 
@@ -68,6 +71,7 @@ class MediaStorageMethodHandler(
                 MediaStorageChannelContract.METHOD_LIST_ASSETS -> result.success(listAssets(arguments))
                 MediaStorageChannelContract.METHOD_RESOLVE_ASSET -> result.success(resolveAsset(arguments))
                 MediaStorageChannelContract.METHOD_DELETE_ASSET -> result.success(deleteAsset(arguments))
+                MediaStorageChannelContract.METHOD_RUN_RECOVERY -> result.success(runRecovery(arguments))
             }
         } catch (error: MediaStorageException) {
             val code = MediaStorageChannelContract.ERROR_MAPPING[error.reason] ?: "platformFailure"
@@ -75,6 +79,15 @@ class MediaStorageMethodHandler(
         } catch (_: Exception) {
             result.error("platformFailure", "Media storage operation failed.", null)
         }
+    }
+
+    private fun runRecovery(args: Map<*, *>): Map<String, Any?> {
+        validateMethodArguments(MediaStorageChannelContract.METHOD_RUN_RECOVERY, args)
+        val ageValue = args[MediaStorageChannelContract.KEY_MINIMUM_ORPHAN_BLOB_AGE_MILLIS]
+        val age = ageValue as? Number ?: invalidArguments()
+        val ageMillis = age.toLong()
+        if (ageMillis < 0L || age.toDouble() != ageMillis.toDouble()) invalidArguments()
+        return recoveryRunner(ageMillis)
     }
 
     private fun listAssets(args: Map<*, *>): List<Map<String, Any?>> {
@@ -421,6 +434,12 @@ class MediaStorageMethodHandler(
                 val owner = requiredString(MediaStorageChannelContract.KEY_OWNER_ID)
                 val assetId = requiredString(MediaStorageChannelContract.KEY_ASSET_ID)
                 if (owner.length > 160 || assetId.length > 160 || !IDENTIFIER.matches(assetId)) invalidArguments()
+            }
+            MediaStorageChannelContract.METHOD_RUN_RECOVERY -> {
+                val value = args[MediaStorageChannelContract.KEY_MINIMUM_ORPHAN_BLOB_AGE_MILLIS] as? Number
+                    ?: invalidArguments()
+                val age = value.toLong()
+                if (age < 0L || value.toDouble() != age.toDouble()) invalidArguments()
             }
             MediaStorageChannelContract.METHOD_COMMIT_ASSET -> {
                 requiredString(MediaStorageChannelContract.KEY_WRITE_HANDLE)
