@@ -122,6 +122,7 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
       code: codes[normalized] ?? MediaStorageErrorCode.unknown,
       message: error.message ?? 'Media storage platform operation failed.',
       cause: error,
+      platformCode: error.code,
     );
   }
 
