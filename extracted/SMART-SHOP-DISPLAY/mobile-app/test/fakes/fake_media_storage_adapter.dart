@@ -157,9 +157,26 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
       _assets[assetId];
 
   @override
-  Future<void> deleteInactiveAsset(String assetId) async {
+  Future<MediaAssetDeletionResult> deleteInactiveAsset(
+    String ownerId,
+    String assetId,
+  ) async {
     final asset = _assets[assetId];
-    if (asset == null) return;
+    if (asset == null) {
+      return const MediaAssetDeletionResult(
+        assetDeleted: false,
+        blobDeleted: false,
+        blobStillReferenced: false,
+        fileDeleted: false,
+        filePendingRecovery: false,
+      );
+    }
+    if (asset.ownerId != ownerId) {
+      throw const MediaStorageException(
+        code: MediaStorageErrorCode.assetOwnerMismatch,
+        message: 'Media asset belongs to another owner.',
+      );
+    }
     if (asset.state == MediaAssetState.active) {
       throw const MediaStorageException(
         code: MediaStorageErrorCode.assetInUse,
@@ -167,6 +184,13 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
       );
     }
     _assets.remove(assetId);
+    return const MediaAssetDeletionResult(
+      assetDeleted: true,
+      blobDeleted: true,
+      blobStillReferenced: false,
+      fileDeleted: true,
+      filePendingRecovery: false,
+    );
   }
 
   @override
