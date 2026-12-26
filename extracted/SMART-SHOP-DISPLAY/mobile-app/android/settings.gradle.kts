@@ -14,17 +14,6 @@ pluginManagement {
         google()
         // Route Kotlin plugin modules through Google's Maven Central mirror rather
         // than the Plugin Portal's Maven Central redirect (which can be rate-limited).
-        exclusiveContent {
-            forRepository {
-                maven {
-                    name = "googleMavenCentralMirror"
-                    url = uri("https://maven-central.storage-download.googleapis.com/maven2")
-                }
-            }
-            filter {
-                includeGroupByRegex("org\\.jetbrains\\.kotlin(\\..*)?")
-            }
-        }
         maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
         mavenCentral()
         gradlePluginPortal()
