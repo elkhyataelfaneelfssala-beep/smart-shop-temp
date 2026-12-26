@@ -26,11 +26,57 @@ void main() {
         'listAssets',
         'resolveAsset',
         'deleteAsset',
+        'runRecovery',
       },
     );
     expect(MediaStorageChannelContract.methodArguments['listAssets'], {'protocolVersion', 'ownerId'});
     expect(MediaStorageChannelContract.methodArguments['resolveAsset'], {'protocolVersion', 'ownerId', 'assetId'});
     expect(MediaStorageChannelContract.methodArguments['deleteAsset'], {'protocolVersion', 'ownerId', 'assetId'});
+    expect(
+      MediaStorageChannelContract.methodArguments['runRecovery'],
+      {'protocolVersion', 'minimumOrphanBlobAgeMillis'},
+    );
+    expect(MediaStorageChannelContract.runRecovery, 'runRecovery');
+    expect(MediaStorageChannelContract.minimumOrphanBlobAgeMillisKey, 'minimumOrphanBlobAgeMillis');
+    expect(
+      {
+        MediaStorageChannelContract.allStepsSucceededKey,
+        MediaStorageChannelContract.writeSessionCleanupKey,
+        MediaStorageChannelContract.orphanBlobCleanupKey,
+        MediaStorageChannelContract.missingAssetMarkingKey,
+        MediaStorageChannelContract.finalAuditKey,
+        MediaStorageChannelContract.succeededKey,
+        MediaStorageChannelContract.failureKey,
+        MediaStorageChannelContract.reportKey,
+        MediaStorageChannelContract.incompleteStagingFilesDeletedKey,
+        MediaStorageChannelContract.incompleteSessionRowsDeletedKey,
+        MediaStorageChannelContract.committedStagingFilesDeletedKey,
+        MediaStorageChannelContract.incompleteSessionRowsRetainedKey,
+        MediaStorageChannelContract.failedCountKey,
+        MediaStorageChannelContract.isCleanKey,
+        MediaStorageChannelContract.deletedCountKey,
+        MediaStorageChannelContract.retainedForAgeCountKey,
+        MediaStorageChannelContract.registeredPreservedKey,
+        MediaStorageChannelContract.newlyMarkedCountKey,
+        MediaStorageChannelContract.alreadyMarkedCountKey,
+        MediaStorageChannelContract.totalMissingCountKey,
+        MediaStorageChannelContract.incompleteWritesWithStagingKey,
+        MediaStorageChannelContract.publishedBlobsNotRegisteredKey,
+        MediaStorageChannelContract.registeredAssetsWithMissingFileKey,
+        MediaStorageChannelContract.committedSessionsWithStagingKey,
+      },
+      {
+        'allStepsSucceeded', 'writeSessionCleanup', 'orphanBlobCleanup',
+        'missingAssetMarking', 'finalAudit', 'succeeded', 'failure', 'report',
+        'incompleteStagingFilesDeleted', 'incompleteSessionRowsDeleted',
+        'committedStagingFilesDeleted', 'incompleteSessionRowsRetained',
+        'failedCount', 'isClean', 'deletedCount', 'retainedForAgeCount',
+        'registeredPreserved', 'newlyMarkedCount', 'alreadyMarkedCount',
+        'totalMissingCount', 'incompleteWritesWithStaging',
+        'publishedBlobsNotRegistered', 'registeredAssetsWithMissingFile',
+        'committedSessionsWithStaging',
+      },
+    );
     expect(
       MediaStorageChannelContract.methodArguments['beginWrite'],
       {
