@@ -50,6 +50,10 @@ void main() {
       int byteSize = 2048,
       int? durationMs,
       DateTime? expiresAt,
+      int? widthPx,
+      int? heightPx,
+      DateTime? verifiedAt,
+      DateTime? lastAccessedAt,
     }) {
       return MediaAssetDescriptor(
         assetId: 'asset-1',
@@ -63,6 +67,10 @@ void main() {
         createdAt: createdAt,
         expiresAt: expiresAt,
         durationMs: durationMs,
+        widthPx: widthPx,
+        heightPx: heightPx,
+        verifiedAt: verifiedAt,
+        lastAccessedAt: lastAccessedAt,
       );
     }
 
@@ -113,11 +121,51 @@ void main() {
       );
     });
 
+    test('accepts channel dimensions and nullable timestamps', () {
+      final verifiedAt = DateTime.utc(2026, 12, 25, 1, 2, 3);
+      final lastAccessedAt = DateTime.utc(2026, 12, 25, 2, 3, 4);
+      final asset = validAsset(
+        widthPx: 1920,
+        heightPx: 1080,
+        verifiedAt: verifiedAt,
+        lastAccessedAt: lastAccessedAt,
+      );
+      expect(asset.widthPx, 1920);
+      expect(asset.heightPx, 1080);
+      expect(asset.verifiedAt, verifiedAt);
+      expect(asset.lastAccessedAt, lastAccessedAt);
+      expect(validAsset().verifiedAt, isNull);
+      expect(validAsset().lastAccessedAt, isNull);
+    });
+
+    test('rejects incomplete or non-positive dimensions', () {
+      expect(() => validAsset(widthPx: 1920), throwsArgumentError);
+      expect(() => validAsset(widthPx: 0, heightPx: 1080), throwsArgumentError);
+      expect(() => validAsset(widthPx: 1920, heightPx: -1), throwsArgumentError);
+    });
+
     test('rejects expiry at or before creation time', () {
       expect(
         () => validAsset(expiresAt: createdAt),
         throwsArgumentError,
       );
+    });
+  });
+
+  group('MediaAssetDeletionResult', () {
+    test('stores all native deletion outcome flags', () {
+      const result = MediaAssetDeletionResult(
+        assetDeleted: true,
+        blobDeleted: false,
+        blobStillReferenced: true,
+        fileDeleted: false,
+        filePendingRecovery: true,
+      );
+      expect(result.assetDeleted, isTrue);
+      expect(result.blobDeleted, isFalse);
+      expect(result.blobStillReferenced, isTrue);
+      expect(result.fileDeleted, isFalse);
+      expect(result.filePendingRecovery, isTrue);
     });
   });
 
