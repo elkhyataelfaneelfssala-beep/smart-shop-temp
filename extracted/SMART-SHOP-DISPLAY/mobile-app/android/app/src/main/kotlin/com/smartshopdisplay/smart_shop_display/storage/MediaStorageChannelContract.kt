@@ -20,6 +20,7 @@ object MediaStorageChannelContract {
     const val METHOD_LIST_ASSETS = "listAssets"
     const val METHOD_RESOLVE_ASSET = "resolveAsset"
     const val METHOD_DELETE_ASSET = "deleteAsset"
+    const val METHOD_RUN_RECOVERY = "runRecovery"
 
     const val KEY_PROTOCOL_VERSION = "protocolVersion"
     const val KEY_OWNER_NAMESPACE = "ownerNamespace"
@@ -33,6 +34,7 @@ object MediaStorageChannelContract {
     const val KEY_BYTES = "bytes"
     const val KEY_ASSET = "asset"
     const val KEY_OWNER_ID = "ownerId"
+    const val KEY_MINIMUM_ORPHAN_BLOB_AGE_MILLIS = "minimumOrphanBlobAgeMillis"
 
     const val KEY_DURATION_MS = "durationMs"
     const val KEY_WIDTH_PX = "widthPx"
@@ -54,6 +56,7 @@ object MediaStorageChannelContract {
         METHOD_LIST_ASSETS to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID),
         METHOD_RESOLVE_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID, KEY_ASSET_ID),
         METHOD_DELETE_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID, KEY_ASSET_ID),
+        METHOD_RUN_RECOVERY to setOf(KEY_PROTOCOL_VERSION, KEY_MINIMUM_ORPHAN_BLOB_AGE_MILLIS),
     )
 
     /** Accepted nested asset-description fields; state/timestamps are not client-controlled. */
