@@ -2,7 +2,6 @@ package com.smartshopdisplay.smart_shop_display.storage
 
 import java.io.File
 import java.io.IOException
-import android.system.OsConstants
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -250,11 +249,11 @@ class MediaFileStoreTest {
 
     @Test fun linkErrnosFallbackToNoReplaceRenameAndSyncBothDirectories() {
         val fallbackErrnos = listOf(
-            OsConstants.EPERM,
-            OsConstants.EACCES,
-            OsConstants.EXDEV,
-            OsConstants.EOPNOTSUPP,
-            OsConstants.ENOSYS
+            1,   // EPERM
+            13,  // EACCES
+            18,  // EXDEV
+            95,  // EOPNOTSUPP
+            38   // ENOSYS
         )
         fallbackErrnos.forEachIndexed { index, errno ->
             val root = temporaryFolder.newFolder("rename-fallback-$index")
@@ -300,7 +299,7 @@ class MediaFileStoreTest {
         val finalFile = blob(root, "owner_a", sha)
         val original = finalFile.readBytes()
 
-        val operations = ErrnoLinkFailureOperations(OsConstants.EPERM)
+        val operations = ErrnoLinkFailureOperations(1) // EPERM
         val second = MediaFileStore(
             root,
             sessionIdGenerator = { "existing_second" },
@@ -330,7 +329,7 @@ class MediaFileStoreTest {
 
         override fun linkNoReplace(source: File, destination: File): Boolean {
             if (destination.exists()) return false
-            throw IOException("link failed", InjectedErrnoException(errno))
+            throw InjectedErrnoException(errno)
         }
 
         override fun renameNoReplace(source: File, destination: File): Boolean {
