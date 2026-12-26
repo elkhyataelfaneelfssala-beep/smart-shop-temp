@@ -150,6 +150,7 @@ object MediaStorageChannelContract {
         MediaStorageException.Reason.ASSET_OWNER_MISMATCH to "assetOwnerMismatch",
         MediaStorageException.Reason.ASSET_FILE_MISSING to "assetFileMissing",
         MediaStorageException.Reason.ASSET_ERROR_STATE to "assetInErrorState",
+        MediaStorageException.Reason.ASSET_IN_USE to "assetInUse",
         MediaStorageException.Reason.INVALID_OWNER_NAMESPACE to "invalidPath",
         MediaStorageException.Reason.PATH_TRAVERSAL to "invalidPath",
         MediaStorageException.Reason.SYMLINK_NOT_ALLOWED to "invalidPath",
