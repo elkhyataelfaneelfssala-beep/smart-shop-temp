@@ -13,6 +13,7 @@ class MediaStorageException(
         ASSET_OWNER_MISMATCH("Media asset belongs to another owner"),
         ASSET_FILE_MISSING("Media asset file is missing"),
         ASSET_ERROR_STATE("Media asset is in ERROR state"),
+        ASSET_IN_USE("Media asset is protected by an active use or playlist"),
         INVALID_OWNER_NAMESPACE("Invalid owner namespace"),
         PATH_TRAVERSAL("Path traversal is not allowed"),
         SYMLINK_NOT_ALLOWED("Symbolic links are not allowed in the cache"),
