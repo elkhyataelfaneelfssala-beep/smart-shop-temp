@@ -65,7 +65,8 @@ class MediaStorageMethodHandlerTest {
         idGenerator: () -> String = { "session_" + System.nanoTime() },
         handleGenerator: () -> String = { "opaque_" + System.nanoTime() },
         fileOperations: AtomicMediaFileOperations = testFileOperations,
-        recoveryRunner: (Long) -> Map<String, Any?> = { emptyMap() }) =
+        recoveryRunner: (Long) -> Map<String, Any?> = { emptyMap() },
+        readLeaseRegistry: MediaReadLeaseRegistry = MediaReadLeaseRegistry()) =
         MediaStorageMethodHandler(
             storageInfoProvider = { mapOf("rootAvailable" to true, "totalBytes" to 1000L,
                 "usedBytes" to 250L, "availableBytes" to 750L) },
@@ -73,6 +74,7 @@ class MediaStorageMethodHandlerTest {
             metadataRepository = repository,
             handleGenerator = handleGenerator,
             recoveryRunner = recoveryRunner,
+            readLeaseRegistry = readLeaseRegistry,
         )
 
     private fun beginArgs(owner: String, assetId: String = "asset_1", bytes: ByteArray = png,
@@ -623,6 +625,143 @@ class MediaStorageMethodHandlerTest {
         appendAndVerify(handler, h)
         assertEquals("invalidState", call(handler, "appendChunk", appendArgs(h, 8, byteArrayOf(1))).errorCode)
     }
+
+    private fun openArgs(owner: String, assetId: String) =
+        mapOf("protocolVersion" to 1, "ownerId" to owner, "assetId" to assetId)
+
+    private fun closeArgs(readHandle: String) =
+        mapOf("protocolVersion" to 1, "readHandle" to readHandle)
+
+    private fun openHandle(result: CapturingResult): String {
+        assertNull(result.errorCode)
+        val value = result.successValue as Map<*, *>
+        return value["readHandle"] as String
+    }
+
+    @Test fun openAssetReturnsOnlyOpaqueHandleAndSafeMediaMetadata() {
+        val root = temporaryFolder.newFolder("read-open-success")
+        val handler = newHandler(root)
+        commitTestAsset(handler, "read_owner", "read_asset")
+        val result = call(handler, "openAsset", openArgs("read_owner", "read_asset"))
+
+        assertNull(result.errorCode)
+        val response = result.successValue as Map<*, *>
+        assertEquals(setOf("readHandle", "byteSize", "mimeType"), response.keys)
+        assertEquals(8L, response["byteSize"])
+        assertEquals("image/png", response["mimeType"])
+        val handle = response["readHandle"] as String
+        assertTrue(handle.matches(Regex("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")))
+        assertFalse(response.toString().contains("read_owner"))
+        assertFalse(response.toString().contains("read_asset"))
+        assertFalse(response.toString().contains(root.absolutePath))
+    }
+
+    @Test fun openAssetRejectsStatesOtherThanVerifiedOrActive() {
+        val root = temporaryFolder.newFolder("read-open-state")
+        val handler = newHandler(root)
+        commitTestAsset(handler, "state_owner", "state_asset")
+        for (state in listOf("STAGED", "DOWNLOADING", "EXPIRED")) {
+            database.writableDatabase.execSQL(
+                "UPDATE media_assets SET state = ? WHERE owner_id = ? AND asset_id = ?",
+                arrayOf(state, "state_owner", "state_asset"),
+            )
+            assertEquals("invalidState", call(handler, "openAsset", openArgs("state_owner", "state_asset")).errorCode)
+        }
+        database.writableDatabase.execSQL(
+            "UPDATE media_assets SET state = 'ERROR' WHERE owner_id = ? AND asset_id = ?",
+            arrayOf("state_owner", "state_asset"),
+        )
+        assertEquals("assetInErrorState", call(handler, "openAsset", openArgs("state_owner", "state_asset")).errorCode)
+        database.writableDatabase.execSQL(
+            "UPDATE media_assets SET state = 'ACTIVE' WHERE owner_id = ? AND asset_id = ?",
+            arrayOf("state_owner", "state_asset"),
+        )
+        assertNull(call(handler, "openAsset", openArgs("state_owner", "state_asset")).errorCode)
+    }
+
+    @Test fun openAssetRejectsExpiredAsset() {
+        val root = temporaryFolder.newFolder("read-open-expired")
+        val handler = newHandler(root)
+        val h = handle(call(handler, "beginWrite", beginArgs("expiry_owner", "expiry_asset")))
+        appendAndVerify(handler, h)
+        val expiredAt = Instant.now().minusSeconds(60).toString()
+        val committed = call(handler, "commitAsset", commitArgs(
+            h, ownerId = "expiry_owner", assetId = "expiry_asset",
+            extras = mapOf("expiresAt" to expiredAt),
+        ))
+        assertNull(committed.errorCode)
+        assertEquals("invalidState", call(handler, "openAsset", openArgs("expiry_owner", "expiry_asset")).errorCode)
+    }
+
+    @Test fun openAssetRejectsForeignOwnerAndMissingFile() {
+        val root = temporaryFolder.newFolder("read-open-errors")
+        val handler = newHandler(root)
+        commitTestAsset(handler, "actual_owner", "foreign_asset")
+        assertEquals("assetOwnerMismatch", call(handler, "openAsset", openArgs("other_owner", "foreign_asset")).errorCode)
+
+        val record = repository.getAsset("actual_owner", "foreign_asset")!!
+        File(root, record.blobRelativePath).delete()
+        assertEquals("assetFileMissing", call(handler, "openAsset", openArgs("actual_owner", "foreign_asset")).errorCode)
+    }
+
+    @Test fun openAssetAtLeaseCapacityReturnsBusy() {
+        val root = temporaryFolder.newFolder("read-open-capacity")
+        val registry = MediaReadLeaseRegistry(monotonicNowMillis = { 0L })
+        val handler = newHandler(root, readLeaseRegistry = registry)
+        commitTestAsset(handler, "capacity_owner", "capacity_asset")
+
+        repeat(MediaReadLeaseRegistry.MAX_OPEN_LEASES) {
+            assertNull(call(handler, "openAsset", openArgs("capacity_owner", "capacity_asset")).errorCode)
+        }
+        assertEquals("busy", call(handler, "openAsset", openArgs("capacity_owner", "capacity_asset")).errorCode)
+    }
+
+    @Test fun deleteAssetIsBlockedByReadLeaseAndPreservesAssetAndBlob() {
+        val root = temporaryFolder.newFolder("read-delete-protected")
+        val handler = newHandler(root)
+        commitTestAsset(handler, "lease_owner", "leased_asset")
+        val blob = blobFiles(root, "lease_owner").single()
+        val handle = openHandle(call(handler, "openAsset", openArgs("lease_owner", "leased_asset")))
+
+        assertEquals("assetInUse", call(handler, "deleteAsset", deleteArgs("lease_owner", "leased_asset")).errorCode)
+        assertNotNull(repository.getAsset("lease_owner", "leased_asset"))
+        assertTrue(blob.isFile)
+
+        assertNull(call(handler, "closeAsset", closeArgs(handle)).errorCode)
+        val deleted = call(handler, "deleteAsset", deleteArgs("lease_owner", "leased_asset"))
+        assertNull(deleted.errorCode)
+        assertNull(repository.getAsset("lease_owner", "leased_asset"))
+        assertFalse(blob.exists())
+    }
+
+    @Test fun deleteAssetSucceedsAfterReadLeaseExpiresLazily() {
+        val root = temporaryFolder.newFolder("read-delete-expired")
+        val clock = object { var now = 100L }
+        val registry = MediaReadLeaseRegistry(monotonicNowMillis = { clock.now })
+        val handler = newHandler(root, readLeaseRegistry = registry)
+        commitTestAsset(handler, "expiry_lease_owner", "expiry_lease_asset")
+        val blob = blobFiles(root, "expiry_lease_owner").single()
+        val handle = openHandle(call(handler, "openAsset", openArgs("expiry_lease_owner", "expiry_lease_asset")))
+
+        clock.now += MediaReadLeaseRegistry.LEASE_DURATION_MILLIS
+        val deleted = call(handler, "deleteAsset", deleteArgs("expiry_lease_owner", "expiry_lease_asset"))
+        assertNull(deleted.errorCode)
+        assertNull(repository.getAsset("expiry_lease_owner", "expiry_lease_asset"))
+        assertFalse(blob.exists())
+        assertNull(call(handler, "closeAsset", closeArgs(handle)).errorCode)
+    }
+
+    @Test fun closeAssetIsIdempotentForRepeatedAndUnknownHandles() {
+        val root = temporaryFolder.newFolder("read-close-idempotent")
+        val handler = newHandler(root)
+        commitTestAsset(handler, "close_owner", "close_asset")
+        val handle = openHandle(call(handler, "openAsset", openArgs("close_owner", "close_asset")))
+
+        assertNull(call(handler, "closeAsset", closeArgs(handle)).errorCode)
+        assertNull(call(handler, "closeAsset", closeArgs(handle)).errorCode)
+        assertNull(call(handler, "closeAsset", closeArgs("unknown-random-handle")).errorCode)
+    }
+
     @Test fun clientAssetDescriptionContradictingSavedSessionIsRejectedBeforePublication() {
         val root = temporaryFolder.newFolder("mismatch"); val handler = newHandler(root)
         val h = handle(call(handler, "beginWrite", beginArgs("owner_a")))
