@@ -2,6 +2,7 @@ package com.smartshopdisplay.smart_shop_display.storage
 
 import java.io.File
 import java.io.IOException
+import android.system.ErrnoException
 import android.system.OsConstants
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -12,9 +13,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class MediaFileStoreTest {
-    private class InjectedErrnoIOException(override val errno: Int) :
-        IOException("injected link failure"), MediaFileErrnoCarrier
-
     @get:Rule val temporaryFolder = TemporaryFolder()
     private fun staged(root: File, owner: String, id: String) =
         File(root, "media-cache/v1/owners/$owner/staging/$id.part")
@@ -302,7 +300,7 @@ class MediaFileStoreTest {
 
         assertEquals(MediaStorageException.Reason.PUBLISH_FAILED, error.reason)
         assertEquals(
-            "Unable to publish verified media atomically (stage=link, cause=InjectedErrnoIOException)",
+            "Unable to publish verified media atomically (stage=link, cause=ErrnoException)",
             error.message
         )
         assertEquals(0, operations.renameCalls)
@@ -345,7 +343,7 @@ class MediaFileStoreTest {
 
         override fun linkNoReplace(source: File, destination: File): Boolean {
             if (destination.exists()) return false
-            throw IOException("link failed", InjectedErrnoIOException(errno))
+            throw IOException("link failed", ErrnoException("link", errno))
         }
 
         override fun renameNoReplace(source: File, destination: File): Boolean {
