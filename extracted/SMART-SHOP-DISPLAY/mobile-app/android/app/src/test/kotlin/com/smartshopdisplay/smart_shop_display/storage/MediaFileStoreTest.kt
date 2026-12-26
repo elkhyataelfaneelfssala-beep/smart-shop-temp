@@ -281,23 +281,12 @@ class MediaFileStoreTest {
     }
 
     @Test fun unsupportedLinkFallbackDoesNotApplyToOtherErrnos() {
-        val allowedErrnos = listOf(
-            OsConstants.EPERM,
-            OsConstants.EACCES,
-            OsConstants.EXDEV,
-            OsConstants.EOPNOTSUPP,
-            OsConstants.ENOSYS
-        )
+        val allowedErrnos = listOf(1, 13, 18, 95, 38)
         allowedErrnos.forEach { errno ->
             assertTrue(MediaFileStore.isRenameFallbackErrno(errno))
         }
 
-        val rejectedErrnos = listOf(
-            OsConstants.EIO,
-            OsConstants.ENOENT,
-            OsConstants.ENOSPC,
-            12345
-        )
+        val rejectedErrnos = listOf(5, 2, 28, 12345)
         rejectedErrnos.forEach { errno ->
             assertFalse(MediaFileStore.isRenameFallbackErrno(errno))
         }
