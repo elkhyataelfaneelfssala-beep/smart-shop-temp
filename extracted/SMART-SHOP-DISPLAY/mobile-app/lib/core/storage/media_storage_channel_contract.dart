@@ -20,6 +20,7 @@ abstract final class MediaStorageChannelContract {
   static const String listAssets = 'listAssets';
   static const String resolveAsset = 'resolveAsset';
   static const String deleteAsset = 'deleteAsset';
+  static const String runRecovery = 'runRecovery';
 
   static const String protocolVersionKey = 'protocolVersion';
   static const String ownerNamespaceKey = 'ownerNamespace';
@@ -33,6 +34,35 @@ abstract final class MediaStorageChannelContract {
   static const String bytesKey = 'bytes';
   static const String assetKey = 'asset';
   static const String ownerIdKey = 'ownerId';
+  static const String minimumOrphanBlobAgeMillisKey = 'minimumOrphanBlobAgeMillis';
+
+  // Recovery response keys.
+  static const String allStepsSucceededKey = 'allStepsSucceeded';
+  static const String writeSessionCleanupKey = 'writeSessionCleanup';
+  static const String orphanBlobCleanupKey = 'orphanBlobCleanup';
+  static const String missingAssetMarkingKey = 'missingAssetMarking';
+  static const String finalAuditKey = 'finalAudit';
+  static const String succeededKey = 'succeeded';
+  static const String failureKey = 'failure';
+  static const String reportKey = 'report';
+
+  // Recovery report counter keys.
+  static const String incompleteStagingFilesDeletedKey = 'incompleteStagingFilesDeleted';
+  static const String incompleteSessionRowsDeletedKey = 'incompleteSessionRowsDeleted';
+  static const String committedStagingFilesDeletedKey = 'committedStagingFilesDeleted';
+  static const String incompleteSessionRowsRetainedKey = 'incompleteSessionRowsRetained';
+  static const String failedCountKey = 'failedCount';
+  static const String isCleanKey = 'isClean';
+  static const String deletedCountKey = 'deletedCount';
+  static const String retainedForAgeCountKey = 'retainedForAgeCount';
+  static const String registeredPreservedKey = 'registeredPreserved';
+  static const String newlyMarkedCountKey = 'newlyMarkedCount';
+  static const String alreadyMarkedCountKey = 'alreadyMarkedCount';
+  static const String totalMissingCountKey = 'totalMissingCount';
+  static const String incompleteWritesWithStagingKey = 'incompleteWritesWithStaging';
+  static const String publishedBlobsNotRegisteredKey = 'publishedBlobsNotRegistered';
+  static const String registeredAssetsWithMissingFileKey = 'registeredAssetsWithMissingFile';
+  static const String committedSessionsWithStagingKey = 'committedSessionsWithStaging';
 
   // Native asset response fields.
   static const String sha256Key = 'sha256';
@@ -101,6 +131,7 @@ abstract final class MediaStorageChannelContract {
     listAssets: {protocolVersionKey, ownerIdKey},
     resolveAsset: {protocolVersionKey, ownerIdKey, assetIdKey},
     deleteAsset: {protocolVersionKey, ownerIdKey, assetIdKey},
+    runRecovery: {protocolVersionKey, minimumOrphanBlobAgeMillisKey},
   };
 
   /// Asset description keys accepted by commitAsset. Server/native-generated
