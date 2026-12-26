@@ -1,6 +1,7 @@
 package com.smartshopdisplay.smart_shop_display.storage
 
 import java.io.File
+import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -167,6 +168,62 @@ class MediaFileStoreTest {
 
         override fun syncDirectory(directory: File): Boolean {
             // JVM tests explicitly model a filesystem where directory fsync is unsupported.
+            return false
+        }
+    }
+
+    @Test fun publishFailuresReportOnlyStageAndCauseClass() {
+        val cases = listOf("link", "syncBlobsDir", "removeStaging", "syncStagingDir")
+        cases.forEachIndexed { index, expectedStage ->
+            val root = temporaryFolder.newFolder("publish-stage-$index")
+            val store = MediaFileStore(
+                root,
+                sessionIdGenerator = { "stage_test_$index" },
+                fileOperations = FailingAtomicFileOperations(expectedStage)
+            )
+            val payload = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
+            val session = store.beginWrite("owner_a", payload.size.toLong())
+            session.append(0, payload)
+            val error = try {
+                store.publish(session, sha256(payload), "image/png", ".png")
+                throw AssertionError("Expected injected failure")
+            } catch (failure: MediaStorageException) {
+                failure
+            }
+            assertEquals(MediaStorageException.Reason.PUBLISH_FAILED, error.reason)
+            assertEquals(
+                "Unable to publish verified media atomically (stage=$expectedStage, cause=IOException)",
+                error.message
+            )
+            assertFalse(error.message.orEmpty().contains(root.absolutePath))
+            assertFalse(error.message.orEmpty().contains("owner_a"))
+        }
+    }
+
+    private class FailingAtomicFileOperations(private val failurePoint: String) : AtomicMediaFileOperations {
+        private var failed = false
+        private fun failIf(point: String) {
+            if (!failed && failurePoint == point) {
+                failed = true
+                throw IOException("injected filesystem failure")
+            }
+        }
+        override fun linkNoReplace(source: File, destination: File): Boolean {
+            failIf("link")
+            return try {
+                java.nio.file.Files.createLink(destination.toPath(), source.toPath())
+                true
+            } catch (_: java.nio.file.FileAlreadyExistsException) {
+                false
+            }
+        }
+        override fun unlink(file: File) {
+            if (file.parentFile?.name == "staging") failIf("removeStaging")
+            java.nio.file.Files.delete(file.toPath())
+        }
+        override fun syncDirectory(directory: File): Boolean {
+            if (directory.name == "staging") failIf("syncStagingDir")
+            else if (directory.name != "quarantine") failIf("syncBlobsDir")
             return false
         }
     }
