@@ -509,4 +509,140 @@ void main() {
       expect(result.filePendingRecovery, isFalse);
     });
   });
+
+  group('runRecovery', () {
+    Map<String, Object?> successfulRecoveryResponse({
+      bool orphanCleanupSucceeded = true,
+    }) {
+      return <String, Object?>{
+        MediaStorageChannelContract.allStepsSucceededKey:
+            orphanCleanupSucceeded,
+        MediaStorageChannelContract.writeSessionCleanupKey:
+            <String, Object?>{
+          MediaStorageChannelContract.succeededKey: true,
+          MediaStorageChannelContract.failureKey: null,
+          MediaStorageChannelContract.reportKey: <String, Object?>{
+            MediaStorageChannelContract.incompleteStagingFilesDeletedKey: 2,
+            MediaStorageChannelContract.incompleteSessionRowsDeletedKey: 2,
+            MediaStorageChannelContract.committedStagingFilesDeletedKey: 1,
+            MediaStorageChannelContract.incompleteSessionRowsRetainedKey: 0,
+            MediaStorageChannelContract.failedCountKey: 0,
+            MediaStorageChannelContract.isCleanKey: true,
+          },
+        },
+        MediaStorageChannelContract.orphanBlobCleanupKey:
+            <String, Object?>{
+          MediaStorageChannelContract.succeededKey: orphanCleanupSucceeded,
+          MediaStorageChannelContract.failureKey:
+              orphanCleanupSucceeded ? null : 'stepFailed',
+          MediaStorageChannelContract.reportKey: orphanCleanupSucceeded
+              ? <String, Object?>{
+                  MediaStorageChannelContract.deletedCountKey: 3,
+                  MediaStorageChannelContract.retainedForAgeCountKey: 4,
+                  MediaStorageChannelContract.registeredPreservedKey: 5,
+                  MediaStorageChannelContract.failedCountKey: 0,
+                }
+              : null,
+        },
+        MediaStorageChannelContract.missingAssetMarkingKey:
+            <String, Object?>{
+          MediaStorageChannelContract.succeededKey: true,
+          MediaStorageChannelContract.failureKey: null,
+          MediaStorageChannelContract.reportKey: <String, Object?>{
+            MediaStorageChannelContract.newlyMarkedCountKey: 1,
+            MediaStorageChannelContract.alreadyMarkedCountKey: 2,
+            MediaStorageChannelContract.totalMissingCountKey: 3,
+          },
+        },
+        MediaStorageChannelContract.finalAuditKey:
+            <String, Object?>{
+          MediaStorageChannelContract.succeededKey: true,
+          MediaStorageChannelContract.failureKey: null,
+          MediaStorageChannelContract.reportKey: <String, Object?>{
+            MediaStorageChannelContract.incompleteWritesWithStagingKey: 0,
+            MediaStorageChannelContract.publishedBlobsNotRegisteredKey: 0,
+            MediaStorageChannelContract.registeredAssetsWithMissingFileKey: 0,
+            MediaStorageChannelContract.committedSessionsWithStagingKey: 0,
+            MediaStorageChannelContract.isCleanKey: true,
+          },
+        },
+      };
+    }
+
+    test('sends exact recovery envelope and parses all four reports',
+        () async {
+      setResponse((call) async {
+        expect(call.method, MediaStorageChannelContract.runRecovery);
+        expect(call.arguments, <String, Object?>{
+          MediaStorageChannelContract.protocolVersionKey:
+              MediaStorageChannelContract.protocolVersion,
+          MediaStorageChannelContract.minimumOrphanBlobAgeMillisKey: 86400000,
+        });
+        return successfulRecoveryResponse();
+      });
+
+      final result = await adapter.runRecovery(
+        minimumOrphanBlobAgeMillis: 86400000,
+      );
+
+      expect(result.allStepsSucceeded, isTrue);
+      expect(result.writeSessionCleanup.succeeded, isTrue);
+      expect(result.writeSessionCleanup.report!.incompleteStagingFilesDeleted, 2);
+      expect(result.orphanBlobCleanup.report!.deletedCount, 3);
+      expect(result.missingAssetMarking.report!.totalMissingCount, 3);
+      expect(result.finalAudit.report!.isClean, isTrue);
+    });
+
+    test('parses stepFailed while preserving successful remaining steps',
+        () async {
+      setResponse((_) async =>
+          successfulRecoveryResponse(orphanCleanupSucceeded: false));
+
+      final result = await adapter.runRecovery(
+        minimumOrphanBlobAgeMillis: 86400000,
+      );
+
+      expect(result.allStepsSucceeded, isFalse);
+      expect(result.writeSessionCleanup.succeeded, isTrue);
+      expect(result.orphanBlobCleanup.succeeded, isFalse);
+      expect(result.orphanBlobCleanup.failure, 'stepFailed');
+      expect(result.orphanBlobCleanup.report, isNull);
+      expect(result.missingAssetMarking.succeeded, isTrue);
+      expect(result.finalAudit.succeeded, isTrue);
+    });
+
+    test('rejects malformed recovery response as protocol violation',
+        () async {
+      final malformed = successfulRecoveryResponse();
+      (malformed[MediaStorageChannelContract.finalAuditKey]
+              as Map<String, Object?>)
+          .remove(MediaStorageChannelContract.isCleanKey);
+      setResponse((_) async => malformed);
+
+      await expectLater(
+        adapter.runRecovery(minimumOrphanBlobAgeMillis: 86400000),
+        throwsA(isA<MediaStorageException>().having(
+          (error) => error.code,
+          'code',
+          MediaStorageErrorCode.protocolViolation,
+        )),
+      );
+    });
+
+    test('maps native Recovery platform errors', () async {
+      setResponse((_) async => throw PlatformException(
+            code: 'databaseUnavailable',
+            message: 'Recovery database unavailable.',
+          ));
+
+      await expectLater(
+        adapter.runRecovery(minimumOrphanBlobAgeMillis: 86400000),
+        throwsA(isA<MediaStorageException>()
+            .having((error) => error.code, 'code',
+                MediaStorageErrorCode.databaseUnavailable)
+            .having((error) => error.platformCode, 'platformCode',
+                'databaseUnavailable')),
+      );
+    });
+  });
 }
