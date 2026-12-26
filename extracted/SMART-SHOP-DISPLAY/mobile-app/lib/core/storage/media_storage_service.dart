@@ -92,8 +92,11 @@ class MediaStorageService {
   Future<MediaAssetDescriptor?> getAssetInfo(String assetId) =>
       _port.getAssetInfo(assetId);
 
-  Future<void> deleteInactiveAsset(String assetId) =>
-      _port.deleteInactiveAsset(assetId);
+  Future<MediaAssetDeletionResult> deleteInactiveAsset(
+    String ownerId,
+    String assetId,
+  ) =>
+      _port.deleteInactiveAsset(ownerId, assetId);
 
   Future<List<MediaRecoveryCandidate>> listRecoveryCandidates() =>
       _port.listRecoveryCandidates();
