@@ -618,8 +618,208 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   @override
   Future<MediaRecoveryRunReport> runRecovery({
     required int minimumOrphanBlobAgeMillis,
-  }) =>
-      _notImplemented('runRecovery');
+  }) async {
+    if (minimumOrphanBlobAgeMillis < 0) {
+      throw ArgumentError.value(
+        minimumOrphanBlobAgeMillis,
+        'minimumOrphanBlobAgeMillis',
+        'Recovery age cannot be negative.',
+      );
+    }
+
+    final response = await _invoke(
+      MediaStorageChannelContract.runRecovery,
+      <String, Object?>{
+        MediaStorageChannelContract.protocolVersionKey:
+            MediaStorageChannelContract.protocolVersion,
+        MediaStorageChannelContract.minimumOrphanBlobAgeMillisKey:
+            minimumOrphanBlobAgeMillis,
+      },
+    );
+    return _parseRecoveryRunReport(response);
+  }
+
+  MediaRecoveryRunReport _parseRecoveryRunReport(Object? value) {
+    final map = _asStringMap(value, 'runRecovery');
+    _requireExactKeys(map, <String>{
+      MediaStorageChannelContract.allStepsSucceededKey,
+      MediaStorageChannelContract.writeSessionCleanupKey,
+      MediaStorageChannelContract.orphanBlobCleanupKey,
+      MediaStorageChannelContract.missingAssetMarkingKey,
+      MediaStorageChannelContract.finalAuditKey,
+    }, 'runRecovery');
+
+    return MediaRecoveryRunReport(
+      allStepsSucceeded: _requiredBool(
+        map,
+        MediaStorageChannelContract.allStepsSucceededKey,
+      ),
+      writeSessionCleanup: _parseRecoveryStep<MediaRecoverySessionCleanupReport>(
+        map[MediaStorageChannelContract.writeSessionCleanupKey],
+        'writeSessionCleanup',
+        _parseSessionCleanupReport,
+      ),
+      orphanBlobCleanup: _parseRecoveryStep<MediaRecoveryOrphanBlobCleanupReport>(
+        map[MediaStorageChannelContract.orphanBlobCleanupKey],
+        'orphanBlobCleanup',
+        _parseOrphanBlobCleanupReport,
+      ),
+      missingAssetMarking:
+          _parseRecoveryStep<MediaRecoveryMissingAssetMarkingReport>(
+        map[MediaStorageChannelContract.missingAssetMarkingKey],
+        'missingAssetMarking',
+        _parseMissingAssetMarkingReport,
+      ),
+      finalAudit: _parseRecoveryStep<MediaRecoveryAuditReport>(
+        map[MediaStorageChannelContract.finalAuditKey],
+        'finalAudit',
+        _parseAuditReport,
+      ),
+    );
+  }
+
+  MediaRecoveryStepReport<T> _parseRecoveryStep<T>(
+    Object? value,
+    String operation,
+    T Function(Object?) parseReport,
+  ) {
+    final map = _asStringMap(value, operation);
+    _requireExactKeys(map, <String>{
+      MediaStorageChannelContract.succeededKey,
+      MediaStorageChannelContract.failureKey,
+      MediaStorageChannelContract.reportKey,
+    }, operation);
+
+    final succeeded = _requiredBool(
+      map,
+      MediaStorageChannelContract.succeededKey,
+    );
+    final failureValue = map[MediaStorageChannelContract.failureKey];
+    final reportValue = map[MediaStorageChannelContract.reportKey];
+
+    if (succeeded) {
+      if (failureValue != null || reportValue == null) {
+        throw _protocolError(
+          '$operation success must include a report and no failure.',
+        );
+      }
+      return MediaRecoveryStepReport<T>(
+        succeeded: true,
+        report: parseReport(reportValue),
+      );
+    }
+
+    if (failureValue is! String || failureValue.isEmpty || reportValue != null) {
+      throw _protocolError(
+        '$operation failure must include a failure string and no report.',
+      );
+    }
+    if (failureValue != 'stepFailed') {
+      throw _protocolError(
+        '$operation returned an unsupported failure value.',
+      );
+    }
+    return MediaRecoveryStepReport<T>(
+      succeeded: false,
+      failure: failureValue,
+    );
+  }
+
+  MediaRecoverySessionCleanupReport _parseSessionCleanupReport(Object? value) {
+    final map = _asStringMap(value, 'writeSessionCleanup.report');
+    _requireExactKeys(map, <String>{
+      MediaStorageChannelContract.incompleteStagingFilesDeletedKey,
+      MediaStorageChannelContract.incompleteSessionRowsDeletedKey,
+      MediaStorageChannelContract.committedStagingFilesDeletedKey,
+      MediaStorageChannelContract.incompleteSessionRowsRetainedKey,
+      MediaStorageChannelContract.failedCountKey,
+      MediaStorageChannelContract.isCleanKey,
+    }, 'writeSessionCleanup.report');
+    return MediaRecoverySessionCleanupReport(
+      incompleteStagingFilesDeleted: _requiredNonNegativeInt(
+        map, MediaStorageChannelContract.incompleteStagingFilesDeletedKey),
+      incompleteSessionRowsDeleted: _requiredNonNegativeInt(
+        map, MediaStorageChannelContract.incompleteSessionRowsDeletedKey),
+      committedStagingFilesDeleted: _requiredNonNegativeInt(
+        map, MediaStorageChannelContract.committedStagingFilesDeletedKey),
+      incompleteSessionRowsRetained: _requiredNonNegativeInt(
+        map, MediaStorageChannelContract.incompleteSessionRowsRetainedKey),
+      failedCount: _requiredNonNegativeInt(
+        map, MediaStorageChannelContract.failedCountKey),
+      isClean: _requiredBool(map, MediaStorageChannelContract.isCleanKey),
+    );
+  }
+
+  MediaRecoveryOrphanBlobCleanupReport _parseOrphanBlobCleanupReport(
+    Object? value,
+  ) {
+    final map = _asStringMap(value, 'orphanBlobCleanup.report');
+    _requireExactKeys(map, <String>{
+      MediaStorageChannelContract.deletedCountKey,
+      MediaStorageChannelContract.retainedForAgeCountKey,
+      MediaStorageChannelContract.registeredPreservedKey,
+      MediaStorageChannelContract.failedCountKey,
+    }, 'orphanBlobCleanup.report');
+    return MediaRecoveryOrphanBlobCleanupReport(
+      deletedCount: _requiredNonNegativeInt(
+        map, MediaStorageChannelContract.deletedCountKey),
+      retainedForAgeCount: _requiredNonNegativeInt(
+        map, MediaStorageChannelContract.retainedForAgeCountKey),
+      registeredPreserved: _requiredNonNegativeInt(
+        map, MediaStorageChannelContract.registeredPreservedKey),
+      failedCount: _requiredNonNegativeInt(
+        map, MediaStorageChannelContract.failedCountKey),
+    );
+  }
+
+  MediaRecoveryMissingAssetMarkingReport _parseMissingAssetMarkingReport(
+    Object? value,
+  ) {
+    final map = _asStringMap(value, 'missingAssetMarking.report');
+    _requireExactKeys(map, <String>{
+      MediaStorageChannelContract.newlyMarkedCountKey,
+      MediaStorageChannelContract.alreadyMarkedCountKey,
+      MediaStorageChannelContract.totalMissingCountKey,
+    }, 'missingAssetMarking.report');
+    return MediaRecoveryMissingAssetMarkingReport(
+      newlyMarkedCount: _requiredNonNegativeInt(
+        map, MediaStorageChannelContract.newlyMarkedCountKey),
+      alreadyMarkedCount: _requiredNonNegativeInt(
+        map, MediaStorageChannelContract.alreadyMarkedCountKey),
+      totalMissingCount: _requiredNonNegativeInt(
+        map, MediaStorageChannelContract.totalMissingCountKey),
+    );
+  }
+
+  MediaRecoveryAuditReport _parseAuditReport(Object? value) {
+    final map = _asStringMap(value, 'finalAudit.report');
+    _requireExactKeys(map, <String>{
+      MediaStorageChannelContract.incompleteWritesWithStagingKey,
+      MediaStorageChannelContract.publishedBlobsNotRegisteredKey,
+      MediaStorageChannelContract.registeredAssetsWithMissingFileKey,
+      MediaStorageChannelContract.committedSessionsWithStagingKey,
+      MediaStorageChannelContract.isCleanKey,
+    }, 'finalAudit.report');
+    return MediaRecoveryAuditReport(
+      incompleteWritesWithStaging: _requiredNonNegativeInt(
+        map, MediaStorageChannelContract.incompleteWritesWithStagingKey),
+      publishedBlobsNotRegistered: _requiredNonNegativeInt(
+        map, MediaStorageChannelContract.publishedBlobsNotRegisteredKey),
+      registeredAssetsWithMissingFile: _requiredNonNegativeInt(
+        map, MediaStorageChannelContract.registeredAssetsWithMissingFileKey),
+      committedSessionsWithStaging: _requiredNonNegativeInt(
+        map, MediaStorageChannelContract.committedSessionsWithStagingKey),
+      isClean: _requiredBool(map, MediaStorageChannelContract.isCleanKey),
+    );
+  }
+
+  int _requiredNonNegativeInt(Map<String, Object?> map, String key) {
+    final value = _requiredInt(map, key);
+    if (value < 0) {
+      throw _protocolError('Recovery counter cannot be negative: $key.');
+    }
+    return value;
+  }
 
   @override
   Future<void> removeStaging(String writeHandle) async {
