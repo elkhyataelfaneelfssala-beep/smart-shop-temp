@@ -20,6 +20,8 @@ object MediaStorageChannelContract {
     const val METHOD_LIST_ASSETS = "listAssets"
     const val METHOD_RESOLVE_ASSET = "resolveAsset"
     const val METHOD_DELETE_ASSET = "deleteAsset"
+    const val METHOD_OPEN_ASSET = "openAsset"
+    const val METHOD_CLOSE_ASSET = "closeAsset"
     const val METHOD_RUN_RECOVERY = "runRecovery"
 
     const val KEY_PROTOCOL_VERSION = "protocolVersion"
@@ -30,6 +32,8 @@ object MediaStorageChannelContract {
     const val KEY_MIME_TYPE = "mimeType"
     const val KEY_EXTENSION = "extension"
     const val KEY_WRITE_HANDLE = "writeHandle"
+    const val KEY_READ_HANDLE = "readHandle"
+    const val KEY_BYTE_SIZE = "byteSize"
     const val KEY_OFFSET = "offset"
     const val KEY_BYTES = "bytes"
     const val KEY_ASSET = "asset"
@@ -80,7 +84,14 @@ object MediaStorageChannelContract {
         METHOD_LIST_ASSETS to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID),
         METHOD_RESOLVE_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID, KEY_ASSET_ID),
         METHOD_DELETE_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID, KEY_ASSET_ID),
+        METHOD_OPEN_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID, KEY_ASSET_ID),
+        METHOD_CLOSE_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_READ_HANDLE),
         METHOD_RUN_RECOVERY to setOf(KEY_PROTOCOL_VERSION, KEY_MINIMUM_ORPHAN_BLOB_AGE_MILLIS),
+    )
+
+    /** Exact fields returned by openAsset; no owner, asset ID, or path is exposed. */
+    val OPEN_ASSET_RESULT_KEYS: Set<String> = setOf(
+        KEY_READ_HANDLE, KEY_BYTE_SIZE, KEY_MIME_TYPE
     )
 
     /** Accepted nested asset-description fields; state/timestamps are not client-controlled. */
@@ -151,6 +162,7 @@ object MediaStorageChannelContract {
         MediaStorageException.Reason.ASSET_FILE_MISSING to "assetFileMissing",
         MediaStorageException.Reason.ASSET_ERROR_STATE to "assetInErrorState",
         MediaStorageException.Reason.ASSET_IN_USE to "assetInUse",
+        MediaStorageException.Reason.READ_LEASE_LIMIT to "busy",
         MediaStorageException.Reason.INVALID_OWNER_NAMESPACE to "invalidPath",
         MediaStorageException.Reason.PATH_TRAVERSAL to "invalidPath",
         MediaStorageException.Reason.SYMLINK_NOT_ALLOWED to "invalidPath",
