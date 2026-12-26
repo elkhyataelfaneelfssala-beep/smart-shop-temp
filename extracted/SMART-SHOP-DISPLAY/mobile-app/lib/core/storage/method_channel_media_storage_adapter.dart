@@ -236,8 +236,74 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
     if (value is! String) {
       throw _protocolError('Missing or invalid timestamp field: $key.');
     }
+    final isoUtc = RegExp(r'^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z
+      throw _protocolError('Malformed timestamp field: $key.');
+    }
+    return parsed;
+  }
+
+  DateTime? _optionalDateTime(Map<String, Object?> map, String key) {
+    if (!map.containsKey(key) || map[key] == null) return null;
+    return _requiredDateTime(map, key);
+  }
+
+  MediaStorageException _protocolError(String message) =>
+      MediaStorageException(
+        code: MediaStorageErrorCode.protocolViolation,
+        message: message,
+      );
+
+  @override
+  Future<MediaStorageInfo> resolveStorageInfo() =>
+      _notImplemented('resolveStorageInfo');
+
+  @override
+  Future<String> beginWrite(MediaWriteRequest request) =>
+      _notImplemented('beginWrite');
+
+  @override
+  Future<void> appendChunk(
+    String writeHandle,
+    Uint8List bytes, {
+    required int offset,
+  }) =>
+      _notImplemented('appendChunk');
+
+  @override
+  Future<VerifiedMediaWrite> verifyWrite(String writeHandle) =>
+      _notImplemented('verifyWrite');
+
+  @override
+  Future<void> commitAsset(
+    String writeHandle,
+    MediaAssetDescriptor asset,
+  ) =>
+      _notImplemented('commitAsset');
+
+  @override
+  Future<MediaReadHandle> openAsset(String assetId) =>
+      _notImplemented('openAsset');
+
+  @override
+  Future<MediaAssetDescriptor?> getAssetInfo(String assetId) =>
+      _notImplemented('getAssetInfo');
+
+  @override
+  Future<List<MediaRecoveryCandidate>> listRecoveryCandidates() =>
+      _notImplemented('listRecoveryCandidates');
+
+  @override
+  Future<void> removeStaging(String writeHandle) =>
+      _notImplemented('removeStaging');
+
+  Future<T> _notImplemented<T>(String operation) =>
+      Future<T>.error(UnsupportedError(
+        'MethodChannelMediaStorageAdapter.$operation is not implemented yet.',
+      ));
+}
+);
     final parsed = DateTime.tryParse(value);
-    if (parsed == null) {
+    if (!isoUtc.hasMatch(value) || parsed == null || !parsed.isUtc) {
       throw _protocolError('Malformed timestamp field: $key.');
     }
     return parsed;
