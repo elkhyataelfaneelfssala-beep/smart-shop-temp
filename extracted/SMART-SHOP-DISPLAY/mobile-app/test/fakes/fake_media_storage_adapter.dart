@@ -11,10 +11,14 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
   FakeMediaStorageAdapter({
     MediaStorageInfo Function()? storageInfo,
     this.verifiedSha256Override,
+    this.recoveryReport,
   }) : _storageInfo = storageInfo ?? _defaultStorageInfo;
 
   final MediaStorageInfo Function() _storageInfo;
   final String? verifiedSha256Override;
+  MediaRecoveryRunReport? recoveryReport;
+  int recoveryCallCount = 0;
+  int? lastMinimumOrphanBlobAgeMillis;
 
   final Map<String, _FakeWriteSession> _sessions = {};
   final Map<String, MediaAssetDescriptor> _assets = {};
@@ -194,17 +198,17 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
   }
 
   @override
-  Future<List<MediaRecoveryCandidate>> listRecoveryCandidates() async =>
-      List<MediaRecoveryCandidate>.unmodifiable(
-        _sessions.entries.map(
-          (entry) => MediaRecoveryCandidate(
-            candidateId: entry.key,
-            kind: MediaRecoveryCandidateKind.incompleteWrite,
-            relativePath: 'staging/${entry.key}',
-            assetId: entry.value.request.assetId,
-          ),
-        ),
-      );
+  Future<MediaRecoveryRunReport> runRecovery({
+    required int minimumOrphanBlobAgeMillis,
+  }) async {
+    recoveryCallCount++;
+    lastMinimumOrphanBlobAgeMillis = minimumOrphanBlobAgeMillis;
+    final report = recoveryReport;
+    if (report == null) {
+      throw StateError('Fake recoveryReport must be configured by the test.');
+    }
+    return report;
+  }
 
   @override
   Future<void> removeStaging(String writeHandle) async {
