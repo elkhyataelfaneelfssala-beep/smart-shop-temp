@@ -495,15 +495,151 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   }
 
   @override
-  Future<VerifiedMediaWrite> verifyWrite(String writeHandle) =>
-      _notImplemented('verifyWrite');
+  Future<VerifiedMediaWrite> verifyWrite(String writeHandle) async {
+    final response = await _invoke(
+      MediaStorageChannelContract.verifyWrite,
+      <String, Object?>{
+        MediaStorageChannelContract.protocolVersionKey:
+            MediaStorageChannelContract.protocolVersion,
+        MediaStorageChannelContract.writeHandleKey: writeHandle,
+      },
+    );
+    final map = _asStringMap(response, 'verifyWrite');
+    const expectedKeys = <String>{
+      MediaStorageChannelContract.sha256Key,
+      MediaStorageChannelContract.byteSizeKey,
+      MediaStorageChannelContract.mimeTypeKey,
+    };
+    _requireExactKeys(map, expectedKeys, 'verifyWrite');
+
+    final sha256 = _requiredString(map, MediaStorageChannelContract.sha256Key);
+    final byteSize = _requiredInt(map, MediaStorageChannelContract.byteSizeKey);
+    final mimeType = _requiredString(map, MediaStorageChannelContract.mimeTypeKey);
+    if (!RegExp(r'^[a-fA-F0-9]{64}
+  @override
+  Future<MediaReadHandle> openAsset(String assetId) =>
+      _notImplemented('openAsset');
+
+  @override
+  Future<MediaAssetDescriptor?> getAssetInfo(String assetId) =>
+      _notImplemented('getAssetInfo');
+
+  @override
+  Future<List<MediaRecoveryCandidate>> listRecoveryCandidates() =>
+      _notImplemented('listRecoveryCandidates');
+
+  @override
+  Future<void> removeStaging(String writeHandle) async {
+    final response = await _invoke(
+      MediaStorageChannelContract.removeStaging,
+      <String, Object?>{
+        MediaStorageChannelContract.protocolVersionKey:
+            MediaStorageChannelContract.protocolVersion,
+        MediaStorageChannelContract.writeHandleKey: writeHandle,
+      },
+    );
+    if (response != null) {
+      throw _protocolError('removeStaging response must be null.');
+    }
+  }
+
+  Future<T> _notImplemented<T>(String operation) {
+    throw UnsupportedError(
+      'MethodChannelMediaStorageAdapter.$operation is not implemented yet.',
+    );
+  }
+}
+).hasMatch(sha256) ||
+        byteSize <= 0 ||
+        byteSize > MediaAssetDescriptor.maxMediaBytes ||
+        !MediaAssetDescriptor.isSupportedMimeType(mimeType)) {
+      throw _protocolError('verifyWrite returned invalid verified metadata.');
+    }
+    // Kotlin returns only these three fields. durationMs is optional in the
+    // Dart model and is deliberately not fabricated when the native side omits it.
+    return VerifiedMediaWrite(
+      sha256: sha256,
+      byteSize: byteSize,
+      mimeType: mimeType,
+    );
+  }
 
   @override
   Future<void> commitAsset(
     String writeHandle,
     MediaAssetDescriptor asset,
-  ) =>
-      _notImplemented('commitAsset');
+  ) async {
+    final expiresAt = asset.expiresAt?.toUtc().toIso8601String();
+    MediaStorageChannelContract.validateCommitAssetMetadata(
+      mimeType: asset.mimeType,
+      durationMs: asset.durationMs,
+      widthPx: asset.widthPx,
+      heightPx: asset.heightPx,
+      expiresAt: expiresAt,
+    );
+
+    final description = <String, Object?>{
+      MediaStorageChannelContract.assetIdKey: asset.assetId,
+      MediaStorageChannelContract.ownerIdKey: asset.ownerId,
+      MediaStorageChannelContract.sha256Key: asset.sha256,
+      MediaStorageChannelContract.mimeTypeKey: asset.mimeType,
+      MediaStorageChannelContract.extensionKey: asset.extension,
+      MediaStorageChannelContract.byteSizeKey: asset.byteSize,
+      if (asset.durationMs != null)
+        MediaStorageChannelContract.durationMsKey: asset.durationMs,
+      if (asset.widthPx != null)
+        MediaStorageChannelContract.widthPxKey: asset.widthPx,
+      if (asset.heightPx != null)
+        MediaStorageChannelContract.heightPxKey: asset.heightPx,
+      if (expiresAt != null)
+        MediaStorageChannelContract.expiresAtKey: expiresAt,
+    };
+    if (!MediaStorageChannelContract.assetDescriptionKeys
+        .containsAll(description.keys)) {
+      throw _protocolError('commitAsset request contains unsupported fields.');
+    }
+
+    final response = await _invoke(
+      MediaStorageChannelContract.commitAsset,
+      <String, Object?>{
+        MediaStorageChannelContract.protocolVersionKey:
+            MediaStorageChannelContract.protocolVersion,
+        MediaStorageChannelContract.writeHandleKey: writeHandle,
+        MediaStorageChannelContract.assetKey: description,
+      },
+    );
+    final map = _asStringMap(response, 'commitAsset');
+    const expectedKeys = <String>{
+      'assetId',
+      'ownerId',
+      'sha256',
+      'byteSize',
+      'mimeType',
+      'extension',
+      'relativePath',
+      'state',
+      'reusedExisting',
+      'sqliteRegistered',
+      'createdAt',
+      'verifiedAt',
+    };
+    _requireExactKeys(map, expectedKeys, 'commitAsset');
+
+    if (_requiredString(map, 'assetId') != asset.assetId ||
+        _requiredString(map, 'ownerId') != asset.ownerId ||
+        _requiredString(map, 'sha256').toLowerCase() != asset.sha256.toLowerCase() ||
+        _requiredInt(map, 'byteSize') != asset.byteSize ||
+        _requiredString(map, 'mimeType') != asset.mimeType ||
+        _requiredString(map, 'extension') != asset.extension.replaceFirst('.', '') ||
+        _requiredString(map, 'state') != 'VERIFIED' ||
+        !_requiredBool(map, 'sqliteRegistered')) {
+      throw _protocolError('commitAsset response does not match the descriptor.');
+    }
+    _requiredString(map, 'relativePath');
+    _requiredBool(map, 'reusedExisting');
+    _requiredUtcDateTime(map, 'createdAt');
+    _requiredUtcDateTime(map, 'verifiedAt');
+  }
 
   @override
   Future<MediaReadHandle> openAsset(String assetId) =>
