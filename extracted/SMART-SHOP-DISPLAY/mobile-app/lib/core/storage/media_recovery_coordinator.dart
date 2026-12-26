@@ -1,8 +1,7 @@
 import 'media_storage_service.dart';
-import 'storage_errors.dart';
 import 'storage_models.dart';
 
-/// Startup gate for reconciling interrupted media writes before normal use.
+/// Startup gate for the native media Recovery workflow.
 enum MediaRecoveryState {
   recoveryRequired,
   recovering,
@@ -11,142 +10,48 @@ enum MediaRecoveryState {
   blocked,
 }
 
-/// Outcome of one owner-scoped startup recovery pass.
-class MediaRecoveryReport {
-  const MediaRecoveryReport({
-    required this.state,
-    required this.examinedCandidates,
-    required this.removedIncompleteWrites,
-    required this.preservedCandidates,
-    required this.failures,
-  });
-
-  final MediaRecoveryState state;
-  final int examinedCandidates;
-  final int removedIncompleteWrites;
-  final int preservedCandidates;
-  final List<MediaRecoveryFailure> failures;
-}
-
-class MediaRecoveryFailure {
-  const MediaRecoveryFailure({
-    required this.candidateId,
-    required this.code,
-  });
-
-  final String candidateId;
-  final MediaStorageErrorCode code;
-}
-
-/// Performs conservative startup reconciliation through the storage service.
-///
-/// Only candidates explicitly classified as incomplete writes are eligible
-/// for staging cleanup. Unknown residue, blobs, temporary files, and metadata
-/// mismatches are preserved for a future native/database-aware recovery pass.
+/// Coordinates exactly one native Recovery run for concurrent startup callers.
 class MediaRecoveryCoordinator {
   MediaRecoveryCoordinator(this._storage);
+
+  static const int minimumOrphanBlobAgeMillis =
+      24 * 60 * 60 * 1000;
 
   final MediaStorageService _storage;
 
   MediaRecoveryState _state = MediaRecoveryState.recoveryRequired;
-  Future<MediaRecoveryReport>? _inFlight;
+  Future<MediaRecoveryRunReport>? _inFlight;
 
   MediaRecoveryState get state => _state;
 
-  /// Concurrent startup callers share one recovery pass.
-  Future<MediaRecoveryReport> runStartupRecovery() {
+  /// Concurrent startup callers share the same native Recovery invocation.
+  Future<MediaRecoveryRunReport> runStartupRecovery() {
     final current = _inFlight;
     if (current != null) return current;
 
     _state = MediaRecoveryState.recovering;
-    final future = _recover();
-    _inFlight = future;
-    return future.whenComplete(() {
-      if (identical(_inFlight, future)) _inFlight = null;
+    late final Future<MediaRecoveryRunReport> shared;
+    shared = _runRecovery().whenComplete(() {
+      if (identical(_inFlight, shared)) {
+        _inFlight = null;
+      }
     });
+    _inFlight = shared;
+    return shared;
   }
 
-  Future<MediaRecoveryReport> _recover() async {
-    final failures = <MediaRecoveryFailure>[];
-    var examined = 0;
-    var removed = 0;
-    var preserved = 0;
-
+  Future<MediaRecoveryRunReport> _runRecovery() async {
     try {
-      final info = await _storage.resolveStorageInfo();
-      if (!info.rootAvailable) {
-        _state = MediaRecoveryState.blocked;
-        return MediaRecoveryReport(
-          state: _state,
-          examinedCandidates: 0,
-          removedIncompleteWrites: 0,
-          preservedCandidates: 0,
-          failures: const [
-            MediaRecoveryFailure(
-              candidateId: 'storage-root',
-              code: MediaStorageErrorCode.databaseUnavailable,
-            ),
-          ],
-        );
-      }
-
-      final candidates = await _storage.listRecoveryCandidates();
-      examined = candidates.length;
-
-      for (final candidate in candidates) {
-        if (candidate.kind != MediaRecoveryCandidateKind.incompleteWrite) {
-          // Never infer that a path or blob is safe to delete from its name.
-          preserved++;
-          continue;
-        }
-
-        try {
-          // For this candidate kind the port contract uses candidateId as the
-          // opaque write handle. No filesystem path is accepted or constructed.
-          await _storage.removeStaging(candidate.candidateId);
-          removed++;
-        } on MediaStorageException catch (error) {
-          // A disappeared session is already reconciled; other errors remain
-          // visible and keep startup degraded rather than claiming success.
-          if (error.code == MediaStorageErrorCode.sessionNotFound) {
-            removed++;
-          } else {
-            failures.add(MediaRecoveryFailure(
-              candidateId: candidate.candidateId,
-              code: error.code,
-            ));
-          }
-        } catch (_) {
-          failures.add(MediaRecoveryFailure(
-            candidateId: candidate.candidateId,
-            code: MediaStorageErrorCode.unknown,
-          ));
-        }
-      }
-
-      _state = failures.isNotEmpty || preserved > 0
-          ? MediaRecoveryState.degraded
-          : MediaRecoveryState.ready;
-    } on MediaStorageException catch (error) {
-      failures.add(MediaRecoveryFailure(
-        candidateId: 'startup',
-        code: error.code,
-      ));
-      _state = MediaRecoveryState.blocked;
+      final report = await _storage.runRecovery(
+        minimumOrphanBlobAgeMillis: minimumOrphanBlobAgeMillis,
+      );
+      _state = report.allStepsSucceeded
+          ? MediaRecoveryState.ready
+          : MediaRecoveryState.degraded;
+      return report;
     } catch (_) {
-      failures.add(const MediaRecoveryFailure(
-        candidateId: 'startup',
-        code: MediaStorageErrorCode.unknown,
-      ));
       _state = MediaRecoveryState.blocked;
+      rethrow;
     }
-
-    return MediaRecoveryReport(
-      state: _state,
-      examinedCandidates: examined,
-      removedIncompleteWrites: removed,
-      preservedCandidates: preserved,
-      failures: List.unmodifiable(failures),
-    );
   }
 }
