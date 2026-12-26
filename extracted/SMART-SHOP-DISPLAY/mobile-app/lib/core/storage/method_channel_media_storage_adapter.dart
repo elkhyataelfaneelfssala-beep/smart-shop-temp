@@ -55,7 +55,7 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
     );
     final map = _stringMap(raw, 'resolveAsset');
     final asset = _parseAsset(map, expectedOwnerId: ownerId);
-    final filePath = _requiredString(map, 'filePath');
+    final filePath = _requiredString(map, MediaStorageChannelContract.filePathKey);
     if (filePath.isEmpty) {
       throw _protocolError('resolveAsset returned an empty filePath.');
     }
@@ -73,11 +73,11 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
     );
     final map = _stringMap(raw, 'deleteAsset');
     return MediaAssetDeletionResult(
-      assetDeleted: _requiredBool(map, 'assetDeleted'),
-      blobDeleted: _requiredBool(map, 'blobDeleted'),
-      blobStillReferenced: _requiredBool(map, 'blobStillReferenced'),
-      fileDeleted: _requiredBool(map, 'fileDeleted'),
-      filePendingRecovery: _requiredBool(map, 'filePendingRecovery'),
+      assetDeleted: _requiredBool(map, MediaStorageChannelContract.assetDeletedKey),
+      blobDeleted: _requiredBool(map, MediaStorageChannelContract.blobDeletedKey),
+      blobStillReferenced: _requiredBool(map, MediaStorageChannelContract.blobStillReferencedKey),
+      fileDeleted: _requiredBool(map, MediaStorageChannelContract.fileDeletedKey),
+      filePendingRecovery: _requiredBool(map, MediaStorageChannelContract.filePendingRecoveryKey),
     );
   }
 
@@ -131,31 +131,31 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
     required String expectedOwnerId,
   }) {
     final map = _stringMap(value, 'asset');
-    final ownerId = _requiredString(map, 'ownerId');
+    final ownerId = _requiredString(map, MediaStorageChannelContract.ownerIdKey);
     if (ownerId != expectedOwnerId) {
       throw _protocolError('Asset ownerId does not match the requested owner.');
     }
-    final mimeType = _requiredString(map, 'mimeType');
-    final extension = _requiredString(map, 'extension');
-    final byteSize = _requiredInt(map, 'byteSize');
-    final durationMs = _optionalInt(map, 'durationMs');
-    final widthPx = _optionalInt(map, 'widthPx');
-    final heightPx = _optionalInt(map, 'heightPx');
-    final expiresAt = _optionalDateTime(map, 'expiresAt');
-    final createdAt = _requiredDateTime(map, 'createdAt');
-    final verifiedAt = _optionalDateTime(map, 'verifiedAt');
-    final lastAccessedAt = _optionalDateTime(map, 'lastAccessedAt');
-    final state = _parseState(_requiredString(map, 'state'));
+    final mimeType = _requiredString(map, MediaStorageChannelContract.mimeTypeKey);
+    final extension = _requiredString(map, MediaStorageChannelContract.extensionKey);
+    final byteSize = _requiredInt(map, MediaStorageChannelContract.byteSizeKey);
+    final durationMs = _optionalInt(map, MediaStorageChannelContract.durationMsKey);
+    final widthPx = _optionalInt(map, MediaStorageChannelContract.widthPxKey);
+    final heightPx = _optionalInt(map, MediaStorageChannelContract.heightPxKey);
+    final expiresAt = _optionalDateTime(map, MediaStorageChannelContract.expiresAtKey);
+    final createdAt = _requiredDateTime(map, MediaStorageChannelContract.createdAtKey);
+    final verifiedAt = _optionalDateTime(map, MediaStorageChannelContract.verifiedAtKey);
+    final lastAccessedAt = _optionalDateTime(map, MediaStorageChannelContract.lastAccessedAtKey);
+    final state = _parseState(_requiredString(map, MediaStorageChannelContract.stateKey));
 
     try {
       return MediaAssetDescriptor(
-        assetId: _requiredString(map, 'assetId'),
+        assetId: _requiredString(map, MediaStorageChannelContract.assetIdKey),
         ownerId: ownerId,
-        sha256: _requiredString(map, 'sha256'),
+        sha256: _requiredString(map, MediaStorageChannelContract.sha256Key),
         mimeType: mimeType,
         extension: extension,
         byteSize: byteSize,
-        relativePath: _requiredString(map, 'relativePath'),
+        relativePath: _requiredString(map, MediaStorageChannelContract.relativePathKey),
         state: state,
         createdAt: createdAt,
         expiresAt: expiresAt,
@@ -228,11 +228,17 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   }
 
   int? _optionalInt(Map<String, Object?> map, String key) {
-    if (!map.containsKey(key) || map[key] == null) return null;
+    if (!map.containsKey(key)) {
+      throw _protocolError('Missing optional integer field: $key.');
+    }
+    if (map[key] == null) return null;
     return _requiredInt(map, key);
   }
 
   DateTime _requiredDateTime(Map<String, Object?> map, String key) {
+    if (!map.containsKey(key)) {
+      throw _protocolError('Missing timestamp field: $key.');
+    }
     final value = map[key];
     if (value is! String) {
       throw _protocolError('Missing or invalid timestamp field: $key.');
@@ -244,7 +250,10 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   }
 
   DateTime? _optionalDateTime(Map<String, Object?> map, String key) {
-    if (!map.containsKey(key) || map[key] == null) return null;
+    if (!map.containsKey(key)) {
+      throw _protocolError('Missing optional timestamp field: $key.');
+    }
+    if (map[key] == null) return null;
     return _requiredDateTime(map, key);
   }
 
