@@ -11,23 +11,22 @@ class MediaStorageBootstrap {
   MediaStorageBootstrap({MediaStoragePort? port})
       : service = MediaStorageService(
           port ?? MethodChannelMediaStorageAdapter(),
-        ),
-        coordinator = MediaRecoveryCoordinator(
-          MediaStorageService(port ?? MethodChannelMediaStorageAdapter()),
-        );
+        ) {
+    coordinator = MediaRecoveryCoordinator(service);
+  }
 
   /// Storage facade used by application features.
   final MediaStorageService service;
 
   /// Startup recovery state and coordination.
-  final MediaRecoveryCoordinator coordinator;
+  late final MediaRecoveryCoordinator coordinator;
 
   Future<void>? _recoveryTask;
 
   /// Starts startup recovery immediately without requiring the caller to wait.
   ///
   /// Concurrent/repeated calls share the same task. Any recovery exception is
-  /// contained here; [MediaRecoveryCoordinator] records the [blocked] state
+  /// contained here; [MediaRecoveryCoordinator] records the blocked state
   /// before the exception is absorbed.
   Future<void> startRecovery() {
     final current = _recoveryTask;
