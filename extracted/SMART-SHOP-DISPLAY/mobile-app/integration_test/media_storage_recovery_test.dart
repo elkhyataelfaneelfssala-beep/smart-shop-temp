@@ -39,7 +39,7 @@ void main() {
       final service = bootstrap.service;
       final nonce =
           '${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 32)}';
-      final ownerId = 'integration-owner-$nonce';
+      final ownerId = 'it-$nonce';
       final assetId = 'integration-asset-$nonce';
       final bytes = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xD9]);
       const sha256 =
