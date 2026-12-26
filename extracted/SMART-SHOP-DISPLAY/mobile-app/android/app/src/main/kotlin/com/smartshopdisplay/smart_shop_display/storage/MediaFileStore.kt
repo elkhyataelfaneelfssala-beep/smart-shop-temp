@@ -296,7 +296,7 @@ class MediaFileStore(
         MediaStorageException(
             MediaStorageException.Reason.PUBLISH_FAILED,
             cause,
-            "Unable to publish verified media atomically (stage=$stage, cause=${cause.javaClass.simpleName})"
+            "Unable to publish verified media atomically (stage=$stage, cause=${generateSequence(cause) { it.cause }.last().javaClass.simpleName})"
         )
 
     private fun publishedResult(
