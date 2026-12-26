@@ -10,11 +10,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import org.junit.rules.TemporaryFolder
 
-@RunWith(RobolectricTestRunner::class)
 class MediaFileStoreTest {
     @get:Rule val temporaryFolder = TemporaryFolder()
     private fun staged(root: File, owner: String, id: String) =
