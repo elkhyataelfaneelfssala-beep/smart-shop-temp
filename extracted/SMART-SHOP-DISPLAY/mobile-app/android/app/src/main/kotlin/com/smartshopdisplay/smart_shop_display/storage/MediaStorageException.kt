@@ -6,7 +6,8 @@ import java.io.IOException
 class MediaStorageException(
     val reason: Reason,
     cause: Throwable? = null,
-) : IOException(reason.description, cause) {
+    safeMessage: String? = null,
+) : IOException(safeMessage ?: reason.description, cause) {
     enum class Reason(val description: String) {
         ASSET_NOT_FOUND("Media asset was not found"),
         ASSET_OWNER_MISMATCH("Media asset belongs to another owner"),
