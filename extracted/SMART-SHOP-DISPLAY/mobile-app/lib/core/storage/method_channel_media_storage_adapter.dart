@@ -616,8 +616,10 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
       _notImplemented('getAssetInfo');
 
   @override
-  Future<List<MediaRecoveryCandidate>> listRecoveryCandidates() =>
-      _notImplemented('listRecoveryCandidates');
+  Future<MediaRecoveryRunReport> runRecovery({
+    required int minimumOrphanBlobAgeMillis,
+  }) =>
+      _notImplemented('runRecovery');
 
   @override
   Future<void> removeStaging(String writeHandle) async {
