@@ -515,40 +515,7 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
     final sha256 = _requiredString(map, MediaStorageChannelContract.sha256Key);
     final byteSize = _requiredInt(map, MediaStorageChannelContract.byteSizeKey);
     final mimeType = _requiredString(map, MediaStorageChannelContract.mimeTypeKey);
-    if (!RegExp(r'^[a-fA-F0-9]{64}
-  @override
-  Future<MediaReadHandle> openAsset(String assetId) =>
-      _notImplemented('openAsset');
-
-  @override
-  Future<MediaAssetDescriptor?> getAssetInfo(String assetId) =>
-      _notImplemented('getAssetInfo');
-
-  @override
-  Future<List<MediaRecoveryCandidate>> listRecoveryCandidates() =>
-      _notImplemented('listRecoveryCandidates');
-
-  @override
-  Future<void> removeStaging(String writeHandle) async {
-    final response = await _invoke(
-      MediaStorageChannelContract.removeStaging,
-      <String, Object?>{
-        MediaStorageChannelContract.protocolVersionKey:
-            MediaStorageChannelContract.protocolVersion,
-        MediaStorageChannelContract.writeHandleKey: writeHandle,
-      },
-    );
-    if (response != null) {
-      throw _protocolError('removeStaging response must be null.');
-    }
-  }
-
-  Future<T> _notImplemented<T>(String operation) {
-    throw UnsupportedError(
-      'MethodChannelMediaStorageAdapter.$operation is not implemented yet.',
-    );
-  }
-}
+    if (!RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(sha256) ||
 ).hasMatch(sha256) ||
         byteSize <= 0 ||
         byteSize > MediaAssetDescriptor.maxMediaBytes ||
