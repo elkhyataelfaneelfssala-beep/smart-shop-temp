@@ -25,9 +25,9 @@ class MediaStorageBootstrap {
 
   /// Starts startup recovery immediately without requiring the caller to wait.
   ///
-  /// Concurrent/repeated calls share the same task. Any recovery exception is
-  /// contained here; [MediaRecoveryCoordinator] records the blocked state
-  /// before the exception is absorbed.
+  /// Concurrent calls share the same task. Once it finishes, a later explicit
+  /// call may start a new cycle. Recovery errors are contained here after the
+  /// coordinator records the [MediaRecoveryState.blocked] state.
   Future<void> startRecovery() {
     final current = _recoveryTask;
     if (current != null) return current;
@@ -43,6 +43,8 @@ class MediaStorageBootstrap {
     } catch (_) {
       // The coordinator has already transitioned to blocked. Startup
       // recovery must never leak an asynchronous exception to the UI zone.
+    } finally {
+      _recoveryTask = null;
     }
   }
 }
