@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_shop_display/core/storage/media_recovery_coordinator.dart';
@@ -7,113 +7,165 @@ import 'package:smart_shop_display/core/storage/storage_models.dart';
 
 import 'fakes/fake_media_storage_adapter.dart';
 
+MediaRecoveryRunReport recoveryReport({required bool allStepsSucceeded}) {
+  final writeCleanup = allStepsSucceeded
+      ? MediaRecoveryStepReport(
+          succeeded: true,
+          report: MediaRecoverySessionCleanupReport(
+            incompleteStagingFilesDeleted: 1,
+            incompleteSessionRowsDeleted: 1,
+            committedStagingFilesDeleted: 0,
+            incompleteSessionRowsRetained: 0,
+            failedCount: 0,
+            isClean: true,
+          ),
+        )
+      : MediaRecoveryStepReport<MediaRecoverySessionCleanupReport>(
+          succeeded: false,
+          failure: 'write session cleanup failed',
+        );
+
+  return MediaRecoveryRunReport(
+    allStepsSucceeded: allStepsSucceeded,
+    writeSessionCleanup: writeCleanup,
+    orphanBlobCleanup: MediaRecoveryStepReport(
+      succeeded: true,
+      report: MediaRecoveryOrphanBlobCleanupReport(
+        deletedCount: 2,
+        retainedForAgeCount: 1,
+        registeredPreserved: 3,
+        failedCount: 0,
+      ),
+    ),
+    missingAssetMarking: MediaRecoveryStepReport(
+      succeeded: true,
+      report: MediaRecoveryMissingAssetMarkingReport(
+        newlyMarkedCount: 1,
+        alreadyMarkedCount: 0,
+        totalMissingCount: 1,
+      ),
+    ),
+    finalAudit: MediaRecoveryStepReport(
+      succeeded: true,
+      report: MediaRecoveryAuditReport(
+        incompleteWritesWithStaging: 0,
+        publishedBlobsNotRegistered: 0,
+        registeredAssetsWithMissingFile: 0,
+        committedSessionsWithStaging: 0,
+        isClean: true,
+      ),
+    ),
+  );
+}
+
 void main() {
-  const digest =
-      'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-  final createdAt = DateTime.utc(2026, 12, 25);
-
-  MediaWriteRequest writeRequest({String assetId = 'interrupted-asset'}) =>
-      MediaWriteRequest(
-        ownerId: 'owner-a',
-        assetId: assetId,
-        expectedSha256: digest,
-        expectedBytes: 4,
-        mimeType: 'image/jpeg',
-        extension: 'jpg',
-      );
-
-  MediaAssetDescriptor activeAsset() => MediaAssetDescriptor(
-        assetId: 'known-good',
-        ownerId: 'owner-a',
-        sha256: digest,
-        mimeType: 'image/jpeg',
-        extension: 'jpg',
-        byteSize: 4,
-        relativePath: 'blobs/aa/$digest.jpg',
-        state: MediaAssetState.active,
-        createdAt: createdAt,
-      );
-
   group('MediaRecoveryCoordinator', () {
-    test('removes interrupted staging and preserves committed active assets',
-        () async {
-      final fake = FakeMediaStorageAdapter();
-      fake.seedAssetForTest(activeAsset());
-      final interruptedHandle = await fake.beginWrite(writeRequest());
-      await fake.appendChunk(
-        interruptedHandle,
-        Uint8List.fromList([1, 2]),
-        offset: 0,
-      );
+    test('runs native Recovery once with a 24-hour orphan age', () async {
+      final report = recoveryReport(allStepsSucceeded: true);
+      final fake = FakeMediaStorageAdapter(recoveryReport: report);
       final coordinator = MediaRecoveryCoordinator(MediaStorageService(fake));
 
       expect(coordinator.state, MediaRecoveryState.recoveryRequired);
-      final report = await coordinator.runStartupRecovery();
+      final result = await coordinator.runStartupRecovery();
 
-      expect(report.state, MediaRecoveryState.ready);
-      expect(report.examinedCandidates, 1);
-      expect(report.removedIncompleteWrites, 1);
-      expect(report.preservedCandidates, 0);
-      expect(report.failures, isEmpty);
-      expect(fake.stagedWriteCount, 0);
-      expect(fake.committedAssetCount, 1);
-      expect((await fake.getAssetInfo('known-good'))?.state,
-          MediaAssetState.active);
+      expect(identical(result, report), isTrue);
+      expect(fake.recoveryCallCount, 1);
+      expect(
+        fake.lastMinimumOrphanBlobAgeMillis,
+        24 * 60 * 60 * 1000,
+      );
+      expect(result.allStepsSucceeded, isTrue);
       expect(coordinator.state, MediaRecoveryState.ready);
     });
 
-    test('is idempotent when startup recovery is repeated', () async {
-      final fake = FakeMediaStorageAdapter();
-      final handle = await fake.beginWrite(writeRequest());
+    test('marks state degraded when any native Recovery step failed',
+        () async {
+      final report = recoveryReport(allStepsSucceeded: false);
+      final fake = FakeMediaStorageAdapter(recoveryReport: report);
       final coordinator = MediaRecoveryCoordinator(MediaStorageService(fake));
 
-      final first = await coordinator.runStartupRecovery();
-      final second = await coordinator.runStartupRecovery();
+      final result = await coordinator.runStartupRecovery();
 
-      expect(first.state, MediaRecoveryState.ready);
-      expect(first.removedIncompleteWrites, 1);
-      expect(second.state, MediaRecoveryState.ready);
-      expect(second.examinedCandidates, 0);
-      expect(second.removedIncompleteWrites, 0);
-      expect(fake.stagedWriteCount, 0);
-      expect(handle, startsWith('fake-write-'));
+      expect(identical(result, report), isTrue);
+      expect(result.allStepsSucceeded, isFalse);
+      expect(coordinator.state, MediaRecoveryState.degraded);
+      expect(fake.recoveryCallCount, 1);
     });
 
-    test('blocks startup and leaves staged data untouched when root is absent',
+    test('concurrent startup callers share the same Recovery future',
+        () async {
+      final report = recoveryReport(allStepsSucceeded: true);
+      final completer = Completer<MediaRecoveryRunReport>();
+      final fake = _DeferredRecoveryFake(completer);
+      final coordinator = MediaRecoveryCoordinator(MediaStorageService(fake));
+
+      final first = coordinator.runStartupRecovery();
+      final second = coordinator.runStartupRecovery();
+
+      expect(identical(first, second), isTrue);
+      expect(fake.recoveryCallCount, 1);
+      expect(coordinator.state, MediaRecoveryState.recovering);
+
+      completer.complete(report);
+      final results = await Future.wait([first, second]);
+
+      expect(identical(results[0], results[1]), isTrue);
+      expect(fake.lastMinimumOrphanBlobAgeMillis, 86400000);
+      expect(coordinator.state, MediaRecoveryState.ready);
+    });
+
+    test('a later call starts a new run after the previous run completes',
         () async {
       final fake = FakeMediaStorageAdapter(
-        storageInfo: () => MediaStorageInfo(
-          rootAvailable: false,
-          totalBytes: 1000,
-          usedBytes: 100,
-          availableBytes: 900,
-        ),
+        recoveryReport: recoveryReport(allStepsSucceeded: true),
       );
-      await fake.beginWrite(writeRequest());
       final coordinator = MediaRecoveryCoordinator(MediaStorageService(fake));
 
-      final report = await coordinator.runStartupRecovery();
+      await coordinator.runStartupRecovery();
+      await coordinator.runStartupRecovery();
 
-      expect(report.state, MediaRecoveryState.blocked);
-      expect(report.examinedCandidates, 0);
-      expect(report.removedIncompleteWrites, 0);
-      expect(fake.stagedWriteCount, 1);
+      expect(fake.recoveryCallCount, 2);
+      expect(coordinator.state, MediaRecoveryState.ready);
+    });
+
+    test('blocks startup and rethrows when native Recovery throws', () async {
+      final fake = _ThrowingRecoveryFake();
+      final coordinator = MediaRecoveryCoordinator(MediaStorageService(fake));
+
+      await expectLater(
+        coordinator.runStartupRecovery(),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(fake.recoveryCallCount, 1);
       expect(coordinator.state, MediaRecoveryState.blocked);
     });
-
-    test('concurrent startup calls share the same recovery pass', () async {
-      final fake = FakeMediaStorageAdapter();
-      await fake.beginWrite(writeRequest());
-      final coordinator = MediaRecoveryCoordinator(MediaStorageService(fake));
-
-      final firstFuture = coordinator.runStartupRecovery();
-      final secondFuture = coordinator.runStartupRecovery();
-      final reports = await Future.wait([firstFuture, secondFuture]);
-
-      expect(identical(reports[0], reports[1]), isTrue);
-      expect(reports.first.examinedCandidates, 1);
-      expect(reports.first.removedIncompleteWrites, 1);
-      expect(fake.stagedWriteCount, 0);
-    });
   });
+}
+
+class _DeferredRecoveryFake extends FakeMediaStorageAdapter {
+  _DeferredRecoveryFake(this.completer);
+
+  final Completer<MediaRecoveryRunReport> completer;
+
+  @override
+  Future<MediaRecoveryRunReport> runRecovery({
+    required int minimumOrphanBlobAgeMillis,
+  }) {
+    recoveryCallCount++;
+    lastMinimumOrphanBlobAgeMillis = minimumOrphanBlobAgeMillis;
+    return completer.future;
+  }
+}
+
+class _ThrowingRecoveryFake extends FakeMediaStorageAdapter {
+  int recoveryCallCount = 0;
+
+  @override
+  Future<MediaRecoveryRunReport> runRecovery({
+    required int minimumOrphanBlobAgeMillis,
+  }) async {
+    recoveryCallCount++;
+    throw StateError('simulated native recovery failure');
+  }
 }
