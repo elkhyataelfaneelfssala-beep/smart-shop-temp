@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_shop_display/core/storage/media_storage_channel_contract.dart';
@@ -50,6 +52,146 @@ void main() {
 
   setUp(() {
     adapter = MethodChannelMediaStorageAdapter(channel: channel);
+  });
+
+
+  group('write channel operations', () {
+    final request = MediaWriteRequest(
+      ownerId: 'owner-1',
+      assetId: 'asset-write-1',
+      expectedSha256:
+          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      expectedBytes: 4,
+      mimeType: 'image/jpeg',
+      extension: 'jpg',
+    );
+
+    test('resolveStorageInfo sends protocol version and parses exact values',
+        () async {
+      setResponse((call) async {
+        expect(call.method, MediaStorageChannelContract.resolveStorageInfo);
+        expect(call.arguments, <String, Object?>{
+          MediaStorageChannelContract.protocolVersionKey:
+              MediaStorageChannelContract.protocolVersion,
+        });
+        return <String, Object?>{
+          'rootAvailable': true,
+          'totalBytes': 1000,
+          'usedBytes': 250,
+          'availableBytes': 750,
+        };
+      });
+
+      final info = await adapter.resolveStorageInfo();
+      expect(info.rootAvailable, isTrue);
+      expect(info.totalBytes, 1000);
+      expect(info.usedBytes, 250);
+      expect(info.availableBytes, 750);
+    });
+
+    test('beginWrite sends every request field and parses opaque handle',
+        () async {
+      setResponse((call) async {
+        expect(call.method, MediaStorageChannelContract.beginWrite);
+        expect(call.arguments, <String, Object?>{
+          MediaStorageChannelContract.protocolVersionKey:
+              MediaStorageChannelContract.protocolVersion,
+          MediaStorageChannelContract.ownerNamespaceKey: request.ownerId,
+          MediaStorageChannelContract.assetIdKey: request.assetId,
+          MediaStorageChannelContract.expectedBytesKey: request.expectedBytes,
+          MediaStorageChannelContract.expectedSha256Key: request.expectedSha256,
+          MediaStorageChannelContract.mimeTypeKey: request.mimeType,
+          MediaStorageChannelContract.extensionKey: request.extension,
+        });
+        return <String, Object?>{
+          MediaStorageChannelContract.writeHandleKey: 'opaque-write-handle',
+          MediaStorageChannelContract.assetIdKey: request.assetId,
+          MediaStorageChannelContract.expectedBytesKey: request.expectedBytes,
+        };
+      });
+
+      expect(await adapter.beginWrite(request), 'opaque-write-handle');
+    });
+
+    test('appendChunk sends bytes, offset, handle and protocol version',
+        () async {
+      final bytes = Uint8List.fromList(<int>[1, 2, 3, 4]);
+      setResponse((call) async {
+        expect(call.method, MediaStorageChannelContract.appendChunk);
+        final arguments = call.arguments as Map<Object?, Object?>;
+        expect(arguments.keys.toSet(), MediaStorageChannelContract.methodArguments[
+          MediaStorageChannelContract.appendChunk
+        ]);
+        expect(arguments[MediaStorageChannelContract.protocolVersionKey],
+            MediaStorageChannelContract.protocolVersion);
+        expect(arguments[MediaStorageChannelContract.writeHandleKey],
+            'opaque-write-handle');
+        expect(arguments[MediaStorageChannelContract.offsetKey], 12);
+        expect(arguments[MediaStorageChannelContract.bytesKey], bytes);
+        return null;
+      });
+
+      await adapter.appendChunk(
+        'opaque-write-handle',
+        bytes,
+        offset: 12,
+      );
+    });
+
+    test('removeStaging sends handle and protocol version', () async {
+      setResponse((call) async {
+        expect(call.method, MediaStorageChannelContract.removeStaging);
+        expect(call.arguments, <String, Object?>{
+          MediaStorageChannelContract.protocolVersionKey:
+              MediaStorageChannelContract.protocolVersion,
+          MediaStorageChannelContract.writeHandleKey: 'opaque-write-handle',
+        });
+        return null;
+      });
+
+      await adapter.removeStaging('opaque-write-handle');
+    });
+
+    test('maps a native platform error from a write operation', () async {
+      setResponse((_) async => throw PlatformException(
+            code: 'permissionDenied',
+            message: 'Write permission denied.',
+          ));
+
+      await expectLater(
+        adapter.beginWrite(request),
+        throwsA(
+          isA<MediaStorageException>()
+              .having(
+                (error) => error.code,
+                'code',
+                MediaStorageErrorCode.permissionDenied,
+              )
+              .having(
+                (error) => error.platformCode,
+                'platformCode',
+                'permissionDenied',
+              ),
+        ),
+      );
+    });
+
+    test('rejects malformed write responses as protocol violations', () async {
+      setResponse((_) async => <String, Object?>{
+            'writeHandle': 'opaque-write-handle',
+            'assetId': request.assetId,
+            'expectedBytes': '4',
+          });
+
+      await expectLater(
+        adapter.beginWrite(request),
+        throwsA(isA<MediaStorageException>().having(
+          (error) => error.code,
+          'code',
+          MediaStorageErrorCode.protocolViolation,
+        )),
+      );
+    });
   });
 
   group('listAssets', () {
