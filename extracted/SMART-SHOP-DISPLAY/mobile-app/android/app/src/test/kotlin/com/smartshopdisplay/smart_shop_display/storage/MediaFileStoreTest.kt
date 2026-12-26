@@ -2,6 +2,7 @@ package com.smartshopdisplay.smart_shop_display.storage
 
 import java.io.File
 import java.io.IOException
+import android.system.OsConstants
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,6 +12,9 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class MediaFileStoreTest {
+    private class InjectedErrnoIOException(override val errno: Int) :
+        IOException("injected link failure"), MediaFileErrnoCarrier
+
     @get:Rule val temporaryFolder = TemporaryFolder()
     private fun staged(root: File, owner: String, id: String) =
         File(root, "media-cache/v1/owners/$owner/staging/$id.part")
@@ -246,6 +250,124 @@ class MediaFileStoreTest {
 
     private fun blob(root: File, owner: String, sha: String) =
         File(root, "media-cache/v1/owners/$owner/blobs/${sha.take(2)}/$sha.png")
+
+    @Test fun linkErrnosFallbackToNoReplaceRenameAndSyncBothDirectories() {
+        val fallbackErrnos = listOf(
+            OsConstants.EPERM,
+            OsConstants.EACCES,
+            OsConstants.EXDEV,
+            OsConstants.EOPNOTSUPP,
+            OsConstants.ENOSYS
+        )
+        fallbackErrnos.forEachIndexed { index, errno ->
+            val root = temporaryFolder.newFolder("rename-fallback-$index")
+            val operations = ErrnoLinkFailureOperations(errno)
+            val store = MediaFileStore(
+                root,
+                sessionIdGenerator = { "rename_fallback_$index" },
+                fileOperations = operations
+            )
+            val session = store.beginWrite("owner_a", pngBytes.size.toLong())
+            session.append(0, pngBytes)
+
+            val published = store.publish(session, sha256(pngBytes), "image/png", ".png")
+
+            assertFalse(published.reusedExisting)
+            assertArrayEquals(pngBytes, blob(root, "owner_a", sha256(pngBytes)).readBytes())
+            assertFalse(staged(root, "owner_a", "rename_fallback_$index").exists())
+            assertEquals(1, operations.renameCalls)
+            assertEquals(0, operations.stagingUnlinkCalls)
+            assertTrue(operations.syncedDirectories.contains("blobs"))
+            assertTrue(operations.syncedDirectories.contains("staging"))
+        }
+    }
+
+    @Test fun unsupportedLinkFallbackDoesNotApplyToOtherErrnos() {
+        val root = temporaryFolder.newFolder("rename-fallback-other-errno")
+        val operations = ErrnoLinkFailureOperations(OsConstants.EIO)
+        val store = MediaFileStore(
+            root,
+            sessionIdGenerator = { "other_errno" },
+            fileOperations = operations
+        )
+        val session = store.beginWrite("owner_a", pngBytes.size.toLong())
+        session.append(0, pngBytes)
+
+        val error = try {
+            store.publish(session, sha256(pngBytes), "image/png", ".png")
+            throw AssertionError("Expected injected link failure")
+        } catch (failure: MediaStorageException) {
+            failure
+        }
+
+        assertEquals(MediaStorageException.Reason.PUBLISH_FAILED, error.reason)
+        assertEquals(
+            "Unable to publish verified media atomically (stage=link, cause=InjectedErrnoIOException)",
+            error.message
+        )
+        assertEquals(0, operations.renameCalls)
+        assertFalse(blob(root, "owner_a", sha256(pngBytes)).exists())
+    }
+
+    @Test fun existingTargetIsVerifiedAndReusedWithoutRenameOrReplacement() {
+        val root = temporaryFolder.newFolder("rename-fallback-existing")
+        val sha = sha256(pngBytes)
+        val first = createStore(root, "existing_first").beginWrite("owner_a", pngBytes.size.toLong())
+        first.append(0, pngBytes)
+        createStore(root, "existing_first").publish(first, sha, "image/png", ".png")
+        val finalFile = blob(root, "owner_a", sha)
+        val original = finalFile.readBytes()
+
+        val operations = ErrnoLinkFailureOperations(OsConstants.EPERM)
+        val second = MediaFileStore(
+            root,
+            sessionIdGenerator = { "existing_second" },
+            fileOperations = operations
+        ).beginWrite("owner_a", pngBytes.size.toLong())
+        second.append(0, pngBytes)
+
+        val reused = MediaFileStore(
+            root,
+            sessionIdGenerator = { "unused" },
+            fileOperations = operations
+        ).publish(second, sha, "image/png", ".png")
+
+        assertTrue(reused.reusedExisting)
+        assertArrayEquals(original, finalFile.readBytes())
+        assertEquals(0, operations.renameCalls)
+        assertFalse(staged(root, "owner_a", "existing_second").exists())
+    }
+
+    private class ErrnoLinkFailureOperations(private val errno: Int) : AtomicMediaFileOperations {
+        var renameCalls = 0
+        var stagingUnlinkCalls = 0
+        val syncedDirectories = mutableListOf<String>()
+
+        override fun linkNoReplace(source: File, destination: File): Boolean {
+            if (destination.exists()) return false
+            throw IOException("link failed", InjectedErrnoIOException(errno))
+        }
+
+        override fun renameNoReplace(source: File, destination: File): Boolean {
+            renameCalls++
+            return try {
+                java.nio.file.Files.move(source.toPath(), destination.toPath())
+                true
+            } catch (_: java.nio.file.FileAlreadyExistsException) {
+                false
+            }
+        }
+
+        override fun unlink(file: File) {
+            if (file.parentFile?.name == "staging") stagingUnlinkCalls++
+            java.nio.file.Files.delete(file.toPath())
+        }
+
+        override fun syncDirectory(directory: File): Boolean {
+            syncedDirectories += directory.name
+            return true
+        }
+    }
 
     @Test fun publishesVerifiedMediaToContentAddressedBlob() {
         val root = temporaryFolder.newFolder("publish-success")
