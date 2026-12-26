@@ -9,9 +9,8 @@ import 'storage_models.dart';
 
 /// MethodChannel-backed implementation of the media storage port.
 ///
-/// Only the asset metadata operations are implemented in this phase. All
-/// remaining port operations fail explicitly until their wire contracts are
-/// implemented and tested.
+/// Asset listing, resolution, and deletion are implemented here. Other port
+/// methods remain explicitly unsupported until their native contracts land.
 class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   MethodChannelMediaStorageAdapter({MethodChannel? channel})
       : _channel = channel ??
@@ -19,7 +18,7 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
 
   final MethodChannel _channel;
 
-  Map<String, Object?> _envelope({
+  Map<String, Object?> _arguments({
     required String ownerId,
     String? assetId,
   }) =>
@@ -34,7 +33,7 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   Future<List<MediaAssetDescriptor>> listAssets(String ownerId) async {
     final raw = await _invoke(
       MediaStorageChannelContract.listAssets,
-      _envelope(ownerId: ownerId),
+      _arguments(ownerId: ownerId),
     );
     if (raw is! List) {
       throw _protocolError('listAssets must return a list.');
@@ -51,14 +50,14 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   ) async {
     final raw = await _invoke(
       MediaStorageChannelContract.resolveAsset,
-      _envelope(ownerId: ownerId, assetId: assetId),
+      _arguments(ownerId: ownerId, assetId: assetId),
     );
     final map = _stringMap(raw, 'resolveAsset');
     final asset = _parseAsset(map, expectedOwnerId: ownerId);
-    final filePath = _requiredString(map, MediaStorageChannelContract.filePathKey);
-    if (filePath.isEmpty) {
-      throw _protocolError('resolveAsset returned an empty filePath.');
-    }
+    final filePath = _requiredString(
+      map,
+      MediaStorageChannelContract.filePathKey,
+    );
     return ResolvedMediaAsset(asset: asset, filePath: filePath);
   }
 
@@ -69,19 +68,37 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   ) async {
     final raw = await _invoke(
       MediaStorageChannelContract.deleteAsset,
-      _envelope(ownerId: ownerId, assetId: assetId),
+      _arguments(ownerId: ownerId, assetId: assetId),
     );
     final map = _stringMap(raw, 'deleteAsset');
     return MediaAssetDeletionResult(
-      assetDeleted: _requiredBool(map, MediaStorageChannelContract.assetDeletedKey),
-      blobDeleted: _requiredBool(map, MediaStorageChannelContract.blobDeletedKey),
-      blobStillReferenced: _requiredBool(map, MediaStorageChannelContract.blobStillReferencedKey),
-      fileDeleted: _requiredBool(map, MediaStorageChannelContract.fileDeletedKey),
-      filePendingRecovery: _requiredBool(map, MediaStorageChannelContract.filePendingRecoveryKey),
+      assetDeleted: _requiredBool(
+        map,
+        MediaStorageChannelContract.assetDeletedKey,
+      ),
+      blobDeleted: _requiredBool(
+        map,
+        MediaStorageChannelContract.blobDeletedKey,
+      ),
+      blobStillReferenced: _requiredBool(
+        map,
+        MediaStorageChannelContract.blobStillReferencedKey,
+      ),
+      fileDeleted: _requiredBool(
+        map,
+        MediaStorageChannelContract.fileDeletedKey,
+      ),
+      filePendingRecovery: _requiredBool(
+        map,
+        MediaStorageChannelContract.filePendingRecoveryKey,
+      ),
     );
   }
 
-  Future<Object?> _invoke(String method, Map<String, Object?> arguments) async {
+  Future<Object?> _invoke(
+    String method,
+    Map<String, Object?> arguments,
+  ) async {
     try {
       return await _channel.invokeMethod<Object?>(method, arguments);
     } on PlatformException catch (error) {
@@ -96,7 +113,8 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   }
 
   MediaStorageException _fromPlatformException(PlatformException error) {
-    final normalized = error.code.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toLowerCase();
+    final normalized =
+        error.code.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toLowerCase();
     const codes = <String, MediaStorageErrorCode>{
       'unsupportedoperation': MediaStorageErrorCode.unsupportedOperation,
       'permissiondenied': MediaStorageErrorCode.permissionDenied,
@@ -131,31 +149,76 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
     required String expectedOwnerId,
   }) {
     final map = _stringMap(value, 'asset');
-    final ownerId = _requiredString(map, MediaStorageChannelContract.ownerIdKey);
+    final ownerId = _requiredString(
+      map,
+      MediaStorageChannelContract.ownerIdKey,
+    );
     if (ownerId != expectedOwnerId) {
       throw _protocolError('Asset ownerId does not match the requested owner.');
     }
-    final mimeType = _requiredString(map, MediaStorageChannelContract.mimeTypeKey);
-    final extension = _requiredString(map, MediaStorageChannelContract.extensionKey);
-    final byteSize = _requiredInt(map, MediaStorageChannelContract.byteSizeKey);
-    final durationMs = _optionalInt(map, MediaStorageChannelContract.durationMsKey);
-    final widthPx = _optionalInt(map, MediaStorageChannelContract.widthPxKey);
-    final heightPx = _optionalInt(map, MediaStorageChannelContract.heightPxKey);
-    final expiresAt = _optionalDateTime(map, MediaStorageChannelContract.expiresAtKey);
-    final createdAt = _requiredDateTime(map, MediaStorageChannelContract.createdAtKey);
-    final verifiedAt = _optionalDateTime(map, MediaStorageChannelContract.verifiedAtKey);
-    final lastAccessedAt = _optionalDateTime(map, MediaStorageChannelContract.lastAccessedAtKey);
-    final state = _parseState(_requiredString(map, MediaStorageChannelContract.stateKey));
+
+    final mimeType = _requiredString(
+      map,
+      MediaStorageChannelContract.mimeTypeKey,
+    );
+    final extension = _requiredString(
+      map,
+      MediaStorageChannelContract.extensionKey,
+    );
+    final byteSize = _requiredInt(
+      map,
+      MediaStorageChannelContract.byteSizeKey,
+    );
+    final durationMs = _optionalInt(
+      map,
+      MediaStorageChannelContract.durationMsKey,
+    );
+    final widthPx = _optionalInt(
+      map,
+      MediaStorageChannelContract.widthPxKey,
+    );
+    final heightPx = _optionalInt(
+      map,
+      MediaStorageChannelContract.heightPxKey,
+    );
+    final expiresAt = _optionalDateTime(
+      map,
+      MediaStorageChannelContract.expiresAtKey,
+    );
+    final createdAt = _requiredDateTime(
+      map,
+      MediaStorageChannelContract.createdAtKey,
+    );
+    final verifiedAt = _optionalDateTime(
+      map,
+      MediaStorageChannelContract.verifiedAtKey,
+    );
+    final lastAccessedAt = _optionalDateTime(
+      map,
+      MediaStorageChannelContract.lastAccessedAtKey,
+    );
+    final state = _parseState(
+      _requiredString(map, MediaStorageChannelContract.stateKey),
+    );
 
     try {
       return MediaAssetDescriptor(
-        assetId: _requiredString(map, MediaStorageChannelContract.assetIdKey),
+        assetId: _requiredString(
+          map,
+          MediaStorageChannelContract.assetIdKey,
+        ),
         ownerId: ownerId,
-        sha256: _requiredString(map, MediaStorageChannelContract.sha256Key),
+        sha256: _requiredString(
+          map,
+          MediaStorageChannelContract.sha256Key,
+        ),
         mimeType: mimeType,
         extension: extension,
         byteSize: byteSize,
-        relativePath: _requiredString(map, MediaStorageChannelContract.relativePathKey),
+        relativePath: _requiredString(
+          map,
+          MediaStorageChannelContract.relativePathKey,
+        ),
         state: state,
         createdAt: createdAt,
         expiresAt: expiresAt,
@@ -166,7 +229,9 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
         lastAccessedAt: lastAccessedAt,
       );
     } on ArgumentError catch (error) {
-      throw _protocolError('Asset metadata violates the Dart model: ${error.message}');
+      throw _protocolError(
+        'Asset metadata violates the Dart model: \${error.message}',
+      );
     }
   }
 
@@ -243,7 +308,11 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
     if (value is! String) {
       throw _protocolError('Missing or invalid timestamp field: $key.');
     }
-    final isoUtc = RegExp(r'^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z
+    final isoUtc = RegExp(
+      r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$',
+    );
+    final parsed = DateTime.tryParse(value);
+    if (!isoUtc.hasMatch(value) || parsed == null || !parsed.isUtc) {
       throw _protocolError('Malformed timestamp field: $key.');
     }
     return parsed;
@@ -307,74 +376,9 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
       _notImplemented('removeStaging');
 
   Future<T> _notImplemented<T>(String operation) =>
-      Future<T>.error(UnsupportedError(
-        'MethodChannelMediaStorageAdapter.$operation is not implemented yet.',
-      ));
-}
-);
-    final parsed = DateTime.tryParse(value);
-    if (!isoUtc.hasMatch(value) || parsed == null || !parsed.isUtc) {
-      throw _protocolError('Malformed timestamp field: $key.');
-    }
-    return parsed;
-  }
-
-  DateTime? _optionalDateTime(Map<String, Object?> map, String key) {
-    if (!map.containsKey(key) || map[key] == null) return null;
-    return _requiredDateTime(map, key);
-  }
-
-  MediaStorageException _protocolError(String message) =>
-      MediaStorageException(
-        code: MediaStorageErrorCode.protocolViolation,
-        message: message,
+      Future<T>.error(
+        UnsupportedError(
+          'MethodChannelMediaStorageAdapter.$operation is not implemented yet.',
+        ),
       );
-
-  @override
-  Future<MediaStorageInfo> resolveStorageInfo() =>
-      _notImplemented('resolveStorageInfo');
-
-  @override
-  Future<String> beginWrite(MediaWriteRequest request) =>
-      _notImplemented('beginWrite');
-
-  @override
-  Future<void> appendChunk(
-    String writeHandle,
-    Uint8List bytes, {
-    required int offset,
-  }) =>
-      _notImplemented('appendChunk');
-
-  @override
-  Future<VerifiedMediaWrite> verifyWrite(String writeHandle) =>
-      _notImplemented('verifyWrite');
-
-  @override
-  Future<void> commitAsset(
-    String writeHandle,
-    MediaAssetDescriptor asset,
-  ) =>
-      _notImplemented('commitAsset');
-
-  @override
-  Future<MediaReadHandle> openAsset(String assetId) =>
-      _notImplemented('openAsset');
-
-  @override
-  Future<MediaAssetDescriptor?> getAssetInfo(String assetId) =>
-      _notImplemented('getAssetInfo');
-
-  @override
-  Future<List<MediaRecoveryCandidate>> listRecoveryCandidates() =>
-      _notImplemented('listRecoveryCandidates');
-
-  @override
-  Future<void> removeStaging(String writeHandle) =>
-      _notImplemented('removeStaging');
-
-  Future<T> _notImplemented<T>(String operation) =>
-      Future<T>.error(UnsupportedError(
-        'MethodChannelMediaStorageAdapter.$operation is not implemented yet.',
-      ));
 }
