@@ -51,8 +51,10 @@ abstract interface class MediaStoragePort {
     String assetId,
   );
 
-  /// Lists bounded, owner-scoped candidates for startup recovery.
-  Future<List<MediaRecoveryCandidate>> listRecoveryCandidates();
+  /// Runs the native recovery workflow using the minimum orphan-blob age.
+  Future<MediaRecoveryRunReport> runRecovery({
+    required int minimumOrphanBlobAgeMillis,
+  });
 
   /// Removes an abandoned staging entry after recovery has classified it.
   Future<void> removeStaging(String writeHandle);
