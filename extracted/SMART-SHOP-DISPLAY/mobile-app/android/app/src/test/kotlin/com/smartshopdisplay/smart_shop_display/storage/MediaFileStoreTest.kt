@@ -2,7 +2,6 @@ package com.smartshopdisplay.smart_shop_display.storage
 
 import java.io.File
 import java.io.IOException
-import android.system.ErrnoException
 import android.system.OsConstants
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -321,6 +320,9 @@ class MediaFileStoreTest {
         assertFalse(staged(root, "owner_a", "existing_second").exists())
     }
 
+    private class InjectedErrnoException(override val errnoCode: Int) :
+        IOException("injected errno"), ErrnoCodeCarrier
+
     private class ErrnoLinkFailureOperations(private val errno: Int) : AtomicMediaFileOperations {
         var renameCalls = 0
         var stagingUnlinkCalls = 0
@@ -328,7 +330,7 @@ class MediaFileStoreTest {
 
         override fun linkNoReplace(source: File, destination: File): Boolean {
             if (destination.exists()) return false
-            throw IOException("link failed", ErrnoException("link", errno))
+            throw IOException("link failed", InjectedErrnoException(errno))
         }
 
         override fun renameNoReplace(source: File, destination: File): Boolean {
