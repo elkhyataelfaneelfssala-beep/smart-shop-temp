@@ -292,12 +292,17 @@ class MediaFileStore(
         }
     }
 
-    private fun publishFailure(stage: String, cause: IOException) =
-        MediaStorageException(
+    private fun publishFailure(stage: String, cause: IOException): MediaStorageException {
+        var originalCause: Throwable = cause
+        while (originalCause.cause != null) {
+            originalCause = originalCause.cause!!
+        }
+        return MediaStorageException(
             MediaStorageException.Reason.PUBLISH_FAILED,
             cause,
-            "Unable to publish verified media atomically (stage=$stage, cause=${generateSequence(cause) { it.cause }.last().javaClass.simpleName})"
+            "Unable to publish verified media atomically (stage=$stage, cause=${originalCause.javaClass.simpleName})"
         )
+    }
 
     private fun publishedResult(
         verified: MediaSha256Verifier.VerificationResult,
