@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/services.dart';
 
 import 'media_storage_channel_contract.dart';
@@ -380,7 +378,7 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
     if (!isValidUtcTimestamp) {
       throw _protocolError('Malformed UTC timestamp field: $key.');
     }
-    return parsed!;
+    return parsed;
   }
 
   DateTime? _optionalUtcDateTime(Map<String, Object?> map, String key) {
@@ -409,7 +407,7 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   @override
   Future<void> appendChunk(
     String writeHandle,
-    Uint8List bytes, {
+    List<int> bytes, {
     required int offset,
   }) =>
       _notImplemented('appendChunk');
