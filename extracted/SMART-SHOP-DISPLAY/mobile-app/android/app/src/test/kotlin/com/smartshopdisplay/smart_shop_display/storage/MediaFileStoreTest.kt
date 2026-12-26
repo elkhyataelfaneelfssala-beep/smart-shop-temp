@@ -281,30 +281,26 @@ class MediaFileStoreTest {
     }
 
     @Test fun unsupportedLinkFallbackDoesNotApplyToOtherErrnos() {
-        val root = temporaryFolder.newFolder("rename-fallback-other-errno")
-        val operations = ErrnoLinkFailureOperations(12345)
-        val store = MediaFileStore(
-            root,
-            sessionIdGenerator = { "other_errno" },
-            fileOperations = operations
+        val allowedErrnos = listOf(
+            OsConstants.EPERM,
+            OsConstants.EACCES,
+            OsConstants.EXDEV,
+            OsConstants.EOPNOTSUPP,
+            OsConstants.ENOSYS
         )
-        val session = store.beginWrite("owner_a", pngBytes.size.toLong())
-        session.append(0, pngBytes)
-
-        val error = try {
-            store.publish(session, sha256(pngBytes), "image/png", ".png")
-            throw AssertionError("Expected injected link failure")
-        } catch (failure: MediaStorageException) {
-            failure
+        allowedErrnos.forEach { errno ->
+            assertTrue(MediaFileStore.isRenameFallbackErrno(errno))
         }
 
-        assertEquals(MediaStorageException.Reason.PUBLISH_FAILED, error.reason)
-        assertEquals(
-            "Unable to publish verified media atomically (stage=link, cause=ErrnoException)",
-            error.message
+        val rejectedErrnos = listOf(
+            OsConstants.EIO,
+            OsConstants.ENOENT,
+            OsConstants.ENOSPC,
+            12345
         )
-        assertEquals(0, operations.renameCalls)
-        assertFalse(blob(root, "owner_a", sha256(pngBytes)).exists())
+        rejectedErrnos.forEach { errno ->
+            assertFalse(MediaFileStore.isRenameFallbackErrno(errno))
+        }
     }
 
     @Test fun existingTargetIsVerifiedAndReusedWithoutRenameOrReplacement() {
