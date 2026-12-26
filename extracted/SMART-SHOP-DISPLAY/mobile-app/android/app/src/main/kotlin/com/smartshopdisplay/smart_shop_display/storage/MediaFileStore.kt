@@ -70,11 +70,21 @@ object AndroidAtomicMediaFileOperations : AtomicMediaFileOperations {
             Os.rename(source.absolutePath, destination.absolutePath)
             return true
         } catch (error: ErrnoException) {
-            destination.delete()
+            removeRenameReservation(destination, error)
             throw IOException("Atomic media rename failed", error)
         } catch (error: IOException) {
-            destination.delete()
+            removeRenameReservation(destination, error)
             throw error
+        }
+    }
+
+    private fun removeRenameReservation(destination: File, failure: Throwable) {
+        try {
+            if (!destination.delete() && destination.exists()) {
+                failure.addSuppressed(IOException("Unable to remove reserved media destination"))
+            }
+        } catch (cleanup: SecurityException) {
+            failure.addSuppressed(IOException("Unable to remove reserved media destination", cleanup))
         }
     }
 
