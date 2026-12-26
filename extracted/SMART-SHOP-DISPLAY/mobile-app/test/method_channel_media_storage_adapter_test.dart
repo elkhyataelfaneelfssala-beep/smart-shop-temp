@@ -9,7 +9,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const channel = MethodChannel(MediaStorageChannelContract.channelName);
-  const codec = StandardMethodCodec();
   late MethodChannelMediaStorageAdapter adapter;
 
   final createdAt = '2026-12-25T10:00:00Z';
@@ -39,18 +38,7 @@ void main() {
 
   Future<void> respond(Future<Object?> Function(MethodCall call) handler) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-      try {
-        final value = await handler(call);
-        return codec.encodeSuccessEnvelope(value);
-      } on PlatformException catch (error) {
-        return codec.encodeErrorEnvelope(
-          code: error.code,
-          message: error.message,
-          details: error.details,
-        );
-      }
-    });
+        .setMockMethodCallHandler(channel, handler);
   }
 
   tearDown(() {
@@ -85,6 +73,21 @@ void main() {
     });
   });
 
+    test('rejects malformed list response as protocol violation', () async {
+      await respond((_) async => {
+            ...assetWire(),
+          });
+
+      await expectLater(
+        adapter.listAssets('owner-1'),
+        throwsA(isA<MediaStorageException>().having(
+          (error) => error.code,
+          'code',
+          MediaStorageErrorCode.protocolViolation,
+        )),
+      );
+    });
+
   group('resolveAsset', () {
     test('sends owner and asset identifiers and returns resolved path', () async {
       await respond((call) async {
@@ -116,6 +119,10 @@ void main() {
           (error) => error.code,
           'code',
           MediaStorageErrorCode.assetNotFound,
+        )).having(
+          (error) => error.platformCode,
+          'platformCode',
+          'assetNotFound',
         )),
       );
     });
