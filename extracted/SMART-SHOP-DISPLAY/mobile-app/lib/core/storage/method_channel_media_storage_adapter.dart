@@ -53,6 +53,11 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
       _arguments(ownerId: ownerId, assetId: assetId),
     );
     final map = _stringMap(raw, 'resolveAsset');
+    _requireExactKeys(
+      map,
+      MediaStorageChannelContract.resolvedAssetResponseKeys,
+      'resolveAsset',
+    );
     final asset = _parseAsset(map, expectedOwnerId: ownerId);
     final filePath = _requiredString(
       map,
@@ -71,6 +76,17 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
       _arguments(ownerId: ownerId, assetId: assetId),
     );
     final map = _stringMap(raw, 'deleteAsset');
+    _requireExactKeys(
+      map,
+      {
+        MediaStorageChannelContract.assetDeletedKey,
+        MediaStorageChannelContract.blobDeletedKey,
+        MediaStorageChannelContract.blobStillReferencedKey,
+        MediaStorageChannelContract.fileDeletedKey,
+        MediaStorageChannelContract.filePendingRecoveryKey,
+      },
+      'deleteAsset',
+    );
     return MediaAssetDeletionResult(
       assetDeleted: _requiredBool(
         map,
@@ -149,6 +165,11 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
     required String expectedOwnerId,
   }) {
     final map = _stringMap(value, 'asset');
+    _requireExactKeys(
+      map,
+      MediaStorageChannelContract.assetResponseKeys,
+      'asset',
+    );
     final ownerId = _requiredString(
       map,
       MediaStorageChannelContract.ownerIdKey,
@@ -266,6 +287,17 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
       result[entry.key as String] = entry.value;
     }
     return result;
+  }
+
+  void _requireExactKeys(
+    Map<String, Object?> map,
+    Set<String> expected,
+    String operation,
+  ) {
+    if (map.keys.toSet().difference(expected).isNotEmpty ||
+        expected.difference(map.keys.toSet()).isNotEmpty) {
+      throw _protocolError('$operation returned missing or unexpected fields.');
+    }
   }
 
   String _requiredString(Map<String, Object?> map, String key) {
