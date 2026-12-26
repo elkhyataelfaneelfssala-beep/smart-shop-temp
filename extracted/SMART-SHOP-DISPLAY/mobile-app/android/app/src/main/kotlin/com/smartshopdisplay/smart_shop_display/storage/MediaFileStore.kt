@@ -18,6 +18,11 @@ data class PublishedMediaBlob(
     val reusedExisting: Boolean,
 )
 
+/** Testable errno carrier; Android ErrnoException remains the production source. */
+internal interface ErrnoCodeCarrier {
+    val errnoCode: Int
+}
+
 /**
  * Filesystem primitives are injectable for local JVM tests. link() must be an atomic,
  * same-filesystem, no-replace hard-link operation and return false only for EEXIST.
@@ -364,8 +369,9 @@ class MediaFileStore(
     private fun isRenameFallbackErrno(error: IOException): Boolean {
         var current: Throwable? = error
         while (current != null) {
-            if (current is ErrnoException) {
-                return isRenameFallbackErrno(current.errno)
+            when (current) {
+                is ErrnoException -> return isRenameFallbackErrno(current.errno)
+                is ErrnoCodeCarrier -> return isRenameFallbackErrno(current.errnoCode)
             }
             current = current.cause
         }
