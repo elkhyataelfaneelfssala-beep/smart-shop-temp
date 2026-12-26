@@ -33,12 +33,7 @@ interface AtomicMediaFileOperations {
      */
     @Throws(IOException::class)
     fun renameNoReplace(source: File, destination: File): Boolean {
-        return try {
-            java.nio.file.Files.move(source.toPath(), destination.toPath())
-            true
-        } catch (_: java.nio.file.FileAlreadyExistsException) {
-            false
-        }
+        throw IOException("No-replace rename is unavailable")
     }
     @Throws(IOException::class)
     /** Returns true only when directory fsync completed; false means unsupported. */
