@@ -282,7 +282,7 @@ class MediaFileStoreTest {
 
     @Test fun unsupportedLinkFallbackDoesNotApplyToOtherErrnos() {
         val root = temporaryFolder.newFolder("rename-fallback-other-errno")
-        val operations = ErrnoLinkFailureOperations(OsConstants.EIO)
+        val operations = ErrnoLinkFailureOperations(12345)
         val store = MediaFileStore(
             root,
             sessionIdGenerator = { "other_errno" },
@@ -362,7 +362,11 @@ class MediaFileStoreTest {
         }
 
         override fun syncDirectory(directory: File): Boolean {
-            syncedDirectories += directory.name
+            syncedDirectories += if (directory.parentFile?.name == "blobs") {
+                "blobs"
+            } else {
+                directory.name
+            }
             return true
         }
     }
