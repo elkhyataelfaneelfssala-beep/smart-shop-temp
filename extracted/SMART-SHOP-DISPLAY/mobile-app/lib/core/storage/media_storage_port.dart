@@ -46,7 +46,10 @@ abstract interface class MediaStoragePort {
 
   /// Deletes only an inactive asset that is not referenced by a protected
   /// playlist, write session, or active playback lease.
-  Future<void> deleteInactiveAsset(String assetId);
+  Future<MediaAssetDeletionResult> deleteInactiveAsset(
+    String ownerId,
+    String assetId,
+  );
 
   /// Lists bounded, owner-scoped candidates for startup recovery.
   Future<List<MediaRecoveryCandidate>> listRecoveryCandidates();
