@@ -63,11 +63,12 @@ class MediaStorageMethodHandlerTest {
 
     private fun newHandler(root: File = temporaryFolder.newFolder(),
         idGenerator: () -> String = { "session_" + System.nanoTime() },
-        handleGenerator: () -> String = { "opaque_" + System.nanoTime() }) =
+        handleGenerator: () -> String = { "opaque_" + System.nanoTime() },
+        fileOperations: AtomicMediaFileOperations = testFileOperations) =
         MediaStorageMethodHandler(
             storageInfoProvider = { mapOf("rootAvailable" to true, "totalBytes" to 1000L,
                 "usedBytes" to 250L, "availableBytes" to 750L) },
-            mediaFileStore = MediaFileStore(root, sessionIdGenerator = idGenerator, fileOperations = testFileOperations),
+            mediaFileStore = MediaFileStore(root, sessionIdGenerator = idGenerator, fileOperations = fileOperations),
             metadataRepository = repository,
             handleGenerator = handleGenerator,
         )
@@ -305,6 +306,89 @@ class MediaStorageMethodHandlerTest {
         assertTrue(blobFiles(root, "owner_a").isEmpty())
         assertEquals("VERIFYING", repository.getWriteSession("owner_b", "owner_session")?.state)
         assertNull(repository.getWriteSession("owner_a", "owner_session"))
+    }
+
+
+    private fun deleteArgs(owner: String, assetId: String) =
+        mapOf("protocolVersion" to 1, "ownerId" to owner, "assetId" to assetId)
+
+    @Test fun deleteAssetRemovesUnsharedBlobFileAndReturnsCompleteOutcome() {
+        val root = temporaryFolder.newFolder("delete-file")
+        val handler = newHandler(root)
+        commitTestAsset(handler, "owner_a", "delete_me")
+        val blob = blobFiles(root, "owner_a").single()
+        val result = call(handler, "deleteAsset", deleteArgs("owner_a", "delete_me"))
+        assertNull(result.errorCode)
+        val outcome = result.successValue as Map<*, *>
+        assertEquals(true, outcome["assetDeleted"])
+        assertEquals(true, outcome["blobDeleted"])
+        assertEquals(false, outcome["blobStillReferenced"])
+        assertEquals(true, outcome["fileDeleted"])
+        assertEquals(false, outcome["filePendingRecovery"])
+        assertFalse(blob.exists())
+    }
+
+    @Test fun deleteAssetKeepsSharedBlobFile() {
+        val root = temporaryFolder.newFolder("delete-shared")
+        val handler = newHandler(root)
+        commitTestAsset(handler, "owner_a", "shared_one")
+        commitTestAsset(handler, "owner_a", "shared_two")
+        val blob = blobFiles(root, "owner_a").single()
+        val result = call(handler, "deleteAsset", deleteArgs("owner_a", "shared_one"))
+        assertNull(result.errorCode)
+        val outcome = result.successValue as Map<*, *>
+        assertEquals(true, outcome["assetDeleted"])
+        assertEquals(false, outcome["blobDeleted"])
+        assertEquals(true, outcome["blobStillReferenced"])
+        assertEquals(false, outcome["fileDeleted"])
+        assertEquals(false, outcome["filePendingRecovery"])
+        assertTrue(blob.isFile)
+        assertNotNull(repository.getAsset("owner_a", "shared_two"))
+    }
+
+    @Test fun deleteAssetTreatsAlreadyMissingBlobFileAsDeleted() {
+        val root = temporaryFolder.newFolder("delete-missing")
+        val handler = newHandler(root)
+        commitTestAsset(handler, "owner_a", "missing_file")
+        val blob = blobFiles(root, "owner_a").single()
+        assertTrue(blob.delete())
+        val result = call(handler, "deleteAsset", deleteArgs("owner_a", "missing_file"))
+        assertNull(result.errorCode)
+        val outcome = result.successValue as Map<*, *>
+        assertEquals(true, outcome["assetDeleted"])
+        assertEquals(true, outcome["blobDeleted"])
+        assertEquals(true, outcome["fileDeleted"])
+        assertEquals(false, outcome["filePendingRecovery"])
+    }
+
+    @Test fun deleteAssetReportsFileCleanupFailureForRecoveryWithoutFailingDeletion() {
+        val root = temporaryFolder.newFolder("delete-failure")
+        var failUnlink = false
+        val operations = object : AtomicMediaFileOperations {
+            override fun linkNoReplace(source: File, destination: File): Boolean =
+                testFileOperations.linkNoReplace(source, destination)
+            override fun unlink(file: File) {
+                if (failUnlink && file.parentFile?.path?.contains(File.separator + "blobs" + File.separator) == true) {
+                    throw java.io.IOException("injected unlink failure")
+                }
+                testFileOperations.unlink(file)
+            }
+            override fun syncDirectory(directory: File): Boolean = testFileOperations.syncDirectory(directory)
+        }
+        val handler = newHandler(root, fileOperations = operations)
+        commitTestAsset(handler, "owner_a", "cleanup_pending")
+        val blob = blobFiles(root, "owner_a").single()
+        failUnlink = true
+        val result = call(handler, "deleteAsset", deleteArgs("owner_a", "cleanup_pending"))
+        assertNull(result.errorCode)
+        val outcome = result.successValue as Map<*, *>
+        assertEquals(true, outcome["assetDeleted"])
+        assertEquals(true, outcome["blobDeleted"])
+        assertEquals(false, outcome["blobStillReferenced"])
+        assertEquals(false, outcome["fileDeleted"])
+        assertEquals(true, outcome["filePendingRecovery"])
+        assertTrue(blob.isFile)
+        assertNull(repository.getAsset("owner_a", "cleanup_pending"))
     }
 
     @Test fun verifyBeforeExpectedSizeIsRejectedWithoutPublishing() {
