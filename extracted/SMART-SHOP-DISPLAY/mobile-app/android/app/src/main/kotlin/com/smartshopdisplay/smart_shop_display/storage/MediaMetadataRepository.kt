@@ -481,6 +481,81 @@ class MediaMetadataRepository(private val database: MediaCacheDatabase) {
         return findAsset(database.readableDatabase, ownerId, assetId)
     }
 
+    /**
+     * Deletes one logical asset for its owner. The blob row is removed only
+     * when no other asset in the same owner namespace references it. The
+     * returned relative path is then eligible for file cleanup by a later layer.
+     */
+    fun deleteAsset(ownerId: String, assetId: String): AssetDeletionResult {
+        requireOwnerId(ownerId)
+        requireIdentifier(assetId, "assetId")
+        val db = database.writableDatabase
+        db.beginTransaction()
+        try {
+            checkOwnerExists(db, ownerId)
+            val sha256 = db.rawQuery(
+                "SELECT sha256 FROM media_assets WHERE owner_id = ? AND asset_id = ?",
+                arrayOf(ownerId, assetId),
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+            if (sha256 == null) {
+                val existsForAnotherOwner = queryExists(
+                    db,
+                    "SELECT 1 FROM media_assets WHERE asset_id = ? AND owner_id <> ? LIMIT 1",
+                    arrayOf(assetId, ownerId),
+                )
+                throw MediaStorageException(
+                    if (existsForAnotherOwner) {
+                        MediaStorageException.Reason.ASSET_OWNER_MISMATCH
+                    } else {
+                        MediaStorageException.Reason.ASSET_NOT_FOUND
+                    }
+                )
+            }
+
+            val removedAssetCount = db.delete(
+                "media_assets",
+                "owner_id = ? AND asset_id = ?",
+                arrayOf(ownerId, assetId),
+            )
+            check(removedAssetCount == 1) { "Asset changed concurrently or is missing" }
+
+            val blobStillReferenced = queryExists(
+                db,
+                "SELECT 1 FROM media_assets WHERE owner_id = ? AND sha256 = ? LIMIT 1",
+                arrayOf(ownerId, sha256),
+            )
+            val blobRelativePath = if (blobStillReferenced) {
+                null
+            } else {
+                val path = db.rawQuery(
+                    "SELECT relative_path FROM media_blobs WHERE owner_id = ? AND sha256 = ?",
+                    arrayOf(ownerId, sha256),
+                ).use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+                val removedBlobCount = db.delete(
+                    "media_blobs",
+                    "owner_id = ? AND sha256 = ?",
+                    arrayOf(ownerId, sha256),
+                )
+                check(removedBlobCount == 1) { "Unreferenced blob row is missing" }
+                path
+            }
+
+            db.setTransactionSuccessful()
+            return AssetDeletionResult(
+                assetDeleted = true,
+                blobDeleted = !blobStillReferenced,
+                blobStillReferenced = blobStillReferenced,
+                blobRelativePath = blobRelativePath,
+            )
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun getWriteSession(ownerId: String, writeSessionId: String): WriteSessionRecord? {
         requireOwnerId(ownerId)
         requireIdentifier(writeSessionId, "writeSessionId")
@@ -677,6 +752,15 @@ data class MediaAssetRecord(
     val verifiedAt: String?,
     val lastAccessedAt: String?,
     val blobRelativePath: String,
+)
+
+/** Database outcome for deleting one owner-scoped logical asset. */
+data class AssetDeletionResult(
+    val assetDeleted: Boolean,
+    val blobDeleted: Boolean,
+    val blobStillReferenced: Boolean,
+    /** Non-null only when the blob row was deleted; a later layer may unlink this path. */
+    val blobRelativePath: String?,
 )
 
 data class PlaylistItemMetadata(
