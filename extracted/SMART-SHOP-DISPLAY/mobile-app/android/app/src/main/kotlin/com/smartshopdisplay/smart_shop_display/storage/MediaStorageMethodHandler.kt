@@ -45,6 +45,7 @@ class MediaStorageMethodHandler(
     private val recoveryRunner: (Long) -> Map<String, Any?> = {
         throw UnsupportedOperationException("Recovery runner is not configured")
     },
+    private val readLeaseRegistry: MediaReadLeaseRegistry = MediaReadLeaseRegistry(),
 ) : MethodChannel.MethodCallHandler {
     private val sessions = mutableMapOf<String, ActiveMediaWrite>()
 
@@ -71,6 +72,10 @@ class MediaStorageMethodHandler(
                 MediaStorageChannelContract.METHOD_LIST_ASSETS -> result.success(listAssets(arguments))
                 MediaStorageChannelContract.METHOD_RESOLVE_ASSET -> result.success(resolveAsset(arguments))
                 MediaStorageChannelContract.METHOD_DELETE_ASSET -> result.success(deleteAsset(arguments))
+                MediaStorageChannelContract.METHOD_OPEN_ASSET -> result.success(openAsset(arguments))
+                MediaStorageChannelContract.METHOD_CLOSE_ASSET -> {
+                    closeAsset(arguments); result.success(null)
+                }
                 MediaStorageChannelContract.METHOD_RUN_RECOVERY -> result.success(runRecovery(arguments))
             }
         } catch (error: MediaStorageException) {
@@ -113,10 +118,62 @@ class MediaStorageMethodHandler(
         return asset.toWireMap() + ("filePath" to file.absolutePath)
     }
 
+    private fun openAsset(args: Map<*, *>): Map<String, Any?> {
+        validateMethodArguments(MediaStorageChannelContract.METHOD_OPEN_ASSET, args)
+        val ownerId = args[MediaStorageChannelContract.KEY_OWNER_ID] as String
+        val assetId = args[MediaStorageChannelContract.KEY_ASSET_ID] as String
+        val asset = metadataRepository.getAsset(ownerId, assetId)
+            ?: if (metadataRepository.assetExistsForAnotherOwner(ownerId, assetId)) {
+                throw MediaStorageException(MediaStorageException.Reason.ASSET_OWNER_MISMATCH)
+            } else {
+                throw MediaStorageException(MediaStorageException.Reason.ASSET_NOT_FOUND)
+            }
+
+        if (asset.state == "ERROR") {
+            throw MediaStorageException(MediaStorageException.Reason.ASSET_ERROR_STATE)
+        }
+        if (asset.state != "VERIFIED" && asset.state != "ACTIVE") {
+            throw MediaStorageException(MediaStorageException.Reason.SESSION_CLOSED)
+        }
+        val expiresAt = asset.expiresAt
+        if (expiresAt != null) {
+            val isUnexpired = try {
+                Instant.parse(expiresAt).isAfter(Instant.now())
+            } catch (_: Exception) {
+                false
+            }
+            if (!isUnexpired) {
+                throw MediaStorageException(MediaStorageException.Reason.SESSION_CLOSED)
+            }
+        }
+
+        // Resolve and validate the file before acquiring a lease so failed opens
+        // never consume a slot.
+        mediaFileStore.resolveExistingAssetFile(ownerId, asset.blobRelativePath)
+        return when (val lease = readLeaseRegistry.open(ownerId, assetId)) {
+            is MediaReadLeaseRegistry.OpenResult.Opened -> mapOf(
+                MediaStorageChannelContract.KEY_READ_HANDLE to lease.readHandle,
+                MediaStorageChannelContract.KEY_BYTE_SIZE to asset.byteSize,
+                MediaStorageChannelContract.KEY_MIME_TYPE to asset.mimeType,
+            )
+            MediaReadLeaseRegistry.OpenResult.AtCapacity ->
+                throw MediaStorageException(MediaStorageException.Reason.READ_LEASE_LIMIT)
+        }
+    }
+
+    private fun closeAsset(args: Map<*, *>) {
+        validateMethodArguments(MediaStorageChannelContract.METHOD_CLOSE_ASSET, args)
+        val readHandle = args[MediaStorageChannelContract.KEY_READ_HANDLE] as String
+        readLeaseRegistry.close(readHandle)
+    }
+
     private fun deleteAsset(args: Map<*, *>): Map<String, Any?> {
         validateMethodArguments(MediaStorageChannelContract.METHOD_DELETE_ASSET, args)
         val ownerId = args[MediaStorageChannelContract.KEY_OWNER_ID] as String
         val assetId = args[MediaStorageChannelContract.KEY_ASSET_ID] as String
+        if (readLeaseRegistry.hasActiveLease(ownerId, assetId)) {
+            throw MediaStorageException(MediaStorageException.Reason.ASSET_IN_USE)
+        }
         val deletion = metadataRepository.deleteAsset(ownerId, assetId)
         val fileDeleted = when {
             deletion.blobStillReferenced -> false
