@@ -4,6 +4,11 @@ import com.smartshopdisplay.smart_shop_display.storage.AndroidMediaStorageInfoPr
 import com.smartshopdisplay.smart_shop_display.storage.MediaCacheDatabase
 import com.smartshopdisplay.smart_shop_display.storage.MediaFileStore
 import com.smartshopdisplay.smart_shop_display.storage.MediaMetadataRepository
+import com.smartshopdisplay.smart_shop_display.storage.MediaRecoveryAuditor
+import com.smartshopdisplay.smart_shop_display.storage.MediaRecoveryCleaner
+import com.smartshopdisplay.smart_shop_display.storage.MediaRecoveryCoordinator
+import com.smartshopdisplay.smart_shop_display.storage.MediaOrphanBlobCleaner
+import com.smartshopdisplay.smart_shop_display.storage.MediaAssetMissingBlobMarker
 import com.smartshopdisplay.smart_shop_display.storage.MediaStorageChannelContract
 import com.smartshopdisplay.smart_shop_display.storage.MediaStorageMethodHandler
 import io.flutter.embedding.android.FlutterActivity
@@ -20,6 +25,14 @@ class MainActivity : FlutterActivity() {
         val taskQueue = flutterEngine.dartExecutor.binaryMessenger.makeBackgroundTaskQueue()
         val database = MediaCacheDatabase(applicationContext)
         mediaCacheDatabase = database
+        val fileStore = MediaFileStore(filesDir)
+        val metadataRepository = MediaMetadataRepository(database)
+        val recoveryCoordinator = MediaRecoveryCoordinator(
+            cleanWriteSessions = { MediaRecoveryCleaner(database, filesDir).clean() },
+            cleanOrphanBlobs = { age -> MediaOrphanBlobCleaner(database, filesDir).clean(age) },
+            markMissingAssets = { MediaAssetMissingBlobMarker(database, filesDir).markMissingBlobAssets() },
+            runFinalAudit = { MediaRecoveryAuditor(database, filesDir).audit() },
+        )
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             MediaStorageChannelContract.CHANNEL_NAME,
@@ -27,9 +40,12 @@ class MainActivity : FlutterActivity() {
             taskQueue,
         ).setMethodCallHandler(
             MediaStorageMethodHandler(
-                AndroidMediaStorageInfoProvider(filesDir),
-                MediaFileStore(filesDir),
-                MediaMetadataRepository(database),
+                storageInfoProvider = AndroidMediaStorageInfoProvider(filesDir),
+                mediaFileStore = fileStore,
+                metadataRepository = metadataRepository,
+                recoveryRunner = { age ->
+                    MediaRecoveryCoordinator.toWireMap(recoveryCoordinator.run(age))
+                },
             )
         )
     }
