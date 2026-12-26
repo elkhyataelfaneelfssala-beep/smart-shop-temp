@@ -344,10 +344,87 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
       throw _protocolError('Missing or invalid timestamp field: $key.');
     }
     final isoUtc = RegExp(
-      r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$',
+      r'^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z
+  }
+
+  DateTime? _optionalDateTime(Map<String, Object?> map, String key) {
+    if (!map.containsKey(key)) {
+      throw _protocolError('Missing optional timestamp field: $key.');
+    }
+    if (map[key] == null) return null;
+    return _requiredDateTime(map, key);
+  }
+
+  MediaStorageException _protocolError(String message) =>
+      MediaStorageException(
+        code: MediaStorageErrorCode.protocolViolation,
+        message: message,
+      );
+
+  @override
+  Future<MediaStorageInfo> resolveStorageInfo() =>
+      _notImplemented('resolveStorageInfo');
+
+  @override
+  Future<String> beginWrite(MediaWriteRequest request) =>
+      _notImplemented('beginWrite');
+
+  @override
+  Future<void> appendChunk(
+    String writeHandle,
+    Uint8List bytes, {
+    required int offset,
+  }) =>
+      _notImplemented('appendChunk');
+
+  @override
+  Future<VerifiedMediaWrite> verifyWrite(String writeHandle) =>
+      _notImplemented('verifyWrite');
+
+  @override
+  Future<void> commitAsset(
+    String writeHandle,
+    MediaAssetDescriptor asset,
+  ) =>
+      _notImplemented('commitAsset');
+
+  @override
+  Future<MediaReadHandle> openAsset(String assetId) =>
+      _notImplemented('openAsset');
+
+  @override
+  Future<MediaAssetDescriptor?> getAssetInfo(String assetId) =>
+      _notImplemented('getAssetInfo');
+
+  @override
+  Future<List<MediaRecoveryCandidate>> listRecoveryCandidates() =>
+      _notImplemented('listRecoveryCandidates');
+
+  @override
+  Future<void> removeStaging(String writeHandle) =>
+      _notImplemented('removeStaging');
+
+  Future<T> _notImplemented<T>(String operation) =>
+      Future<T>.error(
+        UnsupportedError(
+          'MethodChannelMediaStorageAdapter.$operation is not implemented yet.',
+        ),
+      );
+}
+,
     );
+    final match = isoUtc.firstMatch(value);
     final parsed = DateTime.tryParse(value);
-    if (!isoUtc.hasMatch(value) || parsed == null || !parsed.isUtc) {
+    final validCalendarValue = match != null &&
+        parsed != null &&
+        parsed.isUtc &&
+        parsed.year == int.parse(match[1]!) &&
+        parsed.month == int.parse(match[2]!) &&
+        parsed.day == int.parse(match[3]!) &&
+        parsed.hour == int.parse(match[4]!) &&
+        parsed.minute == int.parse(match[5]!) &&
+        parsed.second == int.parse(match[6]!);
+    if (!validCalendarValue) {
       throw _protocolError('Malformed timestamp field: $key.');
     }
     return parsed;
