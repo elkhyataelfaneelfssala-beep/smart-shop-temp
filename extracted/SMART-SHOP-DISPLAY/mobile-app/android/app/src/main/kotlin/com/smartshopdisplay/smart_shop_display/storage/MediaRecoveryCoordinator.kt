@@ -53,45 +53,45 @@ internal class MediaRecoveryCoordinator(
                 result: StepResult<T>,
                 counters: (T) -> Map<String, Any?>,
             ): Map<String, Any?> = mapOf(
-                "succeeded" to result.succeeded,
-                "failure" to result.failure,
-                "report" to result.report?.let(counters),
+                MediaStorageChannelContract.KEY_SUCCEEDED to result.succeeded,
+                MediaStorageChannelContract.KEY_FAILURE to result.failure,
+                MediaStorageChannelContract.KEY_REPORT to result.report?.let(counters),
             )
 
             return mapOf(
-                "allStepsSucceeded" to report.allStepsSucceeded,
-                "writeSessionCleanup" to step(report.writeSessionCleanup) {
+                MediaStorageChannelContract.KEY_ALL_STEPS_SUCCEEDED to report.allStepsSucceeded,
+                MediaStorageChannelContract.KEY_WRITE_SESSION_CLEANUP to step(report.writeSessionCleanup) {
                     mapOf(
-                        "incompleteStagingFilesDeleted" to it.incompleteStagingFilesDeleted,
-                        "incompleteSessionRowsDeleted" to it.incompleteSessionRowsDeleted,
-                        "committedStagingFilesDeleted" to it.committedStagingFilesDeleted,
-                        "incompleteSessionRowsRetained" to it.incompleteSessionRowsRetained,
-                        "failedCount" to it.failedCount,
-                        "isClean" to it.isClean,
+                        MediaStorageChannelContract.KEY_INCOMPLETE_STAGING_FILES_DELETED to it.incompleteStagingFilesDeleted,
+                        MediaStorageChannelContract.KEY_INCOMPLETE_SESSION_ROWS_DELETED to it.incompleteSessionRowsDeleted,
+                        MediaStorageChannelContract.KEY_COMMITTED_STAGING_FILES_DELETED to it.committedStagingFilesDeleted,
+                        MediaStorageChannelContract.KEY_INCOMPLETE_SESSION_ROWS_RETAINED to it.incompleteSessionRowsRetained,
+                        MediaStorageChannelContract.KEY_FAILED_COUNT to it.failedCount,
+                        MediaStorageChannelContract.KEY_IS_CLEAN to it.isClean,
                     )
                 },
-                "orphanBlobCleanup" to step(report.orphanBlobCleanup) {
+                MediaStorageChannelContract.KEY_ORPHAN_BLOB_CLEANUP to step(report.orphanBlobCleanup) {
                     mapOf(
-                        "deletedCount" to it.deletedCount,
-                        "retainedForAgeCount" to it.retainedForAgeCount,
-                        "registeredPreserved" to it.registeredPreserved,
-                        "failedCount" to it.failedCount,
+                        MediaStorageChannelContract.KEY_DELETED_COUNT to it.deletedCount,
+                        MediaStorageChannelContract.KEY_RETAINED_FOR_AGE_COUNT to it.retainedForAgeCount,
+                        MediaStorageChannelContract.KEY_REGISTERED_PRESERVED to it.registeredPreserved,
+                        MediaStorageChannelContract.KEY_FAILED_COUNT to it.failedCount,
                     )
                 },
-                "missingAssetMarking" to step(report.missingAssetMarking) {
+                MediaStorageChannelContract.KEY_MISSING_ASSET_MARKING to step(report.missingAssetMarking) {
                     mapOf(
-                        "newlyMarkedCount" to it.newlyMarkedCount,
-                        "alreadyMarkedCount" to it.alreadyMarkedCount,
-                        "totalMissingCount" to it.totalMissingCount,
+                        MediaStorageChannelContract.KEY_NEWLY_MARKED_COUNT to it.newlyMarkedCount,
+                        MediaStorageChannelContract.KEY_ALREADY_MARKED_COUNT to it.alreadyMarkedCount,
+                        MediaStorageChannelContract.KEY_TOTAL_MISSING_COUNT to it.totalMissingCount,
                     )
                 },
-                "finalAudit" to step(report.finalAudit) {
+                MediaStorageChannelContract.KEY_FINAL_AUDIT to step(report.finalAudit) {
                     mapOf(
-                        "incompleteWritesWithStaging" to it.incompleteWritesWithStaging.size,
-                        "publishedBlobsNotRegistered" to it.publishedBlobsNotRegistered.size,
-                        "registeredAssetsWithMissingFile" to it.registeredAssetsWithMissingFile.size,
-                        "committedSessionsWithStaging" to it.committedSessionsWithStaging.size,
-                        "isClean" to it.isClean,
+                        MediaStorageChannelContract.KEY_INCOMPLETE_WRITES_WITH_STAGING to it.incompleteWritesWithStaging.size,
+                        MediaStorageChannelContract.KEY_PUBLISHED_BLOBS_NOT_REGISTERED to it.publishedBlobsNotRegistered.size,
+                        MediaStorageChannelContract.KEY_REGISTERED_ASSETS_WITH_MISSING_FILE to it.registeredAssetsWithMissingFile.size,
+                        MediaStorageChannelContract.KEY_COMMITTED_SESSIONS_WITH_STAGING to it.committedSessionsWithStaging.size,
+                        MediaStorageChannelContract.KEY_IS_CLEAN to it.isClean,
                     )
                 },
             )
