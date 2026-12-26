@@ -427,7 +427,7 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
     if (!validCalendarValue) {
       throw _protocolError('Malformed timestamp field: $key.');
     }
-    return parsed;
+    return parsed!;
   }
 
   DateTime? _optionalDateTime(Map<String, Object?> map, String key) {
