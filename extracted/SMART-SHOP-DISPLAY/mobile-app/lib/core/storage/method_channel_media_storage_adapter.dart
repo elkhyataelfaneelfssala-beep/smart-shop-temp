@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/services.dart';
 
 import 'media_storage_channel_contract.dart';
@@ -474,7 +476,7 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   @override
   Future<void> appendChunk(
     String writeHandle,
-    Uint8List bytes, {
+    List<int> bytes, {
     required int offset,
   }) async {
     final response = await _invoke(
@@ -484,7 +486,7 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
             MediaStorageChannelContract.protocolVersion,
         MediaStorageChannelContract.writeHandleKey: writeHandle,
         MediaStorageChannelContract.offsetKey: offset,
-        MediaStorageChannelContract.bytesKey: bytes,
+        MediaStorageChannelContract.bytesKey: Uint8List.fromList(bytes),
       },
     );
     if (response != null) {
