@@ -365,15 +365,21 @@ class MediaFileStore(
         var current: Throwable? = error
         while (current != null) {
             if (current is ErrnoException) {
-                return current.errno == OsConstants.EPERM ||
-                    current.errno == OsConstants.EACCES ||
-                    current.errno == OsConstants.EXDEV ||
-                    current.errno == OsConstants.EOPNOTSUPP ||
-                    current.errno == OsConstants.ENOSYS
+                return isRenameFallbackErrno(current.errno)
             }
             current = current.cause
         }
         return false
+    }
+
+    companion object {
+        /** Pure errno policy shared by publication and direct unit tests. */
+        internal fun isRenameFallbackErrno(errno: Int): Boolean =
+            errno == OsConstants.EPERM ||
+                errno == OsConstants.EACCES ||
+                errno == OsConstants.EXDEV ||
+                errno == OsConstants.EOPNOTSUPP ||
+                errno == OsConstants.ENOSYS
     }
 
     private fun publishFailure(stage: String, cause: IOException): MediaStorageException {
