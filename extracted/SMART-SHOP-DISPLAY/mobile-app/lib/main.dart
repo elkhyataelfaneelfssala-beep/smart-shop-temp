@@ -1,7 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
-void main() => runApp(const SmartShopDisplayApp());
+import 'core/storage/media_storage_bootstrap.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  final mediaStorageBootstrap = MediaStorageBootstrap();
+  unawaited(mediaStorageBootstrap.startRecovery());
+  runApp(
+    SmartShopDisplayApp(mediaStorageBootstrap: mediaStorageBootstrap),
+  );
+}
 
 class Product {
   Product({required this.name, required this.price, required this.currency, this.promoPrice});
@@ -12,7 +23,13 @@ class Product {
 }
 
 class SmartShopDisplayApp extends StatelessWidget {
-  const SmartShopDisplayApp({super.key});
+  const SmartShopDisplayApp({
+    super.key,
+    this.mediaStorageBootstrap,
+  });
+
+  final MediaStorageBootstrap? mediaStorageBootstrap;
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'SMART SHOP DISPLAY', debugShowCheckedModeBanner: false,
