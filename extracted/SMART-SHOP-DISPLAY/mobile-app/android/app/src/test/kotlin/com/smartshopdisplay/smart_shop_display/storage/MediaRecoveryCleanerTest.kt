@@ -300,7 +300,7 @@ class MediaRecoveryCoordinatorTest {
         assertTrue(result.writeSessionCleanup.succeeded)
         assertFalse(result.orphanBlobCleanup.succeeded)
         assertNull(result.orphanBlobCleanup.report)
-        assertEquals("simulated orphan cleanup failure", result.orphanBlobCleanup.failure)
+        assertEquals("stepFailed", result.orphanBlobCleanup.failure)
         assertTrue(result.missingAssetMarking.succeeded)
         assertTrue(result.finalAudit.succeeded)
         assertFalse(result.allStepsSucceeded)
