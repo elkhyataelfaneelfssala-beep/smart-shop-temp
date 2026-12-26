@@ -159,6 +159,7 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
       'databaseunavailable': MediaStorageErrorCode.databaseUnavailable,
       'busy': MediaStorageErrorCode.busy,
       'platformfailure': MediaStorageErrorCode.platformFailure,
+      'protocolviolation': MediaStorageErrorCode.protocolViolation,
     };
 
     return MediaStorageException(
@@ -399,20 +400,97 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   }
 
   @override
-  Future<MediaStorageInfo> resolveStorageInfo() =>
-      _notImplemented('resolveStorageInfo');
+  Future<MediaStorageInfo> resolveStorageInfo() async {
+    final response = await _invoke(
+      MediaStorageChannelContract.resolveStorageInfo,
+      <String, Object?>{
+        MediaStorageChannelContract.protocolVersionKey:
+            MediaStorageChannelContract.protocolVersion,
+      },
+    );
+    final map = _asStringMap(response, 'resolveStorageInfo');
+    const expectedKeys = <String>{
+      'rootAvailable',
+      'totalBytes',
+      'usedBytes',
+      'availableBytes',
+    };
+    _requireExactKeys(map, expectedKeys, 'resolveStorageInfo');
+    final rootAvailable = map['rootAvailable'];
+    if (rootAvailable is! bool) {
+      throw _protocolError('rootAvailable must be a boolean.');
+    }
+    try {
+      return MediaStorageInfo(
+        rootAvailable: rootAvailable,
+        totalBytes: _requiredInt(map, 'totalBytes'),
+        usedBytes: _requiredInt(map, 'usedBytes'),
+        availableBytes: _requiredInt(map, 'availableBytes'),
+      );
+    } on ArgumentError catch (error) {
+      throw _protocolError(
+        'Native storage information violates the Dart model: ${error.message}',
+      );
+    }
+  }
 
   @override
-  Future<String> beginWrite(MediaWriteRequest request) =>
-      _notImplemented('beginWrite');
+  Future<String> beginWrite(MediaWriteRequest request) async {
+    final response = await _invoke(
+      MediaStorageChannelContract.beginWrite,
+      <String, Object?>{
+        MediaStorageChannelContract.protocolVersionKey:
+            MediaStorageChannelContract.protocolVersion,
+        MediaStorageChannelContract.ownerNamespaceKey: request.ownerId,
+        MediaStorageChannelContract.assetIdKey: request.assetId,
+        MediaStorageChannelContract.expectedBytesKey: request.expectedBytes,
+        MediaStorageChannelContract.expectedSha256Key: request.expectedSha256,
+        MediaStorageChannelContract.mimeTypeKey: request.mimeType,
+        MediaStorageChannelContract.extensionKey: request.extension,
+      },
+    );
+    final map = _asStringMap(response, 'beginWrite');
+    const expectedKeys = <String>{
+      'writeHandle',
+      'assetId',
+      'expectedBytes',
+    };
+    _requireExactKeys(map, expectedKeys, 'beginWrite');
+    final handle = _requiredString(
+      map,
+      MediaStorageChannelContract.writeHandleKey,
+    );
+    final assetId = _requiredString(map, MediaStorageChannelContract.assetIdKey);
+    final expectedBytes = _requiredInt(
+      map,
+      MediaStorageChannelContract.expectedBytesKey,
+    );
+    if (assetId != request.assetId || expectedBytes != request.expectedBytes) {
+      throw _protocolError('beginWrite response does not match the request.');
+    }
+    return handle;
+  }
 
   @override
   Future<void> appendChunk(
     String writeHandle,
-    List<int> bytes, {
+    Uint8List bytes, {
     required int offset,
-  }) =>
-      _notImplemented('appendChunk');
+  }) async {
+    final response = await _invoke(
+      MediaStorageChannelContract.appendChunk,
+      <String, Object?>{
+        MediaStorageChannelContract.protocolVersionKey:
+            MediaStorageChannelContract.protocolVersion,
+        MediaStorageChannelContract.writeHandleKey: writeHandle,
+        MediaStorageChannelContract.offsetKey: offset,
+        MediaStorageChannelContract.bytesKey: bytes,
+      },
+    );
+    if (response != null) {
+      throw _protocolError('appendChunk response must be null.');
+    }
+  }
 
   @override
   Future<VerifiedMediaWrite> verifyWrite(String writeHandle) =>
@@ -438,8 +516,19 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
       _notImplemented('listRecoveryCandidates');
 
   @override
-  Future<void> removeStaging(String writeHandle) =>
-      _notImplemented('removeStaging');
+  Future<void> removeStaging(String writeHandle) async {
+    final response = await _invoke(
+      MediaStorageChannelContract.removeStaging,
+      <String, Object?>{
+        MediaStorageChannelContract.protocolVersionKey:
+            MediaStorageChannelContract.protocolVersion,
+        MediaStorageChannelContract.writeHandleKey: writeHandle,
+      },
+    );
+    if (response != null) {
+      throw _protocolError('removeStaging response must be null.');
+    }
+  }
 
   Future<T> _notImplemented<T>(String operation) {
     throw UnsupportedError(
