@@ -614,7 +614,8 @@ void main() {
     test('rejects malformed recovery response as protocol violation',
         () async {
       final malformed = successfulRecoveryResponse();
-      (malformed[MediaStorageChannelContract.finalAuditKey]
+      ((malformed[MediaStorageChannelContract.finalAuditKey]
+                  as Map<String, Object?>)[MediaStorageChannelContract.reportKey]
               as Map<String, Object?>)
           .remove(MediaStorageChannelContract.isCleanKey);
       setResponse((_) async => malformed);
