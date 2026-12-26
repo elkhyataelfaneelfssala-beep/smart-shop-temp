@@ -238,6 +238,7 @@ class MediaFileStore(
             throw MediaStorageException(MediaStorageException.Reason.BLOB_CONFLICT)
         }
 
+        var stage = "link"
         try {
             val created = fileOperations.linkNoReplace(session.stagingFile, finalFile)
             if (!created) {
@@ -254,11 +255,14 @@ class MediaFileStore(
                     quarantineStaging(session, quarantineDirectory, MediaStorageException.Reason.BLOB_CONFLICT)
                     throw MediaStorageException(MediaStorageException.Reason.BLOB_CONFLICT, error)
                 }
+                stage = "removeStaging"
                 fileOperations.unlink(session.stagingFile)
+                stage = "syncStagingDir"
                 fileOperations.syncDirectory(stagingDirectory)
                 return publishedResult(verified, session.ownerNamespace, reused = true)
             }
 
+            stage = "syncBlobsDir"
             try {
                 fileOperations.syncDirectory(shard)
             } catch (error: IOException) {
@@ -270,25 +274,30 @@ class MediaFileStore(
                     error.addSuppressed(rollback)
                 }
                 quarantineStaging(session, quarantineDirectory, MediaStorageException.Reason.PUBLISH_FAILED)
-                throw MediaStorageException(MediaStorageException.Reason.PUBLISH_FAILED, error)
+                throw publishFailure(stage, error)
             }
 
             // The final hard link is already durable. Removing staging cannot expose
             // partial content; if cleanup fails, recovery can safely remove the extra link.
-            try {
-                fileOperations.unlink(session.stagingFile)
-                fileOperations.syncDirectory(stagingDirectory)
-            } catch (error: IOException) {
-                throw MediaStorageException(MediaStorageException.Reason.PUBLISH_FAILED, error)
-            }
+            stage = "removeStaging"
+            fileOperations.unlink(session.stagingFile)
+            stage = "syncStagingDir"
+            fileOperations.syncDirectory(stagingDirectory)
             return publishedResult(verified, session.ownerNamespace, reused = false)
         } catch (error: MediaStorageException) {
             throw error
         } catch (error: IOException) {
             quarantineStaging(session, quarantineDirectory, MediaStorageException.Reason.PUBLISH_FAILED)
-            throw MediaStorageException(MediaStorageException.Reason.PUBLISH_FAILED, error)
+            throw publishFailure(stage, error)
         }
     }
+
+    private fun publishFailure(stage: String, cause: IOException) =
+        MediaStorageException(
+            MediaStorageException.Reason.PUBLISH_FAILED,
+            cause,
+            "Unable to publish verified media atomically (stage=$stage, cause=${cause.javaClass.simpleName})"
+        )
 
     private fun publishedResult(
         verified: MediaSha256Verifier.VerificationResult,
