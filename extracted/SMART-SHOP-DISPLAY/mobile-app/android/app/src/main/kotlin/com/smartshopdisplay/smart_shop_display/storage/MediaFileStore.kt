@@ -131,7 +131,11 @@ class MediaFileStore(
         if (!owner.path.startsWith(rootPrefix) || !owner.isDirectory) {
             throw MediaStorageException(MediaStorageException.Reason.SYMLINK_NOT_ALLOWED)
         }
+        val ownerPrefix = owner.path.trimEnd(File.separatorChar) + File.separator
         val blobs = File(owner, "blobs").canonicalFile
+        if (!blobs.path.startsWith(ownerPrefix) || !blobs.isDirectory) {
+            throw MediaStorageException(MediaStorageException.Reason.SYMLINK_NOT_ALLOWED)
+        }
         val blobsPrefix = blobs.path.trimEnd(File.separatorChar) + File.separator
         val candidate = File(root, relativePath)
         val canonical = candidate.canonicalFile
