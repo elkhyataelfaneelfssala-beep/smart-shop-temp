@@ -158,7 +158,9 @@ class MediaStorageMethodHandler(
         val expectedBytes = (args[MediaStorageChannelContract.KEY_EXPECTED_BYTES] as Number).toLong()
         val expectedSha256 = args[MediaStorageChannelContract.KEY_EXPECTED_SHA256] as String
         val mimeType = args[MediaStorageChannelContract.KEY_MIME_TYPE] as String
-        val extension = args[MediaStorageChannelContract.KEY_EXTENSION] as String
+        // Dart stores extensions without a dot; normalize for native verifier contracts.
+        val extension = (args[MediaStorageChannelContract.KEY_EXTENSION] as String)
+            .let { if (it.startsWith(".")) it else ".$it" }
         val session = mediaFileStore.beginWrite(owner, expectedBytes)
         val handle = handleGenerator()
         if (handle.isBlank() || sessions.containsKey(handle)) {
@@ -411,6 +413,7 @@ class MediaStorageMethodHandler(
                 if (!SHA256_PATTERN.matches(requiredString(MediaStorageChannelContract.KEY_EXPECTED_SHA256))) invalidArguments()
                 val mime = requiredString(MediaStorageChannelContract.KEY_MIME_TYPE)
                 val extension = requiredString(MediaStorageChannelContract.KEY_EXTENSION)
+                    .let { if (it.startsWith(".")) it else ".$it" }
                 if (MediaStorageChannelContract.SUPPORTED_FORMATS[mime]?.contains(extension.lowercase()) != true) invalidArguments()
             }
             MediaStorageChannelContract.METHOD_APPEND_CHUNK -> {
