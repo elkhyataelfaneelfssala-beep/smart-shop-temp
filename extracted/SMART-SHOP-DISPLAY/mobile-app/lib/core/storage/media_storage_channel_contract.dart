@@ -49,6 +49,28 @@ abstract final class MediaStorageChannelContract {
   static const String fileDeletedKey = 'fileDeleted';
   static const String filePendingRecoveryKey = 'filePendingRecovery';
 
+  static const Set<String> assetResponseKeys = {
+    assetIdKey,
+    ownerIdKey,
+    sha256Key,
+    mimeTypeKey,
+    extensionKey,
+    byteSizeKey,
+    durationMsKey,
+    widthPxKey,
+    heightPxKey,
+    stateKey,
+    expiresAtKey,
+    createdAtKey,
+    verifiedAtKey,
+    lastAccessedAtKey,
+    relativePathKey,
+  };
+  static const Set<String> resolvedAssetResponseKeys = {
+    ...assetResponseKeys,
+    filePathKey,
+  };
+
   static const String durationMsKey = 'durationMs';
   static const String widthPxKey = 'widthPx';
   static const String heightPxKey = 'heightPx';
