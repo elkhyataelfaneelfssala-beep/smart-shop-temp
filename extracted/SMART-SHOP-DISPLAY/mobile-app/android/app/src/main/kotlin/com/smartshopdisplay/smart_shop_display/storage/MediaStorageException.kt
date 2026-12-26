@@ -14,6 +14,7 @@ class MediaStorageException(
         ASSET_FILE_MISSING("Media asset file is missing"),
         ASSET_ERROR_STATE("Media asset is in ERROR state"),
         ASSET_IN_USE("Media asset is protected by an active use or playlist"),
+        READ_LEASE_LIMIT("Maximum number of open media read leases has been reached"),
         INVALID_OWNER_NAMESPACE("Invalid owner namespace"),
         PATH_TRAVERSAL("Path traversal is not allowed"),
         SYMLINK_NOT_ALLOWED("Symbolic links are not allowed in the cache"),
