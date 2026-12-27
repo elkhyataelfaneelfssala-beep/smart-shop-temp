@@ -6,6 +6,7 @@ import 'package:smart_shop_display/core/storage/media_download_manifest_client.d
 import 'package:smart_shop_display/core/storage/media_download_models.dart';
 import 'package:smart_shop_display/core/storage/media_download_service.dart';
 import 'package:smart_shop_display/core/storage/media_download_sync_factory.dart';
+import 'package:smart_shop_display/core/storage/media_download_sync_coordinator.dart';
 import 'package:smart_shop_display/core/storage/media_download_sync_service.dart';
 import 'package:smart_shop_display/core/storage/media_http_transport.dart';
 import 'package:smart_shop_display/core/storage/media_storage_port.dart';
