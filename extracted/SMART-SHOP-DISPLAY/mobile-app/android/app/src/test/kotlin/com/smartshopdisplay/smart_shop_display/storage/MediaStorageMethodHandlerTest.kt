@@ -185,7 +185,7 @@ class MediaStorageMethodHandlerTest {
         val handle = handle(call(handler, "beginWrite", videoBeginArgs()))
         call(handler, "appendChunk", appendArgs(handle, 0, videoBytes()))
         assertNull(call(handler, "verifyWrite", verifyArgs(handle)).errorCode)
-        assertEquals("integrityCheckFailed", call(handler, "commitAsset", videoCommitArgs(handle, 55_001L)).errorCode)
+        assertEquals("invalidMetadata", call(handler, "commitAsset", videoCommitArgs(handle, 55_001L)).errorCode)
         assertNull(repository.getAsset("video_owner", "video_asset"))
     }
 
