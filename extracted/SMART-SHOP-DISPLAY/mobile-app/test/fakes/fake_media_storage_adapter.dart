@@ -19,8 +19,19 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
   final String? verifiedSha256Override;
   final int? verifiedDurationMsOverride;
   MediaRecoveryRunReport? recoveryReport;
+  MediaActivatedPlaylist? playlistActivationResult;
+  Object? playlistActivationError;
   int recoveryCallCount = 0;
+  int playlistActivationCallCount = 0;
   int? lastMinimumOrphanBlobAgeMillis;
+  String? lastPlaylistOwnerId;
+  String? lastPlaylistScreenId;
+  String? lastPlaylistId;
+  int? lastPlaylistRevision;
+  String? lastPlaylistManifestSha256;
+  DateTime? lastPlaylistGeneratedAt;
+  DateTime? lastPlaylistExpiresAt;
+  List<MediaPlaylistItem>? lastPlaylistItems;
 
   final Map<String, _FakeWriteSession> _sessions = {};
   final Map<String, MediaAssetDescriptor> _assets = {};
@@ -219,6 +230,48 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
       blobStillReferenced: false,
       fileDeleted: true,
       filePendingRecovery: false,
+    );
+  }
+
+  @override
+  Future<MediaActivatedPlaylist> createAndActivatePlaylist({
+    required String ownerId,
+    required String screenId,
+    required String playlistId,
+    required int revision,
+    required String manifestSha256,
+    required DateTime generatedAt,
+    DateTime? expiresAt,
+    required List<MediaPlaylistItem> items,
+  }) async {
+    playlistActivationCallCount++;
+    lastPlaylistOwnerId = ownerId;
+    lastPlaylistScreenId = screenId;
+    lastPlaylistId = playlistId;
+    lastPlaylistRevision = revision;
+    lastPlaylistManifestSha256 = manifestSha256;
+    lastPlaylistGeneratedAt = generatedAt;
+    lastPlaylistExpiresAt = expiresAt;
+    lastPlaylistItems = List<MediaPlaylistItem>.unmodifiable(items);
+
+    final error = playlistActivationError;
+    if (error != null) throw error;
+    final configuredResult = playlistActivationResult;
+    if (configuredResult != null) return configuredResult;
+
+    final now = DateTime.now().toUtc();
+    return MediaActivatedPlaylist(
+      ownerId: ownerId,
+      screenId: screenId,
+      playlistId: playlistId,
+      revision: revision,
+      manifestSha256: manifestSha256,
+      state: 'ACTIVE',
+      generatedAt: generatedAt,
+      expiresAt: expiresAt,
+      createdAt: now,
+      activatedAt: now,
+      items: items,
     );
   }
 
