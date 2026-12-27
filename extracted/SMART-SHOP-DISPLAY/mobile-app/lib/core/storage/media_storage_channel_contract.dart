@@ -23,6 +23,7 @@ abstract final class MediaStorageChannelContract {
   static const String openAsset = 'openAsset';
   static const String closeAsset = 'closeAsset';
   static const String runRecovery = 'runRecovery';
+  static const String createAndActivatePlaylist = 'createAndActivatePlaylist';
 
   static const String protocolVersionKey = 'protocolVersion';
   static const String ownerNamespaceKey = 'ownerNamespace';
@@ -38,6 +39,17 @@ abstract final class MediaStorageChannelContract {
   static const String assetKey = 'asset';
   static const String ownerIdKey = 'ownerId';
   static const String minimumOrphanBlobAgeMillisKey = 'minimumOrphanBlobAgeMillis';
+  static const String screenIdKey = 'screenId';
+  static const String playlistIdKey = 'playlistId';
+  static const String revisionKey = 'revision';
+  static const String manifestSha256Key = 'manifestSha256';
+  static const String generatedAtKey = 'generatedAt';
+  static const String itemsKey = 'items';
+  static const String positionKey = 'position';
+  static const String isRequiredKey = 'isRequired';
+  static const String durationOverrideMsKey = 'durationOverrideMs';
+  static const String activatedAtKey = 'activatedAt';
+
 
   // Recovery response keys.
   static const String allStepsSucceededKey = 'allStepsSucceeded';
@@ -142,6 +154,40 @@ abstract final class MediaStorageChannelContract {
     openAsset: {protocolVersionKey, ownerIdKey, assetIdKey},
     closeAsset: {protocolVersionKey, readHandleKey},
     runRecovery: {protocolVersionKey, minimumOrphanBlobAgeMillisKey},
+    createAndActivatePlaylist: {
+      protocolVersionKey,
+      ownerIdKey,
+      screenIdKey,
+      playlistIdKey,
+      revisionKey,
+      manifestSha256Key,
+      generatedAtKey,
+      expiresAtKey,
+      itemsKey,
+    },
+  };
+
+  /// Exact fields returned after the playlist has been atomically activated.
+  static const Set<String> createAndActivatePlaylistResponseKeys = {
+    ownerIdKey,
+    screenIdKey,
+    playlistIdKey,
+    revisionKey,
+    manifestSha256Key,
+    stateKey,
+    generatedAtKey,
+    expiresAtKey,
+    createdAtKey,
+    activatedAtKey,
+    itemsKey,
+  };
+
+  /// Exact accepted fields for each playlist item.
+  static const Set<String> playlistItemArgumentKeys = {
+    assetIdKey,
+    positionKey,
+    isRequiredKey,
+    durationOverrideMsKey,
   };
 
   /// Asset description keys accepted by commitAsset. Server/native-generated
