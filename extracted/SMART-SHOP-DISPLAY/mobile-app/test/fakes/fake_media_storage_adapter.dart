@@ -22,6 +22,7 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
 
   final Map<String, _FakeWriteSession> _sessions = {};
   final Map<String, MediaAssetDescriptor> _assets = {};
+  final Set<String> _readHandles = {};
   int _nextHandle = 0;
 
   int get stagedWriteCount => _sessions.length;
@@ -141,7 +142,7 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
   }
 
   @override
-  Future<MediaReadHandle> openAsset(String assetId) async {
+  Future<MediaReadHandle> openAsset(String ownerId, String assetId) async {
     final asset = _assets[assetId];
     if (asset == null) {
       throw const MediaStorageException(
@@ -149,11 +150,32 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
         message: 'Media asset was not found.',
       );
     }
+    if (asset.ownerId != ownerId) {
+      throw const MediaStorageException(
+        code: MediaStorageErrorCode.assetOwnerMismatch,
+        message: 'Media asset belongs to another owner.',
+      );
+    }
+    if (asset.state != MediaAssetState.verified &&
+        asset.state != MediaAssetState.active) {
+      throw const MediaStorageException(
+        code: MediaStorageErrorCode.assetInErrorState,
+        message: 'Media asset is not available for reading.',
+      );
+    }
+    final handle = 'fake-read-${_nextHandle++}';
+    _readHandles.add(handle);
     return MediaReadHandle(
-      handle: 'fake-read-$assetId',
+      handle: handle,
       byteSize: asset.byteSize,
       mimeType: asset.mimeType,
     );
+  }
+
+  @override
+  Future<void> closeAsset(String readHandle) async {
+    // Closing an already released or unknown fake lease is intentionally safe.
+    _readHandles.remove(readHandle);
   }
 
   @override
