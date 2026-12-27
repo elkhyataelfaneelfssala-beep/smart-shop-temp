@@ -8,7 +8,7 @@ import 'package:smart_shop_display/core/storage/media_download_service.dart';
 import 'package:smart_shop_display/core/storage/media_download_sync_factory.dart';
 import 'package:smart_shop_display/core/storage/media_download_sync_service.dart';
 import 'package:smart_shop_display/core/storage/media_http_transport.dart';
-import 'package:smart_shop_display/core/storage/media_storage_download_adapter.dart';
+import 'package:smart_shop_display/core/storage/media_storage_port.dart';
 import 'package:smart_shop_display/core/storage/media_storage_service.dart';
 import 'package:smart_shop_display/core/storage/storage_models.dart';
 
@@ -105,19 +105,6 @@ Map<String, Object?> _item(String assetId) => {
       'extension': 'jpg',
       'expiresAt': DateTime.utc(2027, 1, 1).toIso8601String(),
     };
-
-MediaAssetDescriptor _existingAsset(String assetId) => MediaAssetDescriptor(
-      assetId: assetId,
-      ownerId: 'owner-1',
-      sha256: _sha256,
-      mimeType: 'image/jpeg',
-      extension: 'jpg',
-      byteSize: _bytes.length,
-      relativePath: 'blobs/32/$_sha256.jpg',
-      state: MediaAssetState.verified,
-      createdAt: _now.subtract(const Duration(days: 1)),
-      expiresAt: DateTime.utc(2027, 1, 1),
-    );
 
 void main() {
   group('MediaDownloadSyncFactory', () {
