@@ -60,7 +60,7 @@ MediaDownloadSyncService createMediaDownloadSyncService({
   );
 
   return MediaDownloadSyncService(
-    fetchManifest: manifestClient.fetch,
+    fetchComplete: manifestClient.fetch,
     synchronizeManifest: coordinator.synchronize,
   );
 }
