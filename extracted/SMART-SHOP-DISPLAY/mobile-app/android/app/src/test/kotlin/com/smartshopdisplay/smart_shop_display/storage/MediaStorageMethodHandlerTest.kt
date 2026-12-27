@@ -661,22 +661,33 @@ class MediaStorageMethodHandlerTest {
         val root = temporaryFolder.newFolder("read-open-state")
         val handler = newHandler(root)
         commitTestAsset(handler, "state_owner", "state_asset")
-        for (state in listOf("STAGED", "DOWNLOADING", "EXPIRED")) {
+        fun transitionTo(state: String) {
             database.writableDatabase.execSQL(
                 "UPDATE media_assets SET state = ? WHERE owner_id = ? AND asset_id = ?",
                 arrayOf(state, "state_owner", "state_asset"),
             )
-            assertEquals("invalidState", call(handler, "openAsset", openArgs("state_owner", "state_asset")).errorCode)
         }
-        database.writableDatabase.execSQL(
-            "UPDATE media_assets SET state = 'ERROR' WHERE owner_id = ? AND asset_id = ?",
-            arrayOf("state_owner", "state_asset"),
-        )
+
+        // Follow only transitions admitted by trg_media_asset_state_transition.
+        // VERIFIED -> STAGED is intentionally not legal; reach STAGED through ERROR.
+        transitionTo("ERROR")
+        transitionTo("STAGED")
+        assertEquals("invalidState", call(handler, "openAsset", openArgs("state_owner", "state_asset")).errorCode)
+
+        transitionTo("DOWNLOADING")
+        assertEquals("invalidState", call(handler, "openAsset", openArgs("state_owner", "state_asset")).errorCode)
+
+        transitionTo("VERIFIED")
+        transitionTo("EXPIRED")
+        assertEquals("invalidState", call(handler, "openAsset", openArgs("state_owner", "state_asset")).errorCode)
+
+        transitionTo("ERROR")
         assertEquals("assetInErrorState", call(handler, "openAsset", openArgs("state_owner", "state_asset")).errorCode)
-        database.writableDatabase.execSQL(
-            "UPDATE media_assets SET state = 'ACTIVE' WHERE owner_id = ? AND asset_id = ?",
-            arrayOf("state_owner", "state_asset"),
-        )
+
+        transitionTo("STAGED")
+        transitionTo("DOWNLOADING")
+        transitionTo("VERIFIED")
+        transitionTo("ACTIVE")
         assertNull(call(handler, "openAsset", openArgs("state_owner", "state_asset")).errorCode)
     }
 
