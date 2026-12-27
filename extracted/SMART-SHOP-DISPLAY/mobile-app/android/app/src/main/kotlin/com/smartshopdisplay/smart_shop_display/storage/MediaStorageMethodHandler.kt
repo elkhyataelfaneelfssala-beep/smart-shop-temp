@@ -264,7 +264,7 @@ class MediaStorageMethodHandler(
         active.session.append(offset, bytes)
     }
 
-    private fun verifyWrite(args: Map<*, *>): Map<String, Any> {
+    private fun verifyWrite(args: Map<*, *>): Map<String, Any?> {
         validateMethodArguments(MediaStorageChannelContract.METHOD_VERIFY_WRITE, args)
         val handle = args[MediaStorageChannelContract.KEY_WRITE_HANDLE] as String
         val active = requireSession(handle)
