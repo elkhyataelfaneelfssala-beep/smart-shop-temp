@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'media_download_service.dart';
 import 'media_http_transport.dart';
 import 'media_storage_service.dart';
+import 'storage_models.dart';
 
 /// Adapts the production storage service to the downloader's narrow port.
 ///
