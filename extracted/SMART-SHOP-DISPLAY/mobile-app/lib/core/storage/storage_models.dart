@@ -428,7 +428,7 @@ class MediaActivatedPlaylist {
     required this.manifestSha256,
     required this.state,
     required this.generatedAt,
-    required this.expiresAt,
+    this.expiresAt,
     required this.createdAt,
     required this.activatedAt,
     required List<MediaPlaylistItem> items,
@@ -441,7 +441,7 @@ class MediaActivatedPlaylist {
   final String manifestSha256;
   final String state;
   final DateTime generatedAt;
-  final DateTime expiresAt;
+  final DateTime? expiresAt;
   final DateTime createdAt;
   final DateTime activatedAt;
   final List<MediaPlaylistItem> items;
