@@ -402,5 +402,50 @@ void _validateRecoveryCounters(Iterable<int> counters) {
   }
 }
 
+
+/// One ordered item in a media display playlist.
+class MediaPlaylistItem {
+  const MediaPlaylistItem({
+    required this.assetId,
+    required this.position,
+    required this.isRequired,
+    this.durationOverrideMs,
+  });
+
+  final String assetId;
+  final int position;
+  final bool isRequired;
+  final int? durationOverrideMs;
+}
+
+/// The playlist returned by Kotlin after atomic activation.
+class MediaActivatedPlaylist {
+  MediaActivatedPlaylist({
+    required this.ownerId,
+    required this.screenId,
+    required this.playlistId,
+    required this.revision,
+    required this.manifestSha256,
+    required this.state,
+    required this.generatedAt,
+    required this.expiresAt,
+    required this.createdAt,
+    required this.activatedAt,
+    required List<MediaPlaylistItem> items,
+  }) : items = List<MediaPlaylistItem>.unmodifiable(items);
+
+  final String ownerId;
+  final String screenId;
+  final String playlistId;
+  final int revision;
+  final String manifestSha256;
+  final String state;
+  final DateTime generatedAt;
+  final DateTime expiresAt;
+  final DateTime createdAt;
+  final DateTime activatedAt;
+  final List<MediaPlaylistItem> items;
+}
+
 /// A chunk type alias keeps the port signature explicit and typed.
 typedef MediaBytes = Uint8List;
