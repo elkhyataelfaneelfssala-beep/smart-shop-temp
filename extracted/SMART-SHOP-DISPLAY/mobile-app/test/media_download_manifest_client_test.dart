@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_shop_display/core/storage/media_download_manifest_client.dart';
 import 'package:smart_shop_display/core/storage/media_download_manifest_parser.dart';
@@ -75,6 +77,39 @@ MediaHttpResponse _response(
 
 Stream<List<int>> _bytes(String value) =>
     Stream<List<int>>.value(utf8.encode(value));
+
+
+String _validCompleteManifest() => jsonEncode({
+      'screenId': 'screen-main',
+      'playlistId': 'playlist-spring',
+      'revision': 7,
+      'generatedAt': '2026-12-27T12:00:00Z',
+      'expiresAt': '2027-01-02T00:00:00Z',
+      'items': [
+        {
+          'assetId': 'asset-first',
+          'ownerScope': 'owner-a',
+          'sourceUri': 'https://cdn.example.test/first?temporary=first-secret',
+          'expectedBytes': 128,
+          'sha256': _sha,
+          'mimeType': 'image/jpeg',
+          'extension': 'jpg',
+          'expiresAt': '2027-01-01T00:00:00Z',
+          'isRequired': false,
+          'displayDurationMs': 4500,
+        },
+        {
+          'assetId': 'asset-second',
+          'ownerScope': 'owner-a',
+          'sourceUri': 'https://cdn.example.test/second?temporary=second-secret',
+          'expectedBytes': 256,
+          'sha256': _sha,
+          'mimeType': 'image/png',
+          'extension': 'png',
+          'expiresAt': '2027-01-01T00:00:00Z',
+        },
+      ],
+    });
 
 void main() {
   group('MediaDownloadManifestClient', () {
@@ -243,6 +278,102 @@ void main() {
       expect(rendered, isNot(contains(_authorization)));
       expect(rendered, isNot(contains('private-auth-secret')));
       expect(rendered, isNot(contains('manifest.example.test')));
+    });
+
+    test('fetchComplete returns complete manifest metadata and ordered items',
+        () async {
+      final manifestText = _validCompleteManifest();
+      final rawResponseBytes = utf8.encode(manifestText);
+      final transport = _FakeTransport(
+        _response(200, body: Stream<List<int>>.value(rawResponseBytes)),
+      );
+
+      final manifest = await _client(transport: transport).fetchComplete();
+
+      expect(transport.calls, 1);
+      expect(manifest.screenId, 'screen-main');
+      expect(manifest.playlistId, 'playlist-spring');
+      expect(manifest.revision, 7);
+      expect(manifest.generatedAt, DateTime.utc(2026, 12, 27, 12));
+      expect(manifest.expiresAt, DateTime.utc(2027, 1, 2));
+      expect(manifest.items, hasLength(2));
+      expect(
+        manifest.items.map((item) => item.assetId).toList(),
+        ['asset-first', 'asset-second'],
+      );
+      expect(manifest.items.first.isRequired, isFalse);
+      expect(manifest.items.first.displayDurationMs, 4500);
+      expect(manifest.items.last.isRequired, isTrue);
+    });
+
+    test('fetchComplete hashes the original response bytes', () async {
+      final manifestText = _validCompleteManifest();
+      final originalResponseBytes = utf8.encode(manifestText);
+      final expectedDigest = sha256.convert(originalResponseBytes).toString();
+      final transport = _FakeTransport(
+        _response(
+          200,
+          body: Stream<List<int>>.value(originalResponseBytes),
+        ),
+      );
+
+      final manifest = await _client(transport: transport).fetchComplete();
+
+      expect(manifest.manifestSha256, expectedDigest);
+      expect(manifest.manifestSha256, hasLength(64));
+      expect(
+        manifest.manifestSha256,
+        matches(RegExp(r'^[a-f0-9]{64}
+      final transport = _FakeTransport(
+        _response(200, body: _bytes(_validManifest())),
+      );
+      final client = _client(
+        transport: transport,
+        uri: Uri.parse('http://manifest.example.test/list'),
+      );
+
+      await expectLater(
+        client.fetch(),
+        throwsA(
+          isA<MediaManifestFetchException>().having(
+            (error) => error.failure,
+            'failure',
+            MediaManifestFetchFailure.invalidManifestUri,
+          ),
+        ),
+      );
+      expect(transport.calls, 0);
+    });
+  });
+}
+)),
+      );
+    });
+
+    test('fetchComplete rejects an invalid manifest without a result',
+        () async {
+      final invalidManifest = jsonEncode({
+        'screenId': 'screen-main',
+        'playlistId': 'playlist-spring',
+        'revision': 7,
+        'generatedAt': '2026-12-27T12:00:00Z',
+        'items': <Object>[],
+      });
+      final transport = _FakeTransport(
+        _response(200, body: _bytes(invalidManifest)),
+      );
+
+      await expectLater(
+        _client(transport: transport).fetchComplete(),
+        throwsA(
+          isA<MediaManifestFetchException>().having(
+            (error) => error.failure,
+            'failure',
+            MediaManifestFetchFailure.invalidManifest,
+          ),
+        ),
+      );
+      expect(transport.calls, 1);
     });
 
     test('rejects non-HTTPS manifest URLs before transport', () async {
