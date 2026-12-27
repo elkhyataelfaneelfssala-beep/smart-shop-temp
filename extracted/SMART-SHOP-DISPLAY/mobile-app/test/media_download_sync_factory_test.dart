@@ -90,6 +90,9 @@ class _FakeDownloadStorage implements MediaDownloadStorage {
 
 String _manifestJson({required List<Map<String, Object?>> items}) =>
     jsonEncode({
+      'screenId': 'screen-1',
+      'playlistId': 'playlist-1',
+      'revision': 1,
       'version': 1,
       'generatedAt': _now.toIso8601String(),
       'items': items,
