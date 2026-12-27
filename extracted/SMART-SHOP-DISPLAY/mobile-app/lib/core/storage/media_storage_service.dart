@@ -277,26 +277,7 @@ class MediaStorageService {
     if (revision <= 0) {
       throw ArgumentError.value(revision, 'revision', 'Must be positive.');
     }
-    if (!RegExp(r'^[a-fA-F0-9]{64}
-  void _validateAssetMatchesRequest(
-    MediaWriteRequest request,
-    MediaAssetDescriptor asset,
-  ) {
-    if (asset.ownerId != request.ownerId ||
-        asset.assetId != request.assetId ||
-        asset.sha256.toLowerCase() != request.expectedSha256.toLowerCase() ||
-        asset.byteSize != request.expectedBytes ||
-        asset.mimeType != request.mimeType ||
-        asset.extension.toLowerCase() != request.extension.toLowerCase() ||
-        asset.state != MediaAssetState.verified) {
-      throw const MediaStorageException(
-        code: MediaStorageErrorCode.invalidMetadata,
-        message: 'Asset descriptor does not match the verified write request.',
-      );
-    }
-  }
-}
-).hasMatch(manifestSha256)) {
+    if (!RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(manifestSha256)) {
       throw ArgumentError.value(
         manifestSha256,
         'manifestSha256',
@@ -311,7 +292,11 @@ class MediaStorageService {
       );
     }
     if (items.isEmpty || items.length > 100) {
-      throw ArgumentError.value(items.length, 'items', 'Must contain 1 to 100 items.');
+      throw ArgumentError.value(
+        items.length,
+        'items',
+        'Must contain 1 to 100 items.',
+      );
     }
 
     final assetIds = <String>{};
