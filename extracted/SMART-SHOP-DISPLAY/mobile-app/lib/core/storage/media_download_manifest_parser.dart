@@ -229,6 +229,8 @@ class MediaDownloadManifestParser {
       'displayDurationMs',
     };
     final now = (_clock ?? DateTime.now)().toUtc();
+    final seenAssetIds = <String>{};
+    String? commonOwnerScope;
     final descriptors = <MediaDownloadDescriptor>[];
 
     for (final item in itemsValue) {
@@ -266,7 +268,111 @@ class MediaDownloadManifestParser {
           'Media manifest item is missing a required field or has an invalid field type.',
         );
       }
-      if (!RegExp(r'^[A-Za-z0-9_-]{1,160}) {
+      if (!RegExp(r'^[A-Za-z0-9_-]{1,160}
+        throw const FormatException('Media manifest item assetId is invalid.');
+      }
+      if (!seenAssetIds.add(assetId)) {
+        throw const FormatException('Media manifest contains a duplicate assetId.');
+      }
+      if (commonOwnerScope == null) {
+        commonOwnerScope = ownerScope;
+      } else if (commonOwnerScope != ownerScope) {
+        throw const FormatException('Media manifest items must share one ownerScope.');
+      }
+
+      final itemExpiresAt = parseUtcTimestamp(itemExpiresAtValue, 'item expiresAt');
+      if (!now.isBefore(itemExpiresAt)) {
+        throw const FormatException('Media manifest contains an expired item.');
+      }
+
+      try {
+        descriptors.add(MediaDownloadDescriptor(
+          sourceUri: Uri.parse(sourceUri),
+          assetId: assetId,
+          ownerScope: ownerScope,
+          expectedBytes: expectedBytes,
+          sha256: sha256,
+          mimeType: mimeType,
+          extension: extension,
+          expiresAt: itemExpiresAt,
+          durationMs: durationMs as int?,
+          isRequired: isRequired as bool? ?? true,
+          displayDurationMs: displayDurationMs as int?,
+        ));
+      } on ArgumentError {
+        throw const FormatException('Media manifest item failed descriptor validation.');
+      } on FormatException {
+        throw const FormatException('Media manifest item contains an invalid source URI.');
+      }
+    }
+
+    try {
+      return MediaDownloadManifest(
+        screenId: screenId,
+        playlistId: playlistId,
+        revision: revision,
+        generatedAt: generatedAt,
+        expiresAt: manifestExpiresAt,
+        manifestSha256: manifestSha256,
+        items: descriptors,
+      );
+    } on ArgumentError {
+      throw const FormatException('Media manifest failed complete manifest validation.');
+    }
+  }
+
+  @override
+  String toString() => 'MediaDownloadManifestParser(<redacted>)';
+}
+).hasMatch(assetId)) {
+        throw const FormatException('Media manifest item assetId is invalid.');
+      }
+
+      final itemExpiresAt = parseUtcTimestamp(itemExpiresAtValue, 'item expiresAt');
+      if (!now.isBefore(itemExpiresAt)) {
+        throw const FormatException('Media manifest contains an expired item.');
+      }
+
+      try {
+        descriptors.add(MediaDownloadDescriptor(
+          sourceUri: Uri.parse(sourceUri),
+          assetId: assetId,
+          ownerScope: ownerScope,
+          expectedBytes: expectedBytes,
+          sha256: sha256,
+          mimeType: mimeType,
+          extension: extension,
+          expiresAt: itemExpiresAt,
+          durationMs: durationMs as int?,
+          isRequired: isRequired as bool? ?? true,
+          displayDurationMs: displayDurationMs as int?,
+        ));
+      } on ArgumentError {
+        throw const FormatException('Media manifest item failed descriptor validation.');
+      } on FormatException {
+        throw const FormatException('Media manifest item contains an invalid source URI.');
+      }
+    }
+
+    try {
+      return MediaDownloadManifest(
+        screenId: screenId,
+        playlistId: playlistId,
+        revision: revision,
+        generatedAt: generatedAt,
+        expiresAt: manifestExpiresAt,
+        manifestSha256: manifestSha256,
+        items: descriptors,
+      );
+    } on ArgumentError {
+      throw const FormatException('Media manifest failed complete manifest validation.');
+    }
+  }
+
+  @override
+  String toString() => 'MediaDownloadManifestParser(<redacted>)';
+}
+).hasMatch(assetId)) {
         throw const FormatException('Media manifest item assetId is invalid.');
       }
 
