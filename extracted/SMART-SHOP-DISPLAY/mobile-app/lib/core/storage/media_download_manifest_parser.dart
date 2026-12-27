@@ -268,7 +268,7 @@ class MediaDownloadManifestParser {
           'Media manifest item is missing a required field or has an invalid field type.',
         );
       }
-      if (!RegExp(r'^[A-Za-z0-9_-]{1,160}
+      if (!RegExp(r'^[A-Za-z0-9_-]{1,160}$').hasMatch(assetId)) {
         throw const FormatException('Media manifest item assetId is invalid.');
       }
       if (!seenAssetIds.add(assetId)) {
