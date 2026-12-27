@@ -129,17 +129,18 @@ void main() {
 
     test('rejects a body larger than one MiB', () async {
       var cancelled = false;
-      final body = Stream<List<int>>.multi((controller) {
-        controller.add(List<int>.filled(1024 * 1024, 65));
-        controller.add([66]);
-        controller.add([67]);
-      }, isBroadcast: false).transform(
-        StreamTransformer<List<int>, List<int>>.fromHandlers(
-          handleCancel: (sink) {
-            cancelled = true;
-          },
-        ),
+      late final StreamController<List<int>> bodyController;
+      bodyController = StreamController<List<int>>(
+        onListen: () {
+          bodyController.add(List<int>.filled(1024 * 1024, 65));
+          bodyController.add([66]);
+          bodyController.add([67]);
+        },
       );
+      bodyController.onCancel = () {
+        cancelled = true;
+      };
+      final body = bodyController.stream;
       final transport = _FakeTransport(_response(200, body: body));
 
       await expectLater(
