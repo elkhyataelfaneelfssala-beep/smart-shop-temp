@@ -896,6 +896,149 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   }
 
   @override
+  Future<MediaActivatedPlaylist> createAndActivatePlaylist({
+    required String ownerId,
+    required String screenId,
+    required String playlistId,
+    required int revision,
+    required String manifestSha256,
+    required DateTime generatedAt,
+    DateTime? expiresAt,
+    required List<MediaPlaylistItem> items,
+  }) async {
+    final response = await _invoke(
+      MediaStorageChannelContract.createAndActivatePlaylist,
+      <String, Object?>{
+        MediaStorageChannelContract.protocolVersionKey:
+            MediaStorageChannelContract.protocolVersion,
+        MediaStorageChannelContract.ownerIdKey: ownerId,
+        MediaStorageChannelContract.screenIdKey: screenId,
+        MediaStorageChannelContract.playlistIdKey: playlistId,
+        MediaStorageChannelContract.revisionKey: revision,
+        MediaStorageChannelContract.manifestSha256Key: manifestSha256,
+        MediaStorageChannelContract.generatedAtKey:
+            generatedAt.toUtc().toIso8601String(),
+        MediaStorageChannelContract.expiresAtKey:
+            expiresAt?.toUtc().toIso8601String(),
+        MediaStorageChannelContract.itemsKey: items.map((item) {
+          return <String, Object?>{
+            MediaStorageChannelContract.assetIdKey: item.assetId,
+            MediaStorageChannelContract.positionKey: item.position,
+            MediaStorageChannelContract.isRequiredKey: item.isRequired,
+            if (item.durationOverrideMs != null)
+              MediaStorageChannelContract.durationOverrideMsKey:
+                  item.durationOverrideMs,
+          };
+        }).toList(growable: false),
+      },
+    );
+    final map = _asStringMap(response, 'createAndActivatePlaylist');
+    _requireExactKeys(
+      map,
+      MediaStorageChannelContract.createAndActivatePlaylistResponseKeys,
+      'createAndActivatePlaylist',
+    );
+
+    final responseOwnerId = _requiredString(
+      map, MediaStorageChannelContract.ownerIdKey);
+    final responseScreenId = _requiredString(
+      map, MediaStorageChannelContract.screenIdKey);
+    final responsePlaylistId = _requiredString(
+      map, MediaStorageChannelContract.playlistIdKey);
+    final responseRevision = _requiredInt(
+      map, MediaStorageChannelContract.revisionKey);
+    final responseManifestSha256 = _requiredString(
+      map, MediaStorageChannelContract.manifestSha256Key);
+    final state = _requiredString(map, MediaStorageChannelContract.stateKey);
+    if (state != 'ACTIVE') {
+      throw _protocolError(
+        'createAndActivatePlaylist response state must be ACTIVE.',
+      );
+    }
+    if (responseOwnerId != ownerId ||
+        responseScreenId != screenId ||
+        responsePlaylistId != playlistId ||
+        responseRevision != revision ||
+        responseManifestSha256 != manifestSha256) {
+      throw _protocolError(
+        'createAndActivatePlaylist response does not match the request.',
+      );
+    }
+
+    final generatedAtResult = _requiredUtcDateTime(
+      map, MediaStorageChannelContract.generatedAtKey);
+    final expiresAtResult = _requiredUtcDateTime(
+      map, MediaStorageChannelContract.expiresAtKey);
+    final createdAt = _requiredUtcDateTime(
+      map, MediaStorageChannelContract.createdAtKey);
+    final activatedAt = _requiredUtcDateTime(
+      map, MediaStorageChannelContract.activatedAtKey);
+    final itemsValue = map[MediaStorageChannelContract.itemsKey];
+    if (itemsValue is! List) {
+      throw _protocolError(
+        'createAndActivatePlaylist items must be a list.',
+      );
+    }
+    final parsedItems = <MediaPlaylistItem>[];
+    for (final value in itemsValue) {
+      final item = _asStringMap(value, 'createAndActivatePlaylist item');
+      final requiredKeys = <String>{
+        MediaStorageChannelContract.assetIdKey,
+        MediaStorageChannelContract.positionKey,
+        MediaStorageChannelContract.isRequiredKey,
+      };
+      final actualKeys = item.keys.toSet();
+      if (!actualKeys.containsAll(requiredKeys) ||
+          actualKeys.length > requiredKeys.length + 1 ||
+          actualKeys.difference(<String>{
+            ...requiredKeys,
+            MediaStorageChannelContract.durationOverrideMsKey,
+          }).isNotEmpty) {
+        throw _protocolError(
+          'createAndActivatePlaylist item has missing or unexpected fields.',
+        );
+      }
+      final durationKey = MediaStorageChannelContract.durationOverrideMsKey;
+      final durationOverrideMs = item.containsKey(durationKey)
+          ? _requiredInt(item, durationKey)
+          : null;
+      if (durationOverrideMs != null && durationOverrideMs <= 0) {
+        throw _protocolError(
+          'Playlist item durationOverrideMs must be positive.',
+        );
+      }
+      parsedItems.add(MediaPlaylistItem(
+        assetId: _requiredString(
+          item, MediaStorageChannelContract.assetIdKey),
+        position: _requiredInt(item, MediaStorageChannelContract.positionKey),
+        isRequired: _requiredBool(
+          item, MediaStorageChannelContract.isRequiredKey),
+        durationOverrideMs: durationOverrideMs,
+      ));
+    }
+
+    try {
+      return MediaActivatedPlaylist(
+        ownerId: responseOwnerId,
+        screenId: responseScreenId,
+        playlistId: responsePlaylistId,
+        revision: responseRevision,
+        manifestSha256: responseManifestSha256,
+        state: state,
+        generatedAt: generatedAtResult,
+        expiresAt: expiresAtResult,
+        createdAt: createdAt,
+        activatedAt: activatedAt,
+        items: parsedItems,
+      );
+    } on ArgumentError catch (error) {
+      throw _protocolError(
+        'Native playlist metadata violates the Dart model: ${error.message}',
+      );
+    }
+  }
+
+  @override
   Future<void> removeStaging(String writeHandle) async {
     final response = await _invoke(
       MediaStorageChannelContract.removeStaging,
