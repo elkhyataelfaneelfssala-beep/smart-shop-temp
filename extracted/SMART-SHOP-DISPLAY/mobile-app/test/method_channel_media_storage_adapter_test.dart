@@ -646,4 +646,132 @@ void main() {
       );
     });
   });
+
+  group('openAsset and closeAsset', () {
+    const readHandle = 'opaque-read-handle';
+
+    Map<String, Object?> validOpenResponse() => <String, Object?>{
+          MediaStorageChannelContract.readHandleKey: readHandle,
+          MediaStorageChannelContract.byteSizeKey: 2048,
+          MediaStorageChannelContract.mimeTypeKey: 'image/jpeg',
+        };
+
+    test('openAsset sends protocol version, owner and asset and parses result',
+        () async {
+      setResponse((call) async {
+        expect(call.method, MediaStorageChannelContract.openAsset);
+        expect(call.arguments, <String, Object?>{
+          MediaStorageChannelContract.protocolVersionKey:
+              MediaStorageChannelContract.protocolVersion,
+          MediaStorageChannelContract.ownerIdKey: 'owner-1',
+          MediaStorageChannelContract.assetIdKey: 'asset-1',
+        });
+        return validOpenResponse();
+      });
+
+      final result = await adapter.openAsset('owner-1', 'asset-1');
+      expect(result, isA<MediaReadHandle>());
+      expect(result.handle, readHandle);
+      expect(result.byteSize, 2048);
+      expect(result.mimeType, 'image/jpeg');
+    });
+
+    test('openAsset rejects an extra response field', () async {
+      setResponse((_) async => <String, Object?>{
+            ...validOpenResponse(),
+            'unexpected': true,
+          });
+
+      await expectLater(
+        adapter.openAsset('owner-1', 'asset-1'),
+        throwsA(isA<MediaStorageException>().having(
+          (error) => error.code,
+          'code',
+          MediaStorageErrorCode.protocolViolation,
+        )),
+      );
+    });
+
+    test('openAsset rejects a missing response field', () async {
+      setResponse((_) async => <String, Object?>{
+            MediaStorageChannelContract.readHandleKey: readHandle,
+            MediaStorageChannelContract.byteSizeKey: 2048,
+          });
+
+      await expectLater(
+        adapter.openAsset('owner-1', 'asset-1'),
+        throwsA(isA<MediaStorageException>().having(
+          (error) => error.code,
+          'code',
+          MediaStorageErrorCode.protocolViolation,
+        )),
+      );
+    });
+
+    test('openAsset rejects a response field with the wrong type', () async {
+      setResponse((_) async => <String, Object?>{
+            MediaStorageChannelContract.readHandleKey: readHandle,
+            MediaStorageChannelContract.byteSizeKey: '2048',
+            MediaStorageChannelContract.mimeTypeKey: 'image/jpeg',
+          });
+
+      await expectLater(
+        adapter.openAsset('owner-1', 'asset-1'),
+        throwsA(isA<MediaStorageException>().having(
+          (error) => error.code,
+          'code',
+          MediaStorageErrorCode.protocolViolation,
+        )),
+      );
+    });
+
+    test('openAsset maps busy at the native read-lease limit', () async {
+      setResponse((_) async => throw PlatformException(
+            code: 'busy',
+            message: 'Read lease limit reached.',
+          ));
+
+      await expectLater(
+        adapter.openAsset('owner-1', 'asset-1'),
+        throwsA(isA<MediaStorageException>()
+            .having((error) => error.code, 'code', MediaStorageErrorCode.busy)
+            .having((error) => error.platformCode, 'platformCode', 'busy')),
+      );
+    });
+
+    test('closeAsset sends protocol version and opaque read handle',
+        () async {
+      setResponse((call) async {
+        expect(call.method, MediaStorageChannelContract.closeAsset);
+        expect(call.arguments, <String, Object?>{
+          MediaStorageChannelContract.protocolVersionKey:
+              MediaStorageChannelContract.protocolVersion,
+          MediaStorageChannelContract.readHandleKey: readHandle,
+        });
+        return null;
+      });
+
+      await expectLater(adapter.closeAsset(readHandle), completes);
+    });
+
+    test('closeAsset permits repeated close requests at the channel boundary',
+        () async {
+      var calls = 0;
+      setResponse((call) async {
+        calls++;
+        expect(call.method, MediaStorageChannelContract.closeAsset);
+        expect(call.arguments, <String, Object?>{
+          MediaStorageChannelContract.protocolVersionKey:
+              MediaStorageChannelContract.protocolVersion,
+          MediaStorageChannelContract.readHandleKey: readHandle,
+        });
+        return null;
+      });
+
+      await adapter.closeAsset(readHandle);
+      await adapter.closeAsset(readHandle);
+      expect(calls, 2);
+    });
+  });
+
 }
