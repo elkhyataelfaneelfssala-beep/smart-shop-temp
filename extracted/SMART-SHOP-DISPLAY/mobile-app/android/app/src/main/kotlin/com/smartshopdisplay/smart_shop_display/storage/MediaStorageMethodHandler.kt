@@ -79,6 +79,8 @@ class MediaStorageMethodHandler(
                     closeAsset(arguments); result.success(null)
                 }
                 MediaStorageChannelContract.METHOD_RUN_RECOVERY -> result.success(runRecovery(arguments))
+                MediaStorageChannelContract.METHOD_CREATE_AND_ACTIVATE_PLAYLIST ->
+                    result.success(createAndActivatePlaylist(arguments))
             }
         } catch (error: MediaStorageException) {
             val code = MediaStorageChannelContract.ERROR_MAPPING[error.reason] ?: "platformFailure"
@@ -86,6 +88,72 @@ class MediaStorageMethodHandler(
         } catch (_: Exception) {
             result.error("platformFailure", "Media storage operation failed.", null)
         }
+    }
+
+
+    private fun createAndActivatePlaylist(args: Map<*, *>): Map<String, Any?> {
+        validateMethodArguments(MediaStorageChannelContract.METHOD_CREATE_AND_ACTIVATE_PLAYLIST, args)
+        val ownerId = args[MediaStorageChannelContract.KEY_OWNER_ID] as String
+        val screenId = args[MediaStorageChannelContract.KEY_SCREEN_ID] as String
+        val playlistId = args[MediaStorageChannelContract.KEY_PLAYLIST_ID] as String
+        val revision = strictInteger(args[MediaStorageChannelContract.KEY_REVISION])
+        val manifestSha256 = args[MediaStorageChannelContract.KEY_MANIFEST_SHA256] as String
+        val generatedAt = args[MediaStorageChannelContract.KEY_GENERATED_AT] as String
+        val expiresAt = args[MediaStorageChannelContract.KEY_EXPIRES_AT] as String?
+        val rawItems = args[MediaStorageChannelContract.KEY_PLAYLIST_ITEMS] as List<*>
+        val items = rawItems.map { raw ->
+            val item = raw as Map<*, *>
+            PlaylistItemMetadata(
+                assetId = item[MediaStorageChannelContract.KEY_ASSET_ID] as String,
+                position = strictInteger(item[MediaStorageChannelContract.KEY_POSITION]).toInt(),
+                isRequired = item[MediaStorageChannelContract.KEY_IS_REQUIRED] as Boolean,
+                durationOverrideMs = item[MediaStorageChannelContract.KEY_DURATION_OVERRIDE_MS]?.let {
+                    strictInteger(it)
+                },
+            )
+        }
+        val createdAt = Instant.now().toString()
+        val activatedAt = Instant.now().toString()
+        val playlist = metadataRepository.createAndActivatePlaylistAtomically(
+            ownerId = ownerId,
+            screenId = screenId,
+            playlistId = playlistId,
+            revision = revision,
+            manifestSha256 = manifestSha256,
+            generatedAt = generatedAt,
+            expiresAt = expiresAt,
+            createdAt = createdAt,
+            activatedAt = activatedAt,
+            items = items,
+        )
+        return mapOf(
+            MediaStorageChannelContract.KEY_OWNER_ID to playlist.ownerId,
+            MediaStorageChannelContract.KEY_SCREEN_ID to playlist.screenId,
+            MediaStorageChannelContract.KEY_PLAYLIST_ID to playlist.playlistId,
+            MediaStorageChannelContract.KEY_REVISION to playlist.revision,
+            MediaStorageChannelContract.KEY_MANIFEST_SHA256 to playlist.manifestSha256,
+            MediaStorageChannelContract.KEY_PLAYLIST_STATE to playlist.state,
+            MediaStorageChannelContract.KEY_GENERATED_AT to playlist.generatedAt,
+            MediaStorageChannelContract.KEY_EXPIRES_AT to playlist.expiresAt,
+            "createdAt" to playlist.createdAt,
+            MediaStorageChannelContract.KEY_ACTIVATED_AT to playlist.activatedAt,
+            MediaStorageChannelContract.KEY_PLAYLIST_ITEMS to playlist.items.map { item ->
+                mapOf(
+                    MediaStorageChannelContract.KEY_OWNER_ID to item.ownerId,
+                    MediaStorageChannelContract.KEY_SCREEN_ID to item.screenId,
+                    MediaStorageChannelContract.KEY_PLAYLIST_ID to item.playlistId,
+                    MediaStorageChannelContract.KEY_ASSET_ID to item.assetId,
+                    MediaStorageChannelContract.KEY_POSITION to item.position,
+                    MediaStorageChannelContract.KEY_IS_REQUIRED to item.isRequired,
+                    MediaStorageChannelContract.KEY_DURATION_OVERRIDE_MS to item.durationOverrideMs,
+                )
+            },
+        )
+    }
+
+    private fun strictInteger(value: Any?): Long {
+        if (value !is Int && value !is Long) invalidArguments()
+        return value.toLong()
     }
 
     private fun runRecovery(args: Map<*, *>): Map<String, Any?> {
@@ -533,6 +601,48 @@ class MediaStorageMethodHandler(
                 val age = value.toLong()
                 if (age < 0L || value.toDouble() != age.toDouble()) invalidArguments()
             }
+
+            MediaStorageChannelContract.METHOD_CREATE_AND_ACTIVATE_PLAYLIST -> {
+                val owner = requiredString(MediaStorageChannelContract.KEY_OWNER_ID)
+                val screen = requiredString(MediaStorageChannelContract.KEY_SCREEN_ID)
+                val playlist = requiredString(MediaStorageChannelContract.KEY_PLAYLIST_ID)
+                if (owner.length > 160 || !IDENTIFIER.matches(screen) || !IDENTIFIER.matches(playlist)) invalidArguments()
+                val revision = strictInteger(args[MediaStorageChannelContract.KEY_REVISION])
+                if (revision <= 0L) invalidArguments()
+                val manifest = requiredString(MediaStorageChannelContract.KEY_MANIFEST_SHA256)
+                if (!LOWERCASE_SHA256_PATTERN.matches(manifest)) invalidArguments()
+                val generatedAt = requiredString(MediaStorageChannelContract.KEY_GENERATED_AT)
+                try { Instant.parse(generatedAt) } catch (_: Exception) { invalidArguments() }
+                val expiryValue = args[MediaStorageChannelContract.KEY_EXPIRES_AT]
+                if (expiryValue != null) {
+                    val expiry = expiryValue as? String ?: invalidArguments()
+                    try { Instant.parse(expiry) } catch (_: Exception) { invalidArguments() }
+                }
+                val rawItems = args[MediaStorageChannelContract.KEY_PLAYLIST_ITEMS] as? List<*> ?: invalidArguments()
+                if (rawItems.isEmpty() || rawItems.size > 100) invalidArguments()
+                val assetIds = mutableSetOf<String>()
+                val positions = mutableSetOf<Int>()
+                rawItems.forEach { raw ->
+                    val item = raw as? Map<*, *> ?: invalidArguments()
+                    val keys = item.keys.filterIsInstance<String>().toSet()
+                    if (item.keys.size != keys.size ||
+                        !keys.containsAll(setOf(
+                            MediaStorageChannelContract.KEY_ASSET_ID,
+                            MediaStorageChannelContract.KEY_POSITION,
+                            MediaStorageChannelContract.KEY_IS_REQUIRED,
+                        )) ||
+                        !MediaStorageChannelContract.PLAYLIST_ITEM_ARGUMENT_KEYS.containsAll(keys)
+                    ) invalidArguments()
+                    val assetId = item[MediaStorageChannelContract.KEY_ASSET_ID] as? String
+                        ?: invalidArguments()
+                    if (!IDENTIFIER.matches(assetId) || !assetIds.add(assetId)) invalidArguments()
+                    val positionLong = strictInteger(item[MediaStorageChannelContract.KEY_POSITION])
+                    if (positionLong !in 0L..Int.MAX_VALUE.toLong() || !positions.add(positionLong.toInt())) invalidArguments()
+                    if (item[MediaStorageChannelContract.KEY_IS_REQUIRED] !is Boolean) invalidArguments()
+                    val duration = item[MediaStorageChannelContract.KEY_DURATION_OVERRIDE_MS]
+                    if (duration != null && strictInteger(duration) <= 0L) invalidArguments()
+                }
+            }
             MediaStorageChannelContract.METHOD_COMMIT_ASSET -> {
                 requiredString(MediaStorageChannelContract.KEY_WRITE_HANDLE)
                 if (args[MediaStorageChannelContract.KEY_ASSET] !is Map<*, *>) invalidArguments()
@@ -549,6 +659,7 @@ class MediaStorageMethodHandler(
 
     private companion object {
         const val MAX_DECLARED_DURATION_DELTA_MS = 1_000L
+        val LOWERCASE_SHA256_PATTERN = Regex("^[a-f0-9]{64}$")
         val VIDEO_MIME_TYPES = setOf("video/mp4", "video/webm")
         val IMAGE_MIME_TYPES = setOf("image/jpeg", "image/png", "image/webp")
         val OWNER_NAMESPACE = Regex("^[A-Za-z0-9_-]{1,64}$")
