@@ -19,7 +19,8 @@ class MediaStorageChannelContractTest {
         assertEquals(
             setOf("resolveStorageInfo", "beginWrite", "appendChunk",
                 "verifyWrite", "commitAsset", "removeStaging", "listAssets", "resolveAsset",
-                "deleteAsset", "openAsset", "closeAsset", "runRecovery"),
+                "deleteAsset", "openAsset", "closeAsset", "runRecovery",
+                "createAndActivatePlaylist"),
             MediaStorageChannelContract.METHOD_ARGUMENTS.keys
         )
         assertEquals(
@@ -49,6 +50,13 @@ class MediaStorageChannelContractTest {
         assertEquals(
             setOf("protocolVersion", "minimumOrphanBlobAgeMillis"),
             MediaStorageChannelContract.METHOD_ARGUMENTS["runRecovery"]
+        )
+        assertEquals(
+            setOf(
+                "protocolVersion", "ownerId", "screenId", "playlistId", "revision",
+                "manifestSha256", "generatedAt", "expiresAt", "items"
+            ),
+            MediaStorageChannelContract.METHOD_ARGUMENTS["createAndActivatePlaylist"]
         )
         assertEquals(
             setOf("protocolVersion", "writeHandle", "offset", "bytes"),
