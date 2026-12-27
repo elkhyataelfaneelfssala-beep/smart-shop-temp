@@ -86,8 +86,11 @@ class MediaStorageService {
   Future<ResolvedMediaAsset> resolveAsset(String ownerId, String assetId) =>
       _port.resolveAsset(ownerId, assetId);
 
-  Future<MediaReadHandle> openAsset(String assetId) =>
-      _port.openAsset(assetId);
+  Future<MediaReadHandle> openAsset(String ownerId, String assetId) =>
+      _port.openAsset(ownerId, assetId);
+
+  Future<void> closeAsset(String readHandle) =>
+      _port.closeAsset(readHandle);
 
   Future<MediaAssetDescriptor?> getAssetInfo(String assetId) =>
       _port.getAssetInfo(assetId);
