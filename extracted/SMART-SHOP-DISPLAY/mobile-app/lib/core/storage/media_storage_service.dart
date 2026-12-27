@@ -16,6 +16,129 @@ class MediaStorageService {
   Future<MediaStorageInfo> resolveStorageInfo() =>
       _port.resolveStorageInfo();
 
+  /// Maximum payload passed to one native append operation.
+  static const int maxStreamAppendChunkBytes = 256 * 1024;
+
+  /// Streams bytes into the existing staged-write protocol.
+  ///
+  /// Incoming events may be larger than the native append limit; they are
+  /// split without buffering the complete payload. A failed stream or write
+  /// triggers best-effort staging cleanup while preserving the original error.
+  Future<void> storeMediaStream({
+    required MediaWriteRequest request,
+    required Stream<Uint8List> stream,
+    required MediaAssetDescriptor asset,
+  }) async {
+    _validateAssetMatchesRequest(request, asset);
+    if (request.expectedBytes > MediaAssetDescriptor.maxMediaBytes ||
+        request.expectedBytes <= 0) {
+      throw const MediaStorageException(
+        code: MediaStorageErrorCode.invalidMetadata,
+        message: 'Media byte size is outside the supported range.',
+      );
+    }
+
+    String? handle;
+    try {
+      handle = await _port.beginWrite(request);
+      var offset = 0;
+
+      await for (final incoming in stream) {
+        var sourceOffset = 0;
+        while (sourceOffset < incoming.length) {
+          final remainingDeclared = request.expectedBytes - offset;
+          final remainingMaximum = MediaAssetDescriptor.maxMediaBytes - offset;
+          if (remainingDeclared <= 0 || remainingMaximum <= 0) {
+            throw const MediaStorageException(
+              code: MediaStorageErrorCode.invalidMetadata,
+              message: 'Media payload exceeds its declared byte size.',
+            );
+          }
+
+          final appendLength = [
+            maxStreamAppendChunkBytes,
+            incoming.length - sourceOffset,
+            remainingDeclared,
+            remainingMaximum,
+          ].reduce((left, right) => left < right ? left : right);
+          if (appendLength <= 0) {
+            throw const MediaStorageException(
+              code: MediaStorageErrorCode.invalidMetadata,
+              message: 'Media payload exceeds its declared byte size.',
+            );
+          }
+
+          final chunk = Uint8List.sublistView(
+            incoming,
+            sourceOffset,
+            sourceOffset + appendLength,
+          );
+          await _port.appendChunk(handle, chunk, offset: offset);
+          sourceOffset += appendLength;
+          offset += appendLength;
+
+          if (sourceOffset < incoming.length &&
+              offset >= request.expectedBytes) {
+            throw const MediaStorageException(
+              code: MediaStorageErrorCode.invalidMetadata,
+              message: 'Media payload exceeds its declared byte size.',
+            );
+          }
+        }
+      }
+
+      if (offset != request.expectedBytes) {
+        throw const MediaStorageException(
+          code: MediaStorageErrorCode.invalidMetadata,
+          message: 'Media payload does not match its declared byte size.',
+        );
+      }
+
+      final verified = await _port.verifyWrite(handle);
+      final isVideo = request.mimeType == 'video/mp4' ||
+          request.mimeType == 'video/webm';
+      final isImage = request.mimeType == 'image/jpeg' ||
+          request.mimeType == 'image/png' ||
+          request.mimeType == 'image/webp';
+      final durationMatches = isVideo
+          ? verified.durationMs != null &&
+              asset.durationMs != null &&
+              verified.durationMs! > 0 &&
+              asset.durationMs! > 0 &&
+              verified.durationMs! <= MediaAssetDescriptor.maxVideoDurationMs &&
+              asset.durationMs! <= MediaAssetDescriptor.maxVideoDurationMs &&
+              (verified.durationMs! - asset.durationMs!).abs() <= 1000
+          : isImage
+              ? verified.durationMs == null && asset.durationMs == null
+              : verified.durationMs == asset.durationMs;
+      if (verified.sha256.toLowerCase() !=
+              request.expectedSha256.toLowerCase() ||
+          verified.byteSize != request.expectedBytes ||
+          verified.mimeType != request.mimeType ||
+          verified.sha256.toLowerCase() != asset.sha256.toLowerCase() ||
+          verified.byteSize != asset.byteSize ||
+          verified.mimeType != asset.mimeType ||
+          !durationMatches) {
+        throw const MediaStorageException(
+          code: MediaStorageErrorCode.integrityCheckFailed,
+          message: 'Verified media does not match the requested asset metadata.',
+        );
+      }
+
+      await _port.commitAsset(handle, asset);
+      handle = null;
+    } catch (_) {
+      if (handle != null) {
+        try {
+          await _port.removeStaging(handle);
+        } catch (_) {
+          // Preserve the original stream, write, verification, or commit error.
+        }
+      }
+      rethrow;
+    }
+  }
+
   /// Writes chunks in order, verifies the staged payload, then commits it.
   ///
   /// The descriptor must match the request and be in the verified state.
