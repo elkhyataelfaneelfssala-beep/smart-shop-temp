@@ -1,8 +1,5 @@
-import 'dart:async';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_shop_display/core/storage/media_download_models.dart';
-import 'package:smart_shop_display/core/storage/media_download_service.dart';
 import 'package:smart_shop_display/core/storage/media_download_sync_coordinator.dart';
 import 'package:smart_shop_display/core/storage/media_http_transport.dart';
 import 'package:smart_shop_display/core/storage/storage_models.dart';
