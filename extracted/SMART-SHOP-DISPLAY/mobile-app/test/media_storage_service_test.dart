@@ -221,20 +221,21 @@ void main() {
     });
 
     test('rejects declared or extracted video duration above 55000 and cleans staging', () async {
-      for (final durations in [
-        (declared: 55001, extracted: 55001),
-        (declared: 54000, extracted: 55001),
-        (declared: 55001, extracted: 54000),
-      ]) {
+      // The descriptor constructor rejects an over-limit declared duration
+      // before the service can create a staging session.
+      expect(() => videoAsset(55001), throwsArgumentError);
+
+      for (final declaredDuration in [54000, 55000]) {
         final fake = FakeMediaStorageAdapter(
-          verifiedDurationMsOverride: durations.extracted,
+          verifiedDurationMsOverride: 55001,
         );
         final service = MediaStorageService(fake);
+
         await expectLater(
           service.storeMedia(
             request: videoRequest(),
             chunks: [Uint8List.fromList([1, 2, 3, 4])],
-            asset: videoAsset(durations.declared),
+            asset: videoAsset(declaredDuration),
           ),
           throwsA(isA<MediaStorageException>().having(
             (error) => error.code,
