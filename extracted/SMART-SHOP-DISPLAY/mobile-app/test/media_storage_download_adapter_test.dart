@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_shop_display/core/storage/media_download_models.dart';
-import 'package:smart_shop_display/core/storage/media_download_service.dart';
 import 'package:smart_shop_display/core/storage/media_http_transport.dart';
 import 'package:smart_shop_display/core/storage/media_storage_download_adapter.dart';
 import 'package:smart_shop_display/core/storage/media_storage_port.dart';
@@ -47,7 +46,7 @@ class _UnusedPort implements MediaStoragePort {
 }
 
 class _RecordingStorageService extends MediaStorageService {
-  _RecordingStorageService() : super(const _UnusedPort());
+  _RecordingStorageService() : super(_UnusedPort());
 
   MediaWriteRequest? receivedRequest;
   Stream<Uint8List>? receivedStream;
