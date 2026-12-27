@@ -17,12 +17,14 @@ import java.util.Locale
 class MediaSha256Verifier(
     private val maxBytes: Long = MAX_MEDIA_BYTES,
     private val bufferSize: Int = DEFAULT_BUFFER_SIZE,
+    private val durationReader: MediaDurationReader = AndroidMediaDurationReader(),
 ) {
     data class VerificationResult(
         val sha256: String,
         val byteSize: Long,
         val mimeType: String,
         val extension: String,
+        val durationMs: Long?,
     )
 
     init {
@@ -130,11 +132,30 @@ class MediaSha256Verifier(
             throw MediaStorageException(MediaStorageException.Reason.SIGNATURE_MISMATCH)
         }
 
+        val durationMs = if (mimeType in VIDEO_MIME_TYPES) {
+            when (val duration = durationReader.readDuration(file)) {
+                is DurationReadResult.Success -> {
+                    if (duration.durationMs !in 1L..MAX_VIDEO_DURATION_MS) {
+                        throw MediaStorageException(
+                            MediaStorageException.Reason.EMPTY_OR_TRUNCATED_MEDIA
+                        )
+                    }
+                    duration.durationMs
+                }
+                is DurationReadResult.Failure -> throw MediaStorageException(
+                    MediaStorageException.Reason.EMPTY_OR_TRUNCATED_MEDIA
+                )
+            }
+        } else {
+            null
+        }
+
         return VerificationResult(
             sha256 = actualSha256,
             byteSize = totalBytes,
             mimeType = mimeType,
-            extension = normalizedExtension
+            extension = normalizedExtension,
+            durationMs = durationMs
         )
     }
 
@@ -230,7 +251,9 @@ class MediaSha256Verifier(
 
     companion object {
         const val MAX_MEDIA_BYTES = 100L * 1024L * 1024L
+        const val MAX_VIDEO_DURATION_MS = 55_000L
         const val DEFAULT_BUFFER_SIZE = 8 * 1024
+        private val VIDEO_MIME_TYPES = setOf("video/mp4", "video/webm")
         private const val HEADER_LIMIT = 4096
 
         private val SHA256_PATTERN = Regex("^[a-fA-F0-9]{64}$")
