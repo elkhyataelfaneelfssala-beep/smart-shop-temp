@@ -28,7 +28,7 @@ class MediaDownloadManifestParser {
     }
 
     final version = decoded['version'];
-    if (version != supportedVersion) {
+    if (version is! int || version != supportedVersion) {
       throw const FormatException('Unsupported media manifest version.');
     }
 
@@ -121,7 +121,7 @@ class MediaDownloadManifestParser {
           mimeType: mimeType,
           extension: extension,
           expiresAt: expiresAt,
-          durationMs: durationMs as int?,
+          durationMs: durationMs,
         ));
       } on ArgumentError {
         // Descriptor validation owns URL scheme, size, digest, MIME,
