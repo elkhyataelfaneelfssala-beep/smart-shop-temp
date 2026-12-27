@@ -404,6 +404,57 @@ class MediaMetadataRepository(private val database: MediaCacheDatabase) {
         return requireNotNull(getPlaylist(ownerId, screenId, playlistId))
     }
 
+    /**
+     * Creates and activates a complete playlist as one SQLite transaction.
+     * Nested repository transactions participate in this outer transaction, so
+     * any validation, insert, or activation failure rolls back the whole change.
+     */
+    fun createAndActivatePlaylistAtomically(
+        ownerId: String,
+        screenId: String,
+        playlistId: String,
+        revision: Long,
+        manifestSha256: String,
+        generatedAt: String,
+        expiresAt: String? = null,
+        createdAt: String,
+        activatedAt: String,
+        items: List<PlaylistItemMetadata>,
+    ): PlaylistRecord {
+        require(items.isNotEmpty()) { "Cannot create an empty playlist" }
+        require(items.map { it.assetId }.toSet().size == items.size) {
+            "Playlist contains duplicate assetId values"
+        }
+        require(items.map { it.position }.toSet().size == items.size) {
+            "Playlist contains duplicate position values"
+        }
+        require(items.all { it.position >= 0 }) { "Playlist positions must be non-negative" }
+
+        val db = database.writableDatabase
+        db.beginTransaction()
+        var activated: PlaylistRecord? = null
+        try {
+            createDraftPlaylist(
+                ownerId = ownerId,
+                screenId = screenId,
+                playlistId = playlistId,
+                revision = revision,
+                manifestSha256 = manifestSha256,
+                generatedAt = generatedAt,
+                createdAt = createdAt,
+                expiresAt = expiresAt,
+            )
+            items.forEach { item ->
+                addPlaylistItem(ownerId, screenId, playlistId, item)
+            }
+            activated = activatePlaylist(ownerId, screenId, playlistId, activatedAt)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return requireNotNull(activated)
+    }
+
     private fun getPlaylistState(
         db: SQLiteDatabase,
         ownerId: String,
