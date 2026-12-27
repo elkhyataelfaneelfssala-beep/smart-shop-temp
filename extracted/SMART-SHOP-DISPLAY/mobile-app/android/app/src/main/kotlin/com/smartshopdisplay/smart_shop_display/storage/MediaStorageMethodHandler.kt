@@ -34,6 +34,7 @@ private data class ActiveMediaWrite(
     val extension: String,
     val session: MediaWriteSession,
     var verified: Boolean = false,
+    var verifiedDurationMs: Long? = null,
 )
 
 class MediaStorageMethodHandler(
@@ -48,6 +49,12 @@ class MediaStorageMethodHandler(
     private val readLeaseRegistry: MediaReadLeaseRegistry = MediaReadLeaseRegistry(),
 ) : MethodChannel.MethodCallHandler {
     private val sessions = mutableMapOf<String, ActiveMediaWrite>()
+
+    companion object {
+        const val MAX_DECLARED_DURATION_DELTA_MS = 1_000L
+        private val VIDEO_MIME_TYPES = setOf("video/mp4", "video/webm")
+        private val IMAGE_MIME_TYPES = setOf("image/jpeg", "image/png", "image/webp")
+    }
 
     @Synchronized
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -276,9 +283,10 @@ class MediaStorageMethodHandler(
                 actualByteSize = verified.byteSize,
                 updatedAt = Instant.now().toString(),
             )
+            active.verifiedDurationMs = verified.durationMs
             active.verified = true
             return mapOf("sha256" to verified.sha256, "byteSize" to verified.byteSize,
-                "mimeType" to verified.mimeType)
+                "mimeType" to verified.mimeType, "durationMs" to verified.durationMs)
         } catch (error: MediaStorageException) {
             sessions.remove(handle)
             try { active.session.cancel() } catch (_: MediaStorageException) { /* best-effort cleanup */ }
@@ -293,6 +301,11 @@ class MediaStorageMethodHandler(
         val description = args[MediaStorageChannelContract.KEY_ASSET] as Map<*, *>
         val metadata = validateAssetDescription(description, active)
         if (!active.verified) throw MediaStorageException(MediaStorageException.Reason.INVALID_EXPECTED_METADATA)
+        val persistedDurationMs = validateAndResolveDuration(
+            mimeType = active.mimeType,
+            declaredDurationMs = metadata.durationMs,
+            verifiedDurationMs = active.verifiedDurationMs,
+        )
 
         // Publication deliberately precedes SQLite registration. Once this returns, a
         // metadata failure leaves the immutable blob in place for a later Recovery phase.
@@ -323,7 +336,7 @@ class MediaStorageMethodHandler(
                     mimeType = published.mimeType,
                     extension = published.extension.removePrefix("."),
                     byteSize = published.byteSize,
-                    durationMs = metadata.durationMs,
+                    durationMs = persistedDurationMs,
                     widthPx = metadata.widthPx,
                     heightPx = metadata.heightPx,
                     expiresAt = metadata.expiresAt,
@@ -353,6 +366,30 @@ class MediaStorageMethodHandler(
             "createdAt" to record.createdAt,
             "verifiedAt" to (record.verifiedAt ?: verifiedAt),
         )
+    }
+
+    private fun validateAndResolveDuration(
+        mimeType: String,
+        declaredDurationMs: Long?,
+        verifiedDurationMs: Long?,
+    ): Long? {
+        if (mimeType in VIDEO_MIME_TYPES) {
+            val actual = verifiedDurationMs
+                ?: throw MediaStorageException(MediaStorageException.Reason.EMPTY_OR_TRUNCATED_MEDIA)
+            val declared = declaredDurationMs
+                ?: throw MediaStorageException(MediaStorageException.Reason.INVALID_EXPECTED_METADATA)
+            if (actual !in 1L..MediaSha256Verifier.MAX_VIDEO_DURATION_MS ||
+                declared !in 1L..MediaSha256Verifier.MAX_VIDEO_DURATION_MS ||
+                kotlin.math.abs(actual - declared) > MAX_DECLARED_DURATION_DELTA_MS
+            ) {
+                throw MediaStorageException(MediaStorageException.Reason.EMPTY_OR_TRUNCATED_MEDIA)
+            }
+            return actual
+        }
+        if (mimeType in IMAGE_MIME_TYPES && declaredDurationMs != null) {
+            throw MediaStorageException(MediaStorageException.Reason.INVALID_EXPECTED_METADATA)
+        }
+        return null
     }
 
     private data class CommitMetadata(
