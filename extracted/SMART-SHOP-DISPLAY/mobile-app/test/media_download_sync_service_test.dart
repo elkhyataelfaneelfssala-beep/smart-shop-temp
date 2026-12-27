@@ -8,6 +8,7 @@ import 'package:smart_shop_display/core/storage/media_download_sync_service.dart
 import 'package:smart_shop_display/core/storage/media_http_transport.dart';
 
 const _secretUrl = 'https://cdn.example.test/manifest?token=private-sync-token';
+final _generatedAt = DateTime.utc(2026, 12, 27);
 
 MediaDownloadDescriptor _descriptor({String assetId = 'asset-one'}) =>
     MediaDownloadDescriptor(
@@ -21,26 +22,43 @@ MediaDownloadDescriptor _descriptor({String assetId = 'asset-one'}) =>
       expiresAt: DateTime.utc(2027, 1, 1),
     );
 
-MediaDownloadSyncResult _syncResult({bool cancelled = false}) =>
+MediaDownloadManifest _manifest({
+  List<MediaDownloadDescriptor>? items,
+}) =>
+    MediaDownloadManifest(
+      screenId: 'screen-one',
+      playlistId: 'playlist-one',
+      revision: 4,
+      generatedAt: _generatedAt,
+      manifestSha256: 'b' * 64,
+      items: items ?? [_descriptor()],
+    );
+
+MediaDownloadSyncResult _syncResult({
+  bool cancelled = false,
+  List<MediaDownloadSyncItemFailure> failures = const [],
+}) =>
     MediaDownloadSyncResult(
       downloadedCount: 1,
       skippedCount: 0,
-      failures: const [],
+      failures: failures,
       cancelled: cancelled,
     );
 
 void main() {
   group('MediaDownloadSyncService', () {
-    test('fetches manifest and passes the same descriptors to synchronization',
+    test('fetches complete manifest and passes its items to synchronization',
         () async {
-      final descriptors = [_descriptor(), _descriptor(assetId: 'asset-two')];
+      final manifest = _manifest(
+        items: [_descriptor(), _descriptor(assetId: 'asset-two')],
+      );
       List<MediaDownloadDescriptor>? received;
       MediaHttpCancellationToken? fetchToken;
       MediaHttpCancellationToken? syncToken;
       final service = MediaDownloadSyncService(
-        fetchManifest: ({cancellationToken}) async {
+        fetchComplete: ({cancellationToken}) async {
           fetchToken = cancellationToken;
-          return descriptors;
+          return manifest;
         },
         synchronizeManifest: (items, {cancellationToken}) async {
           received = items;
@@ -54,17 +72,40 @@ void main() {
 
       expect(result.status, MediaDownloadSyncServiceStatus.completed);
       expect(result.syncResult?.downloadedCount, 1);
-      expect(identical(received, descriptors), isTrue);
+      expect(identical(result.manifest, manifest), isTrue);
+      expect(identical(received, manifest.items), isTrue);
       expect(identical(fetchToken, token), isTrue);
       expect(identical(syncToken, token), isTrue);
       expect(service.isRunning, isFalse);
+    });
+
+    test('an item failure is synchronizationFailed and retains manifest',
+        () async {
+      final manifest = _manifest();
+      final service = MediaDownloadSyncService(
+        fetchComplete: ({cancellationToken}) async => manifest,
+        synchronizeManifest: (items, {cancellationToken}) async =>
+            _syncResult(failures: const [
+          MediaDownloadSyncItemFailure(
+            assetId: 'asset-one',
+            reason: MediaDownloadSyncFailureReason.downloadFailed,
+          ),
+        ]),
+      );
+
+      final result = await service.synchronize();
+
+      expect(result.status, MediaDownloadSyncServiceStatus.synchronizationFailed);
+      expect(result.isSuccess, isFalse);
+      expect(result.syncResult?.failedCount, 1);
+      expect(identical(result.manifest, manifest), isTrue);
     });
 
     test('fetch failure is classified and never invokes synchronization',
         () async {
       var syncCalls = 0;
       final service = MediaDownloadSyncService(
-        fetchManifest: ({cancellationToken}) async {
+        fetchComplete: ({cancellationToken}) async {
           throw const MediaManifestFetchException(
             MediaManifestFetchFailure.httpStatus,
             statusCode: 503,
@@ -80,6 +121,7 @@ void main() {
 
       expect(result.status, MediaDownloadSyncServiceStatus.manifestFetchFailed);
       expect(result.fetchFailure, MediaManifestFetchFailure.httpStatus);
+      expect(result.manifest, isNull);
       expect(syncCalls, 0);
       expect(service.isRunning, isFalse);
     });
@@ -87,10 +129,10 @@ void main() {
     test('a concurrent request returns busy without starting another fetch',
         () async {
       final fetchStarted = Completer<void>();
-      final releaseFetch = Completer<List<MediaDownloadDescriptor>>();
+      final releaseFetch = Completer<MediaDownloadManifest>();
       var fetchCalls = 0;
       final service = MediaDownloadSyncService(
-        fetchManifest: ({cancellationToken}) {
+        fetchComplete: ({cancellationToken}) {
           fetchCalls++;
           fetchStarted.complete();
           return releaseFetch.future;
@@ -104,9 +146,13 @@ void main() {
       final second = await service.synchronize();
 
       expect(second.status, MediaDownloadSyncServiceStatus.busy);
+      expect(second.manifest, isNull);
       expect(fetchCalls, 1);
-      releaseFetch.complete([_descriptor()]);
-      expect((await first).status, MediaDownloadSyncServiceStatus.completed);
+      final manifest = _manifest();
+      releaseFetch.complete(manifest);
+      final firstResult = await first;
+      expect(firstResult.status, MediaDownloadSyncServiceStatus.completed);
+      expect(identical(firstResult.manifest, manifest), isTrue);
       expect(fetchCalls, 1);
     });
 
@@ -117,7 +163,7 @@ void main() {
       var receivedTokenIsSame = false;
       var syncCalls = 0;
       final service = MediaDownloadSyncService(
-        fetchManifest: ({cancellationToken}) async {
+        fetchComplete: ({cancellationToken}) async {
           receivedTokenIsSame = identical(cancellationToken, token);
           fetchStarted.complete();
           await cancellationToken!.whenCancelled;
@@ -138,6 +184,7 @@ void main() {
 
       expect(receivedTokenIsSame, isTrue);
       expect(result.status, MediaDownloadSyncServiceStatus.cancelled);
+      expect(result.manifest, isNull);
       expect(syncCalls, 0);
       expect(service.isRunning, isFalse);
     });
@@ -147,8 +194,9 @@ void main() {
       final token = MediaHttpCancellationToken();
       final syncStarted = Completer<void>();
       var receivedTokenIsSame = false;
+      final manifest = _manifest();
       final service = MediaDownloadSyncService(
-        fetchManifest: ({cancellationToken}) async => [_descriptor()],
+        fetchComplete: ({cancellationToken}) async => manifest,
         synchronizeManifest: (items, {cancellationToken}) async {
           receivedTokenIsSame = identical(cancellationToken, token);
           syncStarted.complete();
@@ -164,14 +212,17 @@ void main() {
 
       expect(receivedTokenIsSame, isTrue);
       expect(result.status, MediaDownloadSyncServiceStatus.cancelled);
+      expect(identical(result.manifest, manifest), isTrue);
+      expect(result.syncResult?.cancelled, isTrue);
       expect(service.isRunning, isFalse);
     });
 
     test('a new request succeeds after a previous synchronization failure',
         () async {
       var syncCalls = 0;
+      final manifest = _manifest();
       final service = MediaDownloadSyncService(
-        fetchManifest: ({cancellationToken}) async => [_descriptor()],
+        fetchComplete: ({cancellationToken}) async => manifest,
         synchronizeManifest: (items, {cancellationToken}) async {
           syncCalls++;
           if (syncCalls == 1) throw StateError('temporary private failure');
@@ -183,7 +234,9 @@ void main() {
       final succeeded = await service.synchronize();
 
       expect(failed.status, MediaDownloadSyncServiceStatus.synchronizationFailed);
+      expect(identical(failed.manifest, manifest), isTrue);
       expect(succeeded.status, MediaDownloadSyncServiceStatus.completed);
+      expect(identical(succeeded.manifest, manifest), isTrue);
       expect(syncCalls, 2);
       expect(service.isRunning, isFalse);
     });
@@ -191,7 +244,7 @@ void main() {
     test('result and error rendering never expose manifest URLs or tokens',
         () async {
       final service = MediaDownloadSyncService(
-        fetchManifest: ({cancellationToken}) async {
+        fetchComplete: ({cancellationToken}) async {
           throw StateError('request failed: $_secretUrl');
         },
         synchronizeManifest: (items, {cancellationToken}) async =>
@@ -202,6 +255,7 @@ void main() {
       final rendered = '$result ${result.fetchFailure}';
 
       expect(result.status, MediaDownloadSyncServiceStatus.manifestFetchFailed);
+      expect(result.manifest, isNull);
       expect(rendered, isNot(contains(_secretUrl)));
       expect(rendered, isNot(contains('private-sync-token')));
       expect(rendered, isNot(contains('cdn.example.test')));
