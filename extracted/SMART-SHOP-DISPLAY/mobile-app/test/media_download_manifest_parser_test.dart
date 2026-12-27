@@ -1,0 +1,171 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_shop_display/core/storage/media_download_manifest_parser.dart';
+import 'package:smart_shop_display/core/storage/media_download_models.dart';
+
+const _sha =
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const _temporaryUrl =
+    'https://cdn.example.test/private/media?token=manifest-secret';
+
+Map<String, Object?> _imageItem({
+  String assetId = 'image-a',
+  String ownerScope = 'owner-a',
+  String sourceUri = _temporaryUrl,
+  String expiresAt = '2027-01-01T00:00:00Z',
+}) =>
+    {
+      'assetId': assetId,
+      'ownerScope': ownerScope,
+      'sourceUri': sourceUri,
+      'expectedBytes': 4096,
+      'sha256': _sha,
+      'mimeType': 'image/jpeg',
+      'extension': 'jpg',
+      'expiresAt': expiresAt,
+      'futureField': 'ignored',
+    };
+
+Map<String, Object?> _videoItem() => {
+      'assetId': 'video-a',
+      'ownerScope': 'owner-a',
+      'sourceUri': 'https://cdn.example.test/video?token=video-secret',
+      'expectedBytes': 8192,
+      'sha256': _sha,
+      'mimeType': 'video/mp4',
+      'extension': 'mp4',
+      'durationMs': 12000,
+      'expiresAt': '2027-01-01T00:00:00Z',
+    };
+
+String _manifest({
+  Object version = 1,
+  String generatedAt = '2026-12-27T12:00:00Z',
+  List<Object?>? items,
+}) =>
+    jsonEncode({
+      'version': version,
+      'generatedAt': generatedAt,
+      'items': items ?? [_imageItem(), _videoItem()],
+      'unknownManifestField': {'ignored': true},
+    });
+
+MediaDownloadManifestParser _parser() => MediaDownloadManifestParser(
+      clock: () => DateTime.utc(2026, 12, 27, 12),
+    );
+
+void main() {
+  group('MediaDownloadManifestParser', () {
+    test('parses valid image and video descriptors and ignores unknown fields',
+        () {
+      final descriptors = _parser().parse(_manifest());
+
+      expect(descriptors, hasLength(2));
+      expect(descriptors[0], isA<MediaDownloadDescriptor>());
+      expect(descriptors[0].assetId, 'image-a');
+      expect(descriptors[0].ownerScope, 'owner-a');
+      expect(descriptors[0].sourceUri.scheme, 'https');
+      expect(descriptors[0].mimeType, 'image/jpeg');
+      expect(descriptors[0].durationMs, isNull);
+      expect(descriptors[1].assetId, 'video-a');
+      expect(descriptors[1].mimeType, 'video/mp4');
+      expect(descriptors[1].durationMs, 12000);
+      expect(descriptors, hasLength(2));
+      expect(() => descriptors.add(descriptors.first), throwsUnsupportedError);
+    });
+
+    test('rejects a version other than one', () {
+      expect(
+        () => _parser().parse(_manifest(version: 2)),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('rejects more than one hundred items', () {
+      final items = List<Object?>.generate(
+        101,
+        (index) => _imageItem(assetId: 'asset-$index'),
+      );
+
+      expect(
+        () => _parser().parse(_manifest(items: items)),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('rejects duplicate assetId values', () {
+      expect(
+        () => _parser().parse(_manifest(items: [
+          _imageItem(assetId: 'duplicate'),
+          _imageItem(assetId: 'duplicate'),
+        ])),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('rejects differing ownerScope values', () {
+      expect(
+        () => _parser().parse(_manifest(items: [
+          _imageItem(ownerScope: 'owner-a'),
+          _imageItem(assetId: 'image-b', ownerScope: 'owner-b'),
+        ])),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('rejects an item expired at the injected clock time', () {
+      expect(
+        () => _parser().parse(_manifest(items: [
+          _imageItem(expiresAt: '2026-12-27T12:00:00Z'),
+        ])),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('rejects an item with a missing required descriptor field', () {
+      final item = _imageItem()..remove('sha256');
+
+      expect(
+        () => _parser().parse(_manifest(items: [item])),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('rejects HTTP source through MediaDownloadDescriptor validation',
+        () {
+      expect(
+        () => _parser().parse(_manifest(items: [
+          _imageItem(sourceUri: 'http://cdn.example.test/media'),
+        ])),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('rejects a non-UTC generatedAt timestamp', () {
+      expect(
+        () => _parser().parse(_manifest(generatedAt: '2026-12-27T12:00:00+01:00')),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('does not expose temporary URLs or query credentials in errors',
+        () {
+      final item = _imageItem(sourceUri: _temporaryUrl)
+        ..['mimeType'] = 'application/octet-stream';
+
+      Object? caught;
+      try {
+        _parser().parse(_manifest(items: [item]));
+      } catch (error) {
+        caught = error;
+      }
+
+      expect(caught, isA<FormatException>());
+      expect(caught.toString(), isNot(contains(_temporaryUrl)));
+      expect(caught.toString(), isNot(contains('manifest-secret')));
+      expect(caught.toString(), isNot(contains('cdn.example.test')));
+      expect(_parser().toString(), isNot(contains('cdn.example.test')));
+    });
+  });
+}
