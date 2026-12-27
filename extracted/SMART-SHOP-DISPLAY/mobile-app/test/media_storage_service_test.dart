@@ -604,7 +604,7 @@ void main() {
         String playlistId = 'playlist-a',
         int revision = 1,
         String manifestSha256 = digest,
-        DateTime generatedAt = createdAt,
+        DateTime? generatedAt,
         DateTime? expiresAt,
         List<MediaPlaylistItem>? items,
       }) async {
@@ -618,7 +618,7 @@ void main() {
             playlistId: playlistId,
             revision: revision,
             manifestSha256: manifestSha256,
-            generatedAt: generatedAt,
+            generatedAt: generatedAt ?? createdAt,
             expiresAt: expiresAt,
             items: items ?? validItems,
           ),
