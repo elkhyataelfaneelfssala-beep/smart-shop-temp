@@ -533,7 +533,18 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
         'verifyWrite durationMs must be null for non-video media.',
       );
     }
-    if (!RegExp(r'^[a-fA-F0-9]{64}
+    if (!RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(sha256) ||
+        byteSize <= 0 ||
+        byteSize > MediaAssetDescriptor.maxMediaBytes ||
+        !MediaAssetDescriptor.isSupportedMimeType(mimeType)) {
+      throw _protocolError('verifyWrite returned invalid verified metadata.');
+    }
+    return VerifiedMediaWrite(
+      sha256: sha256,
+      byteSize: byteSize,
+      mimeType: mimeType,
+      durationMs: durationMs,
+    );
   }
 
   @override
