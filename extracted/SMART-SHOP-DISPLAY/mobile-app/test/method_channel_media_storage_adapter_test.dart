@@ -228,6 +228,7 @@ void main() {
           MediaStorageChannelContract.sha256Key: sha,
           MediaStorageChannelContract.byteSizeKey: 2048,
           MediaStorageChannelContract.mimeTypeKey: 'image/jpeg',
+          MediaStorageChannelContract.durationMsKey: null,
         };
       });
 
@@ -236,6 +237,68 @@ void main() {
       expect(result.byteSize, 2048);
       expect(result.mimeType, 'image/jpeg');
       expect(result.durationMs, isNull);
+    });
+
+    test('verifyWrite accepts a positive integer duration for video', () async {
+      setResponse((_) async => <String, Object?>{
+            MediaStorageChannelContract.sha256Key: sha,
+            MediaStorageChannelContract.byteSizeKey: 2048,
+            MediaStorageChannelContract.mimeTypeKey: 'video/mp4',
+            MediaStorageChannelContract.durationMsKey: 12500,
+          });
+
+      final result = await adapter.verifyWrite(writeHandle);
+      expect(result.durationMs, 12500);
+    });
+
+    test('verifyWrite rejects missing, extra, and invalid duration fields', () async {
+      final base = <String, Object?>{
+        MediaStorageChannelContract.sha256Key: sha,
+        MediaStorageChannelContract.byteSizeKey: 2048,
+        MediaStorageChannelContract.mimeTypeKey: 'video/mp4',
+        MediaStorageChannelContract.durationMsKey: 12500,
+      };
+      final invalidResponses = <Map<String, Object?>>[
+        <String, Object?>{
+          ...base..remove(MediaStorageChannelContract.durationMsKey),
+        },
+        <String, Object?>{
+          ...base,
+          MediaStorageChannelContract.durationMsKey: null,
+        },
+        <String, Object?>{
+          ...base,
+          MediaStorageChannelContract.durationMsKey: 0,
+        },
+        <String, Object?>{
+          ...base,
+          MediaStorageChannelContract.durationMsKey: 55001,
+        },
+        <String, Object?>{
+          ...base,
+          MediaStorageChannelContract.durationMsKey: 12500.0,
+        },
+        <String, Object?>{
+          ...base,
+          'unexpected': true,
+        },
+        <String, Object?>{
+          ...base,
+          MediaStorageChannelContract.mimeTypeKey: 'image/jpeg',
+        },
+      ];
+
+      for (final response in invalidResponses) {
+        setResponse((_) async => response);
+        await expectLater(
+          adapter.verifyWrite(writeHandle),
+          throwsA(isA<MediaStorageException>().having(
+            (error) => error.code,
+            'code',
+            MediaStorageErrorCode.protocolViolation,
+          )),
+        );
+      }
     });
 
     test('commitAsset sends only contract description fields and validates native result',
