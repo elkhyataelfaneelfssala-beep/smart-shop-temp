@@ -59,6 +59,18 @@ abstract interface class MediaStoragePort {
     required int minimumOrphanBlobAgeMillis,
   });
 
+  /// Atomically creates and activates an owner-scoped display playlist.
+  Future<MediaActivatedPlaylist> createAndActivatePlaylist({
+    required String ownerId,
+    required String screenId,
+    required String playlistId,
+    required int revision,
+    required String manifestSha256,
+    required DateTime generatedAt,
+    DateTime? expiresAt,
+    required List<MediaPlaylistItem> items,
+  });
+
   /// Removes an abandoned staging entry after recovery has classified it.
   Future<void> removeStaging(String writeHandle);
 }
