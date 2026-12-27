@@ -255,6 +255,111 @@ class MediaStorageService {
     );
   }
 
+  Future<MediaActivatedPlaylist> createAndActivatePlaylist({
+    required String ownerId,
+    required String screenId,
+    required String playlistId,
+    required int revision,
+    required String manifestSha256,
+    required DateTime generatedAt,
+    DateTime? expiresAt,
+    required List<MediaPlaylistItem> items,
+  }) {
+    if (ownerId.trim().isEmpty) {
+      throw ArgumentError.value(ownerId, 'ownerId', 'Must not be empty.');
+    }
+    if (screenId.trim().isEmpty) {
+      throw ArgumentError.value(screenId, 'screenId', 'Must not be empty.');
+    }
+    if (playlistId.trim().isEmpty) {
+      throw ArgumentError.value(playlistId, 'playlistId', 'Must not be empty.');
+    }
+    if (revision <= 0) {
+      throw ArgumentError.value(revision, 'revision', 'Must be positive.');
+    }
+    if (!RegExp(r'^[a-fA-F0-9]{64}
+  void _validateAssetMatchesRequest(
+    MediaWriteRequest request,
+    MediaAssetDescriptor asset,
+  ) {
+    if (asset.ownerId != request.ownerId ||
+        asset.assetId != request.assetId ||
+        asset.sha256.toLowerCase() != request.expectedSha256.toLowerCase() ||
+        asset.byteSize != request.expectedBytes ||
+        asset.mimeType != request.mimeType ||
+        asset.extension.toLowerCase() != request.extension.toLowerCase() ||
+        asset.state != MediaAssetState.verified) {
+      throw const MediaStorageException(
+        code: MediaStorageErrorCode.invalidMetadata,
+        message: 'Asset descriptor does not match the verified write request.',
+      );
+    }
+  }
+}
+).hasMatch(manifestSha256)) {
+      throw ArgumentError.value(
+        manifestSha256,
+        'manifestSha256',
+        'Must be a 64-character hexadecimal SHA-256 digest.',
+      );
+    }
+    if (expiresAt != null && !expiresAt.isAfter(generatedAt)) {
+      throw ArgumentError.value(
+        expiresAt,
+        'expiresAt',
+        'Must be later than generatedAt.',
+      );
+    }
+    if (items.isEmpty || items.length > 100) {
+      throw ArgumentError.value(items.length, 'items', 'Must contain 1 to 100 items.');
+    }
+
+    final assetIds = <String>{};
+    final positions = <int>{};
+    for (final item in items) {
+      if (!assetIds.add(item.assetId)) {
+        throw ArgumentError.value(
+          item.assetId,
+          'items.assetId',
+          'Must not be duplicated.',
+        );
+      }
+      if (item.position < 0) {
+        throw ArgumentError.value(
+          item.position,
+          'items.position',
+          'Must not be negative.',
+        );
+      }
+      if (!positions.add(item.position)) {
+        throw ArgumentError.value(
+          item.position,
+          'items.position',
+          'Must not be duplicated.',
+        );
+      }
+      final duration = item.durationOverrideMs;
+      if (duration != null && duration <= 0) {
+        throw ArgumentError.value(
+          duration,
+          'items.durationOverrideMs',
+          'Must be positive when supplied.',
+        );
+      }
+    }
+
+    return _port.createAndActivatePlaylist(
+      ownerId: ownerId,
+      screenId: screenId,
+      playlistId: playlistId,
+      revision: revision,
+      manifestSha256: manifestSha256,
+      generatedAt: generatedAt,
+      expiresAt: expiresAt,
+      items: items,
+    );
+  }
+
   Future<void> removeStaging(String writeHandle) =>
       _port.removeStaging(writeHandle);
 
