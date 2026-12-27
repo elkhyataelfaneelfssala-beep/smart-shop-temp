@@ -1,7 +1,5 @@
 import 'media_download_sync_service.dart';
-import 'media_download_models.dart';
 import 'media_http_transport.dart';
-import 'media_storage_service.dart';
 import 'storage_models.dart';
 
 /// Injectable synchronization operation with the same inputs as the service.
