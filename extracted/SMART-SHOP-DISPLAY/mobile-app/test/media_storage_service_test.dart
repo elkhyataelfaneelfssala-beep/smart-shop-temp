@@ -611,8 +611,8 @@ void main() {
         final fake = FakeMediaStorageAdapter();
         final service = MediaStorageService(fake);
 
-        await expectLater(
-          service.createAndActivatePlaylist(
+        expect(
+          () => service.createAndActivatePlaylist(
             ownerId: ownerId,
             screenId: screenId,
             playlistId: playlistId,
