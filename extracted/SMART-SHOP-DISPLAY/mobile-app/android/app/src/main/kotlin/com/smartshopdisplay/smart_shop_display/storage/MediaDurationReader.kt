@@ -4,7 +4,7 @@ import android.media.MediaMetadataRetriever
 import java.io.File
 
 /** Reads duration from the staged local media file; failures never expose its path. */
-interface MediaDurationReader {
+fun interface MediaDurationReader {
     fun readDuration(file: File): DurationReadResult
 }
 
