@@ -29,6 +29,37 @@ void main() {
         'openAsset',
         'closeAsset',
         'runRecovery',
+        'createAndActivatePlaylist',
+      },
+    );
+    expect(
+      MediaStorageChannelContract.methodArguments['createAndActivatePlaylist'],
+      {
+        'protocolVersion',
+        'ownerId',
+        'screenId',
+        'playlistId',
+        'revision',
+        'manifestSha256',
+        'generatedAt',
+        'expiresAt',
+        'items',
+      },
+    );
+    expect(
+      MediaStorageChannelContract.createAndActivatePlaylistResponseKeys,
+      {
+        'ownerId',
+        'screenId',
+        'playlistId',
+        'revision',
+        'manifestSha256',
+        'state',
+        'generatedAt',
+        'expiresAt',
+        'createdAt',
+        'activatedAt',
+        'items',
       },
     );
     expect(MediaStorageChannelContract.methodArguments['listAssets'], {'protocolVersion', 'ownerId'});
