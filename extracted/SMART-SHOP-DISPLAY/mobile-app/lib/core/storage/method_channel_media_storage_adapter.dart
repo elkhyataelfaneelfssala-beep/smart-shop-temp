@@ -967,7 +967,7 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
 
     final generatedAtResult = _requiredUtcDateTime(
       map, MediaStorageChannelContract.generatedAtKey);
-    final expiresAtResult = _requiredUtcDateTime(
+    final expiresAtResult = _optionalUtcDateTime(
       map, MediaStorageChannelContract.expiresAtKey);
     final createdAt = _requiredUtcDateTime(
       map, MediaStorageChannelContract.createdAtKey);
