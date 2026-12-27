@@ -71,8 +71,8 @@ class _RedirectScenarioTransport implements MediaHttpTransport {
       if (hop.location == null) {
         return MediaHttpResponse(
           statusCode: hop.statusCode,
-          headers: hop.headers,
-          body: hop.body,
+          headers: const {},
+          body: const Stream<List<int>>.empty(),
         );
       }
       if (redirects >= HttpClientMediaHttpTransport.maxRedirects) {
@@ -96,11 +96,9 @@ class _RedirectScenarioTransport implements MediaHttpTransport {
 }
 
 class _RedirectHop {
-  const _RedirectHop(this.statusCode, {this.location, this.body = const Stream.empty(), this.headers = const {}});
+  const _RedirectHop(this.statusCode, {this.location});
   final int statusCode;
   final String? location;
-  final Stream<List<int>> body;
-  final Map<String, String> headers;
 }
 
 void main() {
