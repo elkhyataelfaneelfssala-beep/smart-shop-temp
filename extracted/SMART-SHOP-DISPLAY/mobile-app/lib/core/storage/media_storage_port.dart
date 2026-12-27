@@ -39,7 +39,10 @@ abstract interface class MediaStoragePort {
   Future<ResolvedMediaAsset> resolveAsset(String ownerId, String assetId);
 
   /// Opens a registered, verified asset and returns an opaque read handle.
-  Future<MediaReadHandle> openAsset(String assetId);
+  Future<MediaReadHandle> openAsset(String ownerId, String assetId);
+
+  /// Releases a previously acquired opaque read lease; repeated close is safe.
+  Future<void> closeAsset(String readHandle);
 
   /// Returns metadata for an asset, or null when it is not registered.
   Future<MediaAssetDescriptor?> getAssetInfo(String assetId);
