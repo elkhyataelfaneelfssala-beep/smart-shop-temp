@@ -544,6 +544,154 @@ void main() {
       expect(fake.recoveryCallCount, 0);
     });
 
+    test('creates and activates a playlist through the storage port', () async {
+      final expected = MediaActivatedPlaylist(
+        ownerId: 'owner-a',
+        screenId: 'screen-a',
+        playlistId: 'playlist-a',
+        revision: 3,
+        manifestSha256: digest,
+        state: 'ACTIVE',
+        generatedAt: createdAt,
+        expiresAt: createdAt.add(const Duration(days: 1)),
+        createdAt: createdAt,
+        activatedAt: createdAt,
+        items: const [
+          MediaPlaylistItem(assetId: 'asset-a', position: 0, isRequired: true),
+          MediaPlaylistItem(
+            assetId: 'asset-b',
+            position: 1,
+            isRequired: false,
+            durationOverrideMs: 5000,
+          ),
+        ],
+      );
+      final fake = FakeMediaStorageAdapter()
+        ..playlistActivationResult = expected;
+      final service = MediaStorageService(fake);
+
+      final result = await service.createAndActivatePlaylist(
+        ownerId: 'owner-a',
+        screenId: 'screen-a',
+        playlistId: 'playlist-a',
+        revision: 3,
+        manifestSha256: digest,
+        generatedAt: createdAt,
+        expiresAt: createdAt.add(const Duration(days: 1)),
+        items: expected.items,
+      );
+
+      expect(identical(result, expected), isTrue);
+      expect(fake.playlistActivationCallCount, 1);
+      expect(fake.lastPlaylistOwnerId, 'owner-a');
+      expect(fake.lastPlaylistScreenId, 'screen-a');
+      expect(fake.lastPlaylistId, 'playlist-a');
+      expect(fake.lastPlaylistRevision, 3);
+      expect(fake.lastPlaylistManifestSha256, digest);
+      expect(fake.lastPlaylistGeneratedAt, createdAt);
+      expect(fake.lastPlaylistExpiresAt, createdAt.add(const Duration(days: 1)));
+      expect(fake.lastPlaylistItems, expected.items);
+    });
+
+    test('rejects invalid playlist input before calling the storage port', () async {
+      final validItems = <MediaPlaylistItem>[
+        const MediaPlaylistItem(assetId: 'asset-a', position: 0, isRequired: true),
+      ];
+
+      Future<void> expectRejected({
+        String ownerId = 'owner-a',
+        String screenId = 'screen-a',
+        String playlistId = 'playlist-a',
+        int revision = 1,
+        String manifestSha256 = digest,
+        DateTime generatedAt = createdAt,
+        DateTime? expiresAt,
+        List<MediaPlaylistItem>? items,
+      }) async {
+        final fake = FakeMediaStorageAdapter();
+        final service = MediaStorageService(fake);
+
+        await expectLater(
+          service.createAndActivatePlaylist(
+            ownerId: ownerId,
+            screenId: screenId,
+            playlistId: playlistId,
+            revision: revision,
+            manifestSha256: manifestSha256,
+            generatedAt: generatedAt,
+            expiresAt: expiresAt,
+            items: items ?? validItems,
+          ),
+          throwsArgumentError,
+        );
+        expect(fake.playlistActivationCallCount, 0);
+      }
+
+      await expectRejected(ownerId: '');
+      await expectRejected(screenId: '  ');
+      await expectRejected(playlistId: '');
+      await expectRejected(revision: 0);
+      await expectRejected(manifestSha256: 'g' * 64);
+      await expectRejected(manifestSha256: 'a' * 63);
+      await expectRejected(
+        expiresAt: createdAt,
+      );
+      await expectRejected(items: []);
+      await expectRejected(
+        items: List<MediaPlaylistItem>.generate(
+          101,
+          (index) => MediaPlaylistItem(
+            assetId: 'asset-$index',
+            position: index,
+            isRequired: true,
+          ),
+        ),
+      );
+      await expectRejected(items: const [
+        MediaPlaylistItem(assetId: 'duplicate', position: 0, isRequired: true),
+        MediaPlaylistItem(assetId: 'duplicate', position: 1, isRequired: true),
+      ]);
+      await expectRejected(items: const [
+        MediaPlaylistItem(assetId: 'asset-a', position: 0, isRequired: true),
+        MediaPlaylistItem(assetId: 'asset-b', position: 0, isRequired: true),
+      ]);
+      await expectRejected(items: const [
+        MediaPlaylistItem(assetId: 'asset-a', position: -1, isRequired: true),
+      ]);
+      await expectRejected(items: const [
+        MediaPlaylistItem(
+          assetId: 'asset-a',
+          position: 0,
+          isRequired: true,
+          durationOverrideMs: 0,
+        ),
+      ]);
+    });
+
+    test('preserves the original playlist activation port error', () async {
+      final originalError = StateError('native playlist activation failed');
+      final fake = FakeMediaStorageAdapter()
+        ..playlistActivationError = originalError;
+      final service = MediaStorageService(fake);
+
+      await expectLater(
+        service.createAndActivatePlaylist(
+          ownerId: 'owner-a',
+          screenId: 'screen-a',
+          playlistId: 'playlist-a',
+          revision: 1,
+          manifestSha256: digest,
+          generatedAt: createdAt,
+          items: const [
+            MediaPlaylistItem(assetId: 'asset-a', position: 0, isRequired: true),
+          ],
+        ),
+        throwsA(same(originalError)),
+      );
+
+      expect(fake.playlistActivationCallCount, 1);
+    });
+
     test('rejects missing assets when opening', () async {
       final service = MediaStorageService(FakeMediaStorageAdapter());
       await expectLater(
