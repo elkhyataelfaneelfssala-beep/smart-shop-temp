@@ -3,8 +3,8 @@ import 'media_download_models.dart';
 import 'media_download_sync_coordinator.dart';
 import 'media_http_transport.dart';
 
-/// Injectable manifest fetch operation. The caller controls the network client.
-typedef MediaManifestFetchOperation = Future<List<MediaDownloadDescriptor>>
+/// Injectable complete-manifest fetch operation. The caller controls the client.
+typedef MediaManifestFetchCompleteOperation = Future<MediaDownloadManifest>
     Function({MediaHttpCancellationToken? cancellationToken});
 
 /// Injectable synchronization operation. The caller controls storage/downloads.
@@ -22,18 +22,20 @@ enum MediaDownloadSyncServiceStatus {
   cancelled,
 }
 
-/// Sanitized orchestration result. It retains only classified failures and the
+/// Sanitized orchestration result. It retains the validated manifest and the
 /// coordinator's URL-safe aggregate result; it never retains thrown objects.
 class MediaDownloadSyncServiceResult {
   const MediaDownloadSyncServiceResult._({
     required this.status,
     this.syncResult,
     this.fetchFailure,
+    this.manifest,
   });
 
   final MediaDownloadSyncServiceStatus status;
   final MediaDownloadSyncResult? syncResult;
   final MediaManifestFetchFailure? fetchFailure;
+  final MediaDownloadManifest? manifest;
 
   bool get isBusy => status == MediaDownloadSyncServiceStatus.busy;
   bool get isSuccess => status == MediaDownloadSyncServiceStatus.completed;
@@ -42,10 +44,11 @@ class MediaDownloadSyncServiceResult {
   String toString() =>
       'MediaDownloadSyncServiceResult(status: ${status.name}, '
       'fetchFailure: ${fetchFailure?.name ?? 'none'}, '
+      'manifest: ${manifest == null ? 'none' : '<metadata>'}, '
       'syncResult: ${syncResult == null ? 'none' : '<summary>'})';
 }
 
-/// Serializes manifest fetch + media synchronization as one operation.
+/// Serializes complete-manifest fetch + media synchronization as one operation.
 ///
 /// A concurrent request is rejected immediately as [busy]; it never queues or
 /// starts another manifest request. The same cancellation token is passed to
@@ -53,12 +56,12 @@ class MediaDownloadSyncServiceResult {
 /// are deliberately excluded from every returned result.
 class MediaDownloadSyncService {
   MediaDownloadSyncService({
-    required MediaManifestFetchOperation fetchManifest,
+    required MediaManifestFetchCompleteOperation fetchComplete,
     required MediaManifestSynchronizationOperation synchronizeManifest,
-  })  : _fetchManifest = fetchManifest,
+  })  : _fetchComplete = fetchComplete,
         _synchronizeManifest = synchronizeManifest;
 
-  final MediaManifestFetchOperation _fetchManifest;
+  final MediaManifestFetchCompleteOperation _fetchComplete;
   final MediaManifestSynchronizationOperation _synchronizeManifest;
 
   bool _isRunning = false;
@@ -85,9 +88,9 @@ class MediaDownloadSyncService {
   Future<MediaDownloadSyncServiceResult> _run(
     MediaHttpCancellationToken token,
   ) async {
-    late final List<MediaDownloadDescriptor> descriptors;
+    late final MediaDownloadManifest manifest;
     try {
-      descriptors = await _fetchManifest(cancellationToken: token);
+      manifest = await _fetchComplete(cancellationToken: token);
     } on MediaManifestFetchException catch (error) {
       if (token.isCancelled ||
           error.failure == MediaManifestFetchFailure.cancelled) {
@@ -114,30 +117,37 @@ class MediaDownloadSyncService {
     }
 
     if (token.isCancelled) {
-      return const MediaDownloadSyncServiceResult._(
+      return MediaDownloadSyncServiceResult._(
         status: MediaDownloadSyncServiceStatus.cancelled,
+        manifest: manifest,
       );
     }
 
     try {
       final result = await _synchronizeManifest(
-        descriptors,
+        manifest.items,
         cancellationToken: token,
       );
+      final status = result.cancelled
+          ? MediaDownloadSyncServiceStatus.cancelled
+          : result.failedCount == 0
+              ? MediaDownloadSyncServiceStatus.completed
+              : MediaDownloadSyncServiceStatus.synchronizationFailed;
       return MediaDownloadSyncServiceResult._(
-        status: result.cancelled
-            ? MediaDownloadSyncServiceStatus.cancelled
-            : MediaDownloadSyncServiceStatus.completed,
+        status: status,
         syncResult: result,
+        manifest: manifest,
       );
     } catch (_) {
       if (token.isCancelled) {
-        return const MediaDownloadSyncServiceResult._(
+        return MediaDownloadSyncServiceResult._(
           status: MediaDownloadSyncServiceStatus.cancelled,
+          manifest: manifest,
         );
       }
-      return const MediaDownloadSyncServiceResult._(
+      return MediaDownloadSyncServiceResult._(
         status: MediaDownloadSyncServiceStatus.synchronizationFailed,
+        manifest: manifest,
       );
     }
   }
