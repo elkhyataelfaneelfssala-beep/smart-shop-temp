@@ -258,10 +258,10 @@ void main() {
         MediaStorageChannelContract.mimeTypeKey: 'video/mp4',
         MediaStorageChannelContract.durationMsKey: 12500,
       };
+      final missingDuration = Map<String, Object?>.of(base)
+        ..remove(MediaStorageChannelContract.durationMsKey);
       final invalidResponses = <Map<String, Object?>>[
-        <String, Object?>{
-          ...base..remove(MediaStorageChannelContract.durationMsKey),
-        },
+        missingDuration,
         <String, Object?>{
           ...base,
           MediaStorageChannelContract.durationMsKey: null,
