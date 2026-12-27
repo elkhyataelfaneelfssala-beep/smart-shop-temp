@@ -37,6 +37,10 @@ class MediaDownloadManifestParser {
       throw const FormatException('Media manifest generatedAt must be a UTC timestamp.');
     }
 
+    if (!generatedAtValue.endsWith('Z')) {
+      throw const FormatException('Media manifest generatedAt must use UTC.');
+    }
+
     late final DateTime generatedAt;
     try {
       generatedAt = DateTime.parse(generatedAtValue);
@@ -96,6 +100,10 @@ class MediaDownloadManifestParser {
         commonOwnerScope = ownerScope;
       } else if (commonOwnerScope != ownerScope) {
         throw const FormatException('Media manifest items must share one ownerScope.');
+      }
+
+      if (!expiresAtValue.endsWith('Z')) {
+        throw const FormatException('Media manifest item expiresAt must use UTC.');
       }
 
       late final DateTime expiresAt;
