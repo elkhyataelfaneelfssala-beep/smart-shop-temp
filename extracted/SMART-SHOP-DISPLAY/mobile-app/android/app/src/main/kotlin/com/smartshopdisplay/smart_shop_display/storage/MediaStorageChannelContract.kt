@@ -23,6 +23,7 @@ object MediaStorageChannelContract {
     const val METHOD_OPEN_ASSET = "openAsset"
     const val METHOD_CLOSE_ASSET = "closeAsset"
     const val METHOD_RUN_RECOVERY = "runRecovery"
+    const val METHOD_CREATE_AND_ACTIVATE_PLAYLIST = "createAndActivatePlaylist"
 
     const val KEY_PROTOCOL_VERSION = "protocolVersion"
     const val KEY_OWNER_NAMESPACE = "ownerNamespace"
@@ -39,6 +40,17 @@ object MediaStorageChannelContract {
     const val KEY_ASSET = "asset"
     const val KEY_OWNER_ID = "ownerId"
     const val KEY_MINIMUM_ORPHAN_BLOB_AGE_MILLIS = "minimumOrphanBlobAgeMillis"
+    const val KEY_SCREEN_ID = "screenId"
+    const val KEY_PLAYLIST_ID = "playlistId"
+    const val KEY_REVISION = "revision"
+    const val KEY_MANIFEST_SHA256 = "manifestSha256"
+    const val KEY_GENERATED_AT = "generatedAt"
+    const val KEY_PLAYLIST_ITEMS = "items"
+    const val KEY_POSITION = "position"
+    const val KEY_IS_REQUIRED = "isRequired"
+    const val KEY_DURATION_OVERRIDE_MS = "durationOverrideMs"
+    const val KEY_PLAYLIST_STATE = "state"
+    const val KEY_ACTIVATED_AT = "activatedAt"
     const val KEY_ALL_STEPS_SUCCEEDED = "allStepsSucceeded"
     const val KEY_WRITE_SESSION_CLEANUP = "writeSessionCleanup"
     const val KEY_ORPHAN_BLOB_CLEANUP = "orphanBlobCleanup"
@@ -87,6 +99,24 @@ object MediaStorageChannelContract {
         METHOD_OPEN_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID, KEY_ASSET_ID),
         METHOD_CLOSE_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_READ_HANDLE),
         METHOD_RUN_RECOVERY to setOf(KEY_PROTOCOL_VERSION, KEY_MINIMUM_ORPHAN_BLOB_AGE_MILLIS),
+        METHOD_CREATE_AND_ACTIVATE_PLAYLIST to setOf(
+            KEY_PROTOCOL_VERSION, KEY_OWNER_ID, KEY_SCREEN_ID, KEY_PLAYLIST_ID,
+            KEY_REVISION, KEY_MANIFEST_SHA256, KEY_GENERATED_AT, KEY_EXPIRES_AT,
+            KEY_PLAYLIST_ITEMS
+        ),
+    )
+
+
+    /** Exact top-level result fields returned after atomic playlist activation. */
+    val CREATE_AND_ACTIVATE_PLAYLIST_RESULT_KEYS: Set<String> = setOf(
+        KEY_OWNER_ID, KEY_SCREEN_ID, KEY_PLAYLIST_ID, KEY_REVISION,
+        KEY_MANIFEST_SHA256, KEY_PLAYLIST_STATE, KEY_GENERATED_AT, KEY_EXPIRES_AT,
+        "createdAt", KEY_ACTIVATED_AT, KEY_PLAYLIST_ITEMS
+    )
+
+    /** Exact accepted fields for each playlist item. */
+    val PLAYLIST_ITEM_ARGUMENT_KEYS: Set<String> = setOf(
+        KEY_ASSET_ID, KEY_POSITION, KEY_IS_REQUIRED, KEY_DURATION_OVERRIDE_MS
     )
 
     /** Exact fields returned by openAsset; no owner, asset ID, or path is exposed. */
