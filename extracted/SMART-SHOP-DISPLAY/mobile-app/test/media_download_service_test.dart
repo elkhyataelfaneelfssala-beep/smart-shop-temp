@@ -65,7 +65,7 @@ class _FakeTransport implements MediaHttpTransport {
     if (result is! MediaHttpResponse) {
       throw result;
     }
-    return result as MediaHttpResponse;
+    return result;
   }
 }
 
