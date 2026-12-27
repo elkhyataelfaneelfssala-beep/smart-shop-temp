@@ -65,28 +65,38 @@ class AndroidMediaDurationReader(
             DurationReadResult.FailureReason.METADATA_READ_FAILED
         )
         try {
-            try {
+            val opened = try {
                 retriever.setDataSource(file.absolutePath)
-                val rawDuration = retriever.extractDurationMetadata()
-                result = when {
-                    rawDuration == null -> DurationReadResult.Failure(
-                        DurationReadResult.FailureReason.DURATION_MISSING
-                    )
-                    else -> {
-                        val duration = rawDuration.toLongOrNull()
-                        if (duration != null && duration > 0L) {
-                            DurationReadResult.Success(duration)
-                        } else {
-                            DurationReadResult.Failure(
-                                DurationReadResult.FailureReason.DURATION_INVALID
-                            )
-                        }
-                    }
-                }
+                true
             } catch (_: Exception) {
                 result = DurationReadResult.Failure(
-                    DurationReadResult.FailureReason.METADATA_READ_FAILED
+                    DurationReadResult.FailureReason.OPEN_FAILED
                 )
+                false
+            }
+            if (opened) {
+                try {
+                    val rawDuration = retriever.extractDurationMetadata()
+                    result = when {
+                        rawDuration == null -> DurationReadResult.Failure(
+                            DurationReadResult.FailureReason.DURATION_MISSING
+                        )
+                        else -> {
+                            val duration = rawDuration.toLongOrNull()
+                            if (duration != null && duration > 0L) {
+                                DurationReadResult.Success(duration)
+                            } else {
+                                DurationReadResult.Failure(
+                                    DurationReadResult.FailureReason.DURATION_INVALID
+                                )
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                    result = DurationReadResult.Failure(
+                        DurationReadResult.FailureReason.METADATA_READ_FAILED
+                    )
+                }
             }
         } finally {
             try {
