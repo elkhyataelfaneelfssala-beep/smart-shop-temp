@@ -67,35 +67,26 @@ class AndroidMediaDurationReader(
         try {
             try {
                 retriever.setDataSource(file.absolutePath)
-            } catch (_: Exception) {
-                result = DurationReadResult.Failure(
-                    DurationReadResult.FailureReason.OPEN_FAILED
-                )
-                return result
-            }
-
-            val rawDuration = try {
-                retriever.extractDurationMetadata()
+                val rawDuration = retriever.extractDurationMetadata()
+                result = when {
+                    rawDuration == null -> DurationReadResult.Failure(
+                        DurationReadResult.FailureReason.DURATION_MISSING
+                    )
+                    else -> {
+                        val duration = rawDuration.toLongOrNull()
+                        if (duration != null && duration > 0L) {
+                            DurationReadResult.Success(duration)
+                        } else {
+                            DurationReadResult.Failure(
+                                DurationReadResult.FailureReason.DURATION_INVALID
+                            )
+                        }
+                    }
+                }
             } catch (_: Exception) {
                 result = DurationReadResult.Failure(
                     DurationReadResult.FailureReason.METADATA_READ_FAILED
                 )
-                return result
-            }
-            result = when {
-                rawDuration == null -> DurationReadResult.Failure(
-                    DurationReadResult.FailureReason.DURATION_MISSING
-                )
-                else -> {
-                    val duration = rawDuration.toLongOrNull()
-                    if (duration != null && duration > 0L) {
-                        DurationReadResult.Success(duration)
-                    } else {
-                        DurationReadResult.Failure(
-                            DurationReadResult.FailureReason.DURATION_INVALID
-                        )
-                    }
-                }
             }
         } finally {
             try {
@@ -107,5 +98,4 @@ class AndroidMediaDurationReader(
             }
         }
         return result
-    }
-}
+    }}
