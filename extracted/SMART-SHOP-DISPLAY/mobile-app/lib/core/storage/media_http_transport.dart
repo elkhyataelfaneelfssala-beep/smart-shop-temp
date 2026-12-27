@@ -130,6 +130,7 @@ class HttpClientMediaHttpTransport implements MediaHttpTransport {
       }
 
       token._onCancel(abortRequest);
+      request.followRedirects = false;
       late HttpClientResponse response;
       try {
         for (final entry in currentHeaders.entries) {
