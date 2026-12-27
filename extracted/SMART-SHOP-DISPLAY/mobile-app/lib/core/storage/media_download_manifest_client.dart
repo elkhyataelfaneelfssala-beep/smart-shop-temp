@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'dart:typed_data';
 
 import 'media_download_manifest_parser.dart';
@@ -156,6 +158,106 @@ class MediaDownloadManifestClient {
 
     try {
       return _parser.parse(manifestJson);
+    } on FormatException {
+      throw const MediaManifestFetchException(
+        MediaManifestFetchFailure.invalidManifest,
+      );
+    } catch (_) {
+      throw const MediaManifestFetchException(
+        MediaManifestFetchFailure.invalidManifest,
+      );
+    }
+  }
+
+  /// Fetches and validates the complete manifest, including its original
+  /// response-byte digest. The legacy [fetch] operation remains unchanged.
+  Future<MediaDownloadManifest> fetchComplete({
+    MediaHttpCancellationToken? cancellationToken,
+  }) async {
+    final token = cancellationToken ?? MediaHttpCancellationToken();
+    if (token.isCancelled) {
+      throw const MediaManifestFetchException(
+        MediaManifestFetchFailure.cancelled,
+      );
+    }
+
+    late final MediaManifestRequest request;
+    try {
+      request = await _requestProvider();
+    } catch (_) {
+      throw const MediaManifestFetchException(
+        MediaManifestFetchFailure.requestProvider,
+      );
+    }
+
+    if (token.isCancelled) {
+      throw const MediaManifestFetchException(
+        MediaManifestFetchFailure.cancelled,
+      );
+    }
+
+    final uri = request.manifestUri;
+    if (uri.scheme.toLowerCase() != 'https' ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      throw const MediaManifestFetchException(
+        MediaManifestFetchFailure.invalidManifestUri,
+      );
+    }
+
+    late final MediaHttpResponse response;
+    try {
+      response = await _transport.get(
+        uri,
+        headers: request.headers,
+        cancellationToken: token,
+      );
+    } catch (_) {
+      if (token.isCancelled) {
+        throw const MediaManifestFetchException(
+          MediaManifestFetchFailure.cancelled,
+        );
+      }
+      throw const MediaManifestFetchException(
+        MediaManifestFetchFailure.transport,
+      );
+    }
+
+    if (token.isCancelled) {
+      throw const MediaManifestFetchException(
+        MediaManifestFetchFailure.cancelled,
+      );
+    }
+    if (response.statusCode != 200) {
+      throw MediaManifestFetchException(
+        MediaManifestFetchFailure.httpStatus,
+        statusCode: response.statusCode,
+      );
+    }
+
+    final bytes = await _readBoundedBody(response.body, token);
+    final manifestSha256 = sha256.convert(bytes).toString();
+    late final String manifestJson;
+    try {
+      manifestJson = utf8.decode(bytes, allowMalformed: false);
+    } on FormatException {
+      throw const MediaManifestFetchException(
+        MediaManifestFetchFailure.invalidUtf8,
+      );
+    }
+
+    if (token.isCancelled) {
+      throw const MediaManifestFetchException(
+        MediaManifestFetchFailure.cancelled,
+      );
+    }
+
+    try {
+      return _parser.parseComplete(
+        manifestJson,
+        manifestSha256: manifestSha256,
+      );
     } on FormatException {
       throw const MediaManifestFetchException(
         MediaManifestFetchFailure.invalidManifest,
