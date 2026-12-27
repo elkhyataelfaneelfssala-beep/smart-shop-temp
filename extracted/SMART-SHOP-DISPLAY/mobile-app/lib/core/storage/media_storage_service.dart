@@ -52,6 +52,22 @@ class MediaStorageService {
       }
 
       final verified = await _port.verifyWrite(handle);
+      final isVideo = request.mimeType == 'video/mp4' ||
+          request.mimeType == 'video/webm';
+      final isImage = request.mimeType == 'image/jpeg' ||
+          request.mimeType == 'image/png' ||
+          request.mimeType == 'image/webp';
+      final durationMatches = isVideo
+          ? verified.durationMs != null &&
+              asset.durationMs != null &&
+              verified.durationMs! > 0 &&
+              asset.durationMs! > 0 &&
+              verified.durationMs! <= MediaAssetDescriptor.maxVideoDurationMs &&
+              asset.durationMs! <= MediaAssetDescriptor.maxVideoDurationMs &&
+              (verified.durationMs! - asset.durationMs!).abs() <= 1000
+          : isImage
+              ? verified.durationMs == null && asset.durationMs == null
+              : verified.durationMs == asset.durationMs;
       if (verified.sha256.toLowerCase() !=
               request.expectedSha256.toLowerCase() ||
           verified.byteSize != request.expectedBytes ||
@@ -59,7 +75,7 @@ class MediaStorageService {
           verified.sha256.toLowerCase() != asset.sha256.toLowerCase() ||
           verified.byteSize != asset.byteSize ||
           verified.mimeType != asset.mimeType ||
-          verified.durationMs != asset.durationMs) {
+          !durationMatches) {
         throw const MediaStorageException(
           code: MediaStorageErrorCode.integrityCheckFailed,
           message: 'Verified media does not match the requested asset metadata.',
