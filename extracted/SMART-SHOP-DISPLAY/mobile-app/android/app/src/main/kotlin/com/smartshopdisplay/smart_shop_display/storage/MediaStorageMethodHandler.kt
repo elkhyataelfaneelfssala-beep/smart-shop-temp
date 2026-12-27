@@ -50,11 +50,6 @@ class MediaStorageMethodHandler(
 ) : MethodChannel.MethodCallHandler {
     private val sessions = mutableMapOf<String, ActiveMediaWrite>()
 
-    companion object {
-        const val MAX_DECLARED_DURATION_DELTA_MS = 1_000L
-        private val VIDEO_MIME_TYPES = setOf("video/mp4", "video/webm")
-        private val IMAGE_MIME_TYPES = setOf("image/jpeg", "image/png", "image/webp")
-    }
 
     @Synchronized
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -553,6 +548,9 @@ class MediaStorageMethodHandler(
     }
 
     private companion object {
+        const val MAX_DECLARED_DURATION_DELTA_MS = 1_000L
+        val VIDEO_MIME_TYPES = setOf("video/mp4", "video/webm")
+        val IMAGE_MIME_TYPES = setOf("image/jpeg", "image/png", "image/webp")
         val OWNER_NAMESPACE = Regex("^[A-Za-z0-9_-]{1,64}$")
         val SHA256_PATTERN = Regex("^[a-fA-F0-9]{64}$")
         val IDENTIFIER = Regex("^[A-Za-z0-9_-]{1,160}$")
