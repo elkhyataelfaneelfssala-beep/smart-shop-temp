@@ -62,7 +62,7 @@ class _FakeTransport implements MediaHttpTransport {
   }) async {
     calls++;
     final result = responses[calls - 1];
-    if (result is Object && result is! MediaHttpResponse) {
+    if (result is! MediaHttpResponse) {
       throw result;
     }
     return result as MediaHttpResponse;
