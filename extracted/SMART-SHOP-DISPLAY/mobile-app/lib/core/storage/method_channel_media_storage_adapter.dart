@@ -608,8 +608,56 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   }
 
   @override
-  Future<MediaReadHandle> openAsset(String assetId) =>
-      _notImplemented('openAsset');
+  Future<MediaReadHandle> openAsset(String ownerId, String assetId) async {
+    final response = await _invoke(
+      MediaStorageChannelContract.openAsset,
+      _assetArguments(ownerId: ownerId, assetId: assetId),
+    );
+    final map = _asStringMap(response, 'openAsset');
+    _requireExactKeys(
+      map,
+      MediaStorageChannelContract.openAssetResponseKeys,
+      'openAsset',
+    );
+
+    final handle = _requiredString(
+      map,
+      MediaStorageChannelContract.readHandleKey,
+    );
+    final byteSizeValue = map[MediaStorageChannelContract.byteSizeKey];
+    if (byteSizeValue is! int ||
+        byteSizeValue <= 0 ||
+        byteSizeValue > MediaAssetDescriptor.maxMediaBytes) {
+      throw _protocolError('openAsset byteSize must be a valid positive integer.');
+    }
+    final mimeType = _requiredString(
+      map,
+      MediaStorageChannelContract.mimeTypeKey,
+    );
+    if (!MediaAssetDescriptor.isSupportedMimeType(mimeType)) {
+      throw _protocolError('openAsset returned an unsupported MIME type.');
+    }
+    return MediaReadHandle(
+      handle: handle,
+      byteSize: byteSizeValue,
+      mimeType: mimeType,
+    );
+  }
+
+  @override
+  Future<void> closeAsset(String readHandle) async {
+    final response = await _invoke(
+      MediaStorageChannelContract.closeAsset,
+      <String, Object?>{
+        MediaStorageChannelContract.protocolVersionKey:
+            MediaStorageChannelContract.protocolVersion,
+        MediaStorageChannelContract.readHandleKey: readHandle,
+      },
+    );
+    if (response != null) {
+      throw _protocolError('closeAsset response must be null.');
+    }
+  }
 
   @override
   Future<MediaAssetDescriptor?> getAssetInfo(String assetId) =>
