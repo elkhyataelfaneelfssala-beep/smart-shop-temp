@@ -107,29 +107,38 @@ class MediaDownloadSyncCoordinator {
     for (final descriptor in descriptors) {
       if (token.isCancelled) break;
 
+      MediaDownloadExistingAsset? existing;
       try {
-        final existing = await _findExisting(
+        existing = await _findExisting(
           descriptor.ownerScope,
           descriptor.assetId,
         );
-
+      } catch (_) {
         if (token.isCancelled) break;
+        failures.add(MediaDownloadSyncItemFailure(
+          assetId: descriptor.assetId,
+          reason: MediaDownloadSyncFailureReason.lookupFailed,
+        ));
+        continue;
+      }
 
-        if (existing != null &&
-            existing.sha256.toLowerCase() == descriptor.sha256.toLowerCase() &&
-            existing.byteSize == descriptor.expectedBytes) {
-          skipped++;
-          continue;
-        }
+      if (token.isCancelled) break;
 
-        if (token.isCancelled) break;
+      if (existing != null &&
+          existing.sha256.toLowerCase() == descriptor.sha256.toLowerCase() &&
+          existing.byteSize == descriptor.expectedBytes) {
+        skipped++;
+        continue;
+      }
+
+      if (token.isCancelled) break;
+      try {
         await _downloadItem(descriptor, cancellationToken: token);
         downloaded++;
       } catch (error) {
-        final reason = _classifyFailure(error, token);
         failures.add(MediaDownloadSyncItemFailure(
           assetId: descriptor.assetId,
-          reason: reason,
+          reason: _classifyFailure(error, token),
         ));
       }
     }
