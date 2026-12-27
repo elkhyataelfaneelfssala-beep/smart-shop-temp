@@ -51,6 +51,34 @@ String _manifest({
       'unknownManifestField': {'ignored': true},
     });
 
+
+Map<String, Object?> _completeManifest({
+  String screenId = 'screen-main',
+  String playlistId = 'playlist-main',
+  int revision = 3,
+  String generatedAt = '2026-12-27T12:00:00Z',
+  String? expiresAt,
+  List<Object?>? items,
+}) {
+  final manifest = <String, Object?>{
+    'screenId': screenId,
+    'playlistId': playlistId,
+    'revision': revision,
+    'generatedAt': generatedAt,
+    'items': items ??
+        [
+          {
+            ..._imageItem(assetId: 'asset-one'),
+            'isRequired': false,
+            'displayDurationMs': 5000,
+          },
+          _imageItem(assetId: 'asset-two'),
+        ],
+  };
+  if (expiresAt != null) manifest['expiresAt'] = expiresAt;
+  return manifest;
+}
+
 MediaDownloadManifestParser _parser() => MediaDownloadManifestParser(
       clock: () => DateTime.utc(2026, 12, 27, 12),
     );
@@ -166,6 +194,109 @@ void main() {
       expect(caught.toString(), isNot(contains('manifest-secret')));
       expect(caught.toString(), isNot(contains('cdn.example.test')));
       expect(_parser().toString(), isNot(contains('cdn.example.test')));
+    });
+
+    test('parseComplete returns every manifest and item field in order', () {
+      final manifest = _parser().parseComplete(
+        jsonEncode(_completeManifest(
+          expiresAt: '2027-01-01T00:00:00Z',
+          items: [
+            {
+              ..._imageItem(assetId: 'asset-one'),
+              'isRequired': false,
+              'displayDurationMs': 5000,
+            },
+            _imageItem(assetId: 'asset-two'),
+          ],
+        )),
+        manifestSha256: _sha,
+      );
+
+      expect(manifest.screenId, 'screen-main');
+      expect(manifest.playlistId, 'playlist-main');
+      expect(manifest.revision, 3);
+      expect(manifest.generatedAt, DateTime.utc(2026, 12, 27, 12));
+      expect(manifest.expiresAt, DateTime.utc(2027));
+      expect(manifest.manifestSha256, _sha);
+      expect(manifest.items.map((item) => item.assetId).toList(),
+          ['asset-one', 'asset-two']);
+      expect(manifest.items.first.isRequired, isFalse);
+      expect(manifest.items.first.displayDurationMs, 5000);
+      expect(manifest.items.last.isRequired, isTrue);
+      expect(manifest.items.last.displayDurationMs, isNull);
+    });
+
+    test('parseComplete rejects each missing required top-level field', () {
+      for (final field in [
+        'screenId',
+        'playlistId',
+        'revision',
+        'generatedAt',
+        'items',
+      ]) {
+        final manifest = _completeManifest()..remove(field);
+        expect(
+          () => _parser().parseComplete(
+            jsonEncode(manifest),
+            manifestSha256: _sha,
+          ),
+          throwsA(isA<FormatException>()),
+          reason: 'Missing $field must be rejected',
+        );
+      }
+    });
+
+    test('parseComplete rejects unknown top-level and item fields', () {
+      final unknownTopLevel = _completeManifest()
+        ..['unexpected'] = 'not-supported';
+      expect(
+        () => _parser().parseComplete(
+          jsonEncode(unknownTopLevel),
+          manifestSha256: _sha,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+
+      final item = _imageItem()..remove('futureField');
+      item['unexpected'] = true;
+      expect(
+        () => _parser().parseComplete(
+          jsonEncode(_completeManifest(items: [item])),
+          manifestSha256: _sha,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('parseComplete rejects assetId values outside the required pattern', () {
+      for (final invalidAssetId in [
+        '',
+        'contains space',
+        'contains/slash',
+        'contains.dot',
+        List.filled(161, 'a').join(),
+      ]) {
+        expect(
+          () => _parser().parseComplete(
+            jsonEncode(_completeManifest(
+              items: [_imageItem(assetId: invalidAssetId)],
+            )),
+            manifestSha256: _sha,
+          ),
+          throwsA(isA<FormatException>()),
+          reason: 'Invalid assetId must be rejected',
+        );
+      }
+    });
+
+    test('parseComplete rejects an empty items list', () {
+      expect(
+        () => _parser().parseComplete(
+          jsonEncode(_completeManifest(items: const [])),
+          manifestSha256: _sha,
+        ),
+        throwsA(isA<FormatException>()),
+      );
     });
   });
 }
