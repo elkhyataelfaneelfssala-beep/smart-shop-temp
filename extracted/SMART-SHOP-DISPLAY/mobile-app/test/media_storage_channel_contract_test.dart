@@ -26,12 +26,16 @@ void main() {
         'listAssets',
         'resolveAsset',
         'deleteAsset',
+        'openAsset',
+        'closeAsset',
         'runRecovery',
       },
     );
     expect(MediaStorageChannelContract.methodArguments['listAssets'], {'protocolVersion', 'ownerId'});
     expect(MediaStorageChannelContract.methodArguments['resolveAsset'], {'protocolVersion', 'ownerId', 'assetId'});
     expect(MediaStorageChannelContract.methodArguments['deleteAsset'], {'protocolVersion', 'ownerId', 'assetId'});
+    expect(MediaStorageChannelContract.methodArguments['openAsset'], {'protocolVersion', 'ownerId', 'assetId'});
+    expect(MediaStorageChannelContract.methodArguments['closeAsset'], {'protocolVersion', 'readHandle'});
     expect(
       MediaStorageChannelContract.methodArguments['runRecovery'],
       {'protocolVersion', 'minimumOrphanBlobAgeMillis'},
