@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'dart:typed_data';
 
 import 'media_download_manifest_parser.dart';
 import 'media_download_models.dart';
