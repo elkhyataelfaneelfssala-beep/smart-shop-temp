@@ -60,12 +60,13 @@ void main() {
     String ownerId = 'owner-a',
     String assetId = 'asset-a',
     String sha = digest,
+    int expectedBytes = 4,
   }) =>
       MediaWriteRequest(
         ownerId: ownerId,
         assetId: assetId,
         expectedSha256: sha,
-        expectedBytes: 4,
+        expectedBytes: expectedBytes,
         mimeType: 'image/jpeg',
         extension: 'jpg',
       );
@@ -78,6 +79,7 @@ void main() {
     String mimeType = 'image/jpeg',
     String extension = 'jpg',
     int? durationMs,
+    int byteSize = 4,
   }) =>
       MediaAssetDescriptor(
         assetId: assetId,
@@ -85,7 +87,7 @@ void main() {
         sha256: sha,
         mimeType: mimeType,
         extension: extension,
-        byteSize: 4,
+        byteSize: byteSize,
         relativePath: 'blobs/aa/$digest.$extension',
         state: state,
         createdAt: createdAt,
@@ -122,6 +124,138 @@ void main() {
       expect(fake.committedAssetCount, 1);
       expect((await service.getAssetInfo('asset-a'))?.ownerId, 'owner-a');
       expect((await service.openAsset('owner-a', 'asset-a')).byteSize, 4);
+    });
+
+    test('streams small chunks and preserves sequential append offsets', () async {
+      final fake = _RecordingMediaStorageAdapter();
+      final service = MediaStorageService(fake);
+
+      await service.storeMediaStream(
+        request: request(),
+        stream: Stream<Uint8List>.fromIterable([
+          Uint8List.fromList([1]),
+          Uint8List.fromList([2, 3]),
+          Uint8List.fromList([4]),
+        ]),
+        asset: asset(),
+      );
+
+      expect(fake.appendOffsets, [0, 1, 3]);
+      expect(fake.appendLengths, [1, 2, 1]);
+      expect(fake.verifyCallCount, 1);
+      expect(fake.stagedWriteCount, 0);
+      expect(fake.committedAssetCount, 1);
+    });
+
+    test('splits an incoming chunk larger than 256 KiB', () async {
+      const payloadSize = MediaStorageService.maxStreamAppendChunkBytes + 7;
+      final fake = _RecordingMediaStorageAdapter();
+      final service = MediaStorageService(fake);
+
+      await service.storeMediaStream(
+        request: request(expectedBytes: payloadSize),
+        stream: Stream<Uint8List>.value(Uint8List(payloadSize)),
+        asset: asset(byteSize: payloadSize),
+      );
+
+      expect(fake.appendOffsets, [0, MediaStorageService.maxStreamAppendChunkBytes]);
+      expect(fake.appendLengths, [MediaStorageService.maxStreamAppendChunkBytes, 7]);
+      expect(fake.appendLengths.every(
+        (length) => length <= MediaStorageService.maxStreamAppendChunkBytes,
+      ), isTrue);
+      expect(fake.stagedWriteCount, 0);
+      expect(fake.committedAssetCount, 1);
+    });
+
+    test('rejects a short stream before verification and cleans staging', () async {
+      final fake = _RecordingMediaStorageAdapter();
+      final service = MediaStorageService(fake);
+
+      await expectLater(
+        service.storeMediaStream(
+          request: request(),
+          stream: Stream<Uint8List>.value(Uint8List.fromList([1, 2, 3])),
+          asset: asset(),
+        ),
+        throwsA(isA<MediaStorageException>().having(
+          (error) => error.code,
+          'code',
+          MediaStorageErrorCode.invalidMetadata,
+        )),
+      );
+
+      expect(fake.verifyCallCount, 0);
+      expect(fake.stagedWriteCount, 0);
+      expect(fake.committedAssetCount, 0);
+    });
+
+    test('stops and cleans staging when the stream exceeds declared size', () async {
+      final fake = _RecordingMediaStorageAdapter();
+      final service = MediaStorageService(fake);
+
+      await expectLater(
+        service.storeMediaStream(
+          request: request(),
+          stream: Stream<Uint8List>.value(Uint8List.fromList([1, 2, 3, 4, 5])),
+          asset: asset(),
+        ),
+        throwsA(isA<MediaStorageException>().having(
+          (error) => error.code,
+          'code',
+          MediaStorageErrorCode.invalidMetadata,
+        )),
+      );
+
+      expect(fake.appendOffsets, [0]);
+      expect(fake.appendLengths, [4]);
+      expect(fake.verifyCallCount, 0);
+      expect(fake.stagedWriteCount, 0);
+      expect(fake.committedAssetCount, 0);
+    });
+
+    test('cleans staging and preserves an upstream stream error', () async {
+      final fake = _RecordingMediaStorageAdapter();
+      final service = MediaStorageService(fake);
+      final originalError = StateError('upstream stream failed');
+
+      Stream<Uint8List> failingStream() async* {
+        yield Uint8List.fromList([1, 2]);
+        throw originalError;
+      }
+
+      await expectLater(
+        service.storeMediaStream(
+          request: request(),
+          stream: failingStream(),
+          asset: asset(),
+        ),
+        throwsA(same(originalError)),
+      );
+
+      expect(fake.appendOffsets, [0]);
+      expect(fake.stagedWriteCount, 0);
+      expect(fake.committedAssetCount, 0);
+    });
+
+    test('cleans staging and preserves an append failure', () async {
+      final originalError = StateError('native append failed');
+      final fake = _RecordingMediaStorageAdapter(
+        appendFailure: originalError,
+      );
+      final service = MediaStorageService(fake);
+
+      await expectLater(
+        service.storeMediaStream(
+          request: request(),
+          stream: Stream<Uint8List>.value(Uint8List.fromList([1, 2, 3, 4])),
+          asset: asset(),
+        ),
+        throwsA(same(originalError)),
+      );
+
+      expect(fake.appendOffsets, [0]);
+      expect(fake.stagedWriteCount, 0);
+      expect(fake.committedAssetCount, 0);
     });
 
     test('rejects descriptor mismatch before opening a write session', () async {
@@ -418,4 +552,32 @@ void main() {
       );
     });
   });
+}
+
+class _RecordingMediaStorageAdapter extends FakeMediaStorageAdapter {
+  _RecordingMediaStorageAdapter({this.appendFailure});
+
+  final Object? appendFailure;
+  final List<int> appendOffsets = [];
+  final List<int> appendLengths = [];
+  int verifyCallCount = 0;
+
+  @override
+  Future<void> appendChunk(
+    String writeHandle,
+    Uint8List bytes, {
+    required int offset,
+  }) async {
+    appendOffsets.add(offset);
+    appendLengths.add(bytes.length);
+    final failure = appendFailure;
+    if (failure != null) throw failure;
+    await super.appendChunk(writeHandle, bytes, offset: offset);
+  }
+
+  @override
+  Future<VerifiedMediaWrite> verifyWrite(String writeHandle) async {
+    verifyCallCount++;
+    return super.verifyWrite(writeHandle);
+  }
 }
