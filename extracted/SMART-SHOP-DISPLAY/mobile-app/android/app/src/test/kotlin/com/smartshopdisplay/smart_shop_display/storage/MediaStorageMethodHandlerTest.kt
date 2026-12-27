@@ -119,6 +119,86 @@ class MediaStorageMethodHandlerTest {
         assertNull(call(handler, "verifyWrite", verifyArgs(h)).errorCode)
     }
 
+
+    private fun videoHandler(root: File, measuredDurationMs: Long): MediaStorageMethodHandler {
+        val videoBytes = byteArrayOf(0, 0, 0, 16) + "ftyp".toByteArray() + "isom".toByteArray()
+        val digest = sha(videoBytes)
+        val injectedVerifier = MediaSha256Verifier(
+            durationReader = MediaDurationReader { DurationReadResult.Success(measuredDurationMs) }
+        )
+        return MediaStorageMethodHandler(
+            storageInfoProvider = { mapOf("rootAvailable" to true, "totalBytes" to 1000L,
+                "usedBytes" to 250L, "availableBytes" to 750L) },
+            mediaFileStore = MediaFileStore(root, fileOperations = testFileOperations, verifier = injectedVerifier),
+            metadataRepository = repository,
+            verifier = injectedVerifier,
+            handleGenerator = { "video_handle" },
+        )
+    }
+
+    private fun videoBeginArgs(owner: String = "video_owner", assetId: String = "video_asset"): Map<String, Any> {
+        val bytes = byteArrayOf(0, 0, 0, 16) + "ftyp".toByteArray() + "isom".toByteArray()
+        return mapOf(
+            "protocolVersion" to 1, "ownerNamespace" to owner, "assetId" to assetId,
+            "expectedBytes" to bytes.size.toLong(), "expectedSha256" to sha(bytes),
+            "mimeType" to "video/mp4", "extension" to ".mp4"
+        )
+    }
+
+    private fun videoBytes() = byteArrayOf(0, 0, 0, 16) + "ftyp".toByteArray() + "isom".toByteArray()
+
+    private fun videoCommitArgs(handle: String, declaredDurationMs: Long) =
+        mapOf<String, Any>("protocolVersion" to 1, "writeHandle" to handle, "asset" to mapOf(
+            "assetId" to "video_asset", "ownerId" to "video_owner",
+            "sha256" to sha(videoBytes()), "mimeType" to "video/mp4",
+            "extension" to "mp4", "byteSize" to videoBytes().size.toLong(),
+            "durationMs" to declaredDurationMs
+        ))
+
+    @Test fun verifyWriteReturnsMeasuredDurationAndCommitPersistsMeasuredValue() {
+        val root = temporaryFolder.newFolder("duration-persist")
+        val handler = videoHandler(root, 20_000L)
+        val handle = handle(call(handler, "beginWrite", videoBeginArgs()))
+        call(handler, "appendChunk", appendArgs(handle, 0, videoBytes()))
+        val verified = call(handler, "verifyWrite", verifyArgs(handle))
+        assertNull(verified.errorCode)
+        assertEquals(20_000L, (verified.successValue as Map<*, *>)["durationMs"])
+
+        val committed = call(handler, "commitAsset", videoCommitArgs(handle, 20_500L))
+        assertNull(committed.errorCode)
+        assertEquals(20_000L, repository.getAsset("video_owner", "video_asset")?.durationMs)
+    }
+
+    @Test fun commitRejectsDeclaredVideoDurationOutsideOneSecondTolerance() {
+        val root = temporaryFolder.newFolder("duration-outside-tolerance")
+        val handler = videoHandler(root, 20_000L)
+        val handle = handle(call(handler, "beginWrite", videoBeginArgs()))
+        call(handler, "appendChunk", appendArgs(handle, 0, videoBytes()))
+        assertNull(call(handler, "verifyWrite", verifyArgs(handle)).errorCode)
+        assertEquals("integrityCheckFailed", call(handler, "commitAsset", videoCommitArgs(handle, 21_001L)).errorCode)
+        assertNull(repository.getAsset("video_owner", "video_asset"))
+    }
+
+    @Test fun commitRejectsDeclaredVideoDurationAboveFiftyFiveSeconds() {
+        val root = temporaryFolder.newFolder("duration-above-limit")
+        val handler = videoHandler(root, 55_000L)
+        val handle = handle(call(handler, "beginWrite", videoBeginArgs()))
+        call(handler, "appendChunk", appendArgs(handle, 0, videoBytes()))
+        assertNull(call(handler, "verifyWrite", verifyArgs(handle)).errorCode)
+        assertEquals("integrityCheckFailed", call(handler, "commitAsset", videoCommitArgs(handle, 55_001L)).errorCode)
+        assertNull(repository.getAsset("video_owner", "video_asset"))
+    }
+
+    @Test fun commitPersistsImageWithoutDuration() {
+        val root = temporaryFolder.newFolder("image-no-duration")
+        val handler = newHandler(root)
+        val handle = handle(call(handler, "beginWrite", beginArgs("image_owner", "image_asset")))
+        appendAndVerify(handler, handle)
+        val committed = call(handler, "commitAsset", commitArgs(handle, ownerId = "image_owner", assetId = "image_asset"))
+        assertNull(committed.errorCode)
+        assertNull(repository.getAsset("image_owner", "image_asset")?.durationMs)
+    }
+
     @Test fun runRecoveryReturnsCounterOnlyReportFromInjectedRunner() {
         var receivedAge = -1L
         val expected = mapOf<String, Any?>(
