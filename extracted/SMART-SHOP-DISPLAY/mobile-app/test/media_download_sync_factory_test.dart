@@ -240,5 +240,32 @@ class _UnusedMediaStoragePort implements MediaStoragePort {
   @override
   Future<MediaRecoveryRunReport> runRecovery({required int minimumOrphanBlobAgeMillis}) => throw UnimplementedError();
   @override
+  Future<MediaActivatedPlaylist> createAndActivatePlaylist({
+    required String ownerId,
+    required String screenId,
+    required String playlistId,
+    required int revision,
+    required String manifestSha256,
+    required DateTime generatedAt,
+    DateTime? expiresAt,
+    required List<MediaPlaylistItem> items,
+  }) async {
+    final now = DateTime.now().toUtc();
+    return MediaActivatedPlaylist(
+      ownerId: ownerId,
+      screenId: screenId,
+      playlistId: playlistId,
+      revision: revision,
+      manifestSha256: manifestSha256,
+      state: 'ACTIVE',
+      generatedAt: generatedAt,
+      expiresAt: expiresAt,
+      createdAt: now,
+      activatedAt: now,
+      items: items,
+    );
+  }
+
+  @override
   Future<void> removeStaging(String writeHandle) => throw UnimplementedError();
 }
