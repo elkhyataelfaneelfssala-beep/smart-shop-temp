@@ -20,6 +20,8 @@ abstract final class MediaStorageChannelContract {
   static const String listAssets = 'listAssets';
   static const String resolveAsset = 'resolveAsset';
   static const String deleteAsset = 'deleteAsset';
+  static const String openAsset = 'openAsset';
+  static const String closeAsset = 'closeAsset';
   static const String runRecovery = 'runRecovery';
 
   static const String protocolVersionKey = 'protocolVersion';
@@ -30,6 +32,7 @@ abstract final class MediaStorageChannelContract {
   static const String mimeTypeKey = 'mimeType';
   static const String extensionKey = 'extension';
   static const String writeHandleKey = 'writeHandle';
+  static const String readHandleKey = 'readHandle';
   static const String offsetKey = 'offset';
   static const String bytesKey = 'bytes';
   static const String assetKey = 'asset';
@@ -78,6 +81,11 @@ abstract final class MediaStorageChannelContract {
   static const String blobStillReferencedKey = 'blobStillReferenced';
   static const String fileDeletedKey = 'fileDeleted';
   static const String filePendingRecoveryKey = 'filePendingRecovery';
+  static const Set<String> openAssetResponseKeys = {
+    readHandleKey,
+    byteSizeKey,
+    mimeTypeKey,
+  };
 
   static const Set<String> assetResponseKeys = {
     assetIdKey,
@@ -131,6 +139,8 @@ abstract final class MediaStorageChannelContract {
     listAssets: {protocolVersionKey, ownerIdKey},
     resolveAsset: {protocolVersionKey, ownerIdKey, assetIdKey},
     deleteAsset: {protocolVersionKey, ownerIdKey, assetIdKey},
+    openAsset: {protocolVersionKey, ownerIdKey, assetIdKey},
+    closeAsset: {protocolVersionKey, readHandleKey},
     runRecovery: {protocolVersionKey, minimumOrphanBlobAgeMillisKey},
   };
 
