@@ -197,16 +197,20 @@ void main() {
     });
 
     test('parseComplete returns every manifest and item field in order', () {
+      final firstItem = _imageItem(assetId: 'asset-one')
+        ..remove('futureField');
+      final secondItem = _imageItem(assetId: 'asset-two')
+        ..remove('futureField');
       final manifest = _parser().parseComplete(
         jsonEncode(_completeManifest(
           expiresAt: '2027-01-01T00:00:00Z',
           items: [
             {
-              ..._imageItem(assetId: 'asset-one'),
+              ...firstItem,
               'isRequired': false,
               'displayDurationMs': 5000,
             },
-            _imageItem(assetId: 'asset-two'),
+            secondItem,
           ],
         )),
         manifestSha256: _sha,
@@ -279,7 +283,9 @@ void main() {
         expect(
           () => _parser().parseComplete(
             jsonEncode(_completeManifest(
-              items: [_imageItem(assetId: invalidAssetId)],
+              items: [
+                _imageItem(assetId: invalidAssetId)..remove('futureField'),
+              ],
             )),
             manifestSha256: _sha,
           ),
