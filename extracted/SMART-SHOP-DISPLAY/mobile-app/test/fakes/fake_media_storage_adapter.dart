@@ -11,11 +11,13 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
   FakeMediaStorageAdapter({
     MediaStorageInfo Function()? storageInfo,
     this.verifiedSha256Override,
+    this.verifiedDurationMsOverride,
     this.recoveryReport,
   }) : _storageInfo = storageInfo ?? _defaultStorageInfo;
 
   final MediaStorageInfo Function() _storageInfo;
   final String? verifiedSha256Override;
+  final int? verifiedDurationMsOverride;
   MediaRecoveryRunReport? recoveryReport;
   int recoveryCallCount = 0;
   int? lastMinimumOrphanBlobAgeMillis;
@@ -87,6 +89,7 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
       sha256: verifiedSha256Override ?? session.request.expectedSha256,
       byteSize: session.bytes.length,
       mimeType: session.request.mimeType,
+      durationMs: verifiedDurationMsOverride,
     );
     session.verified = result;
     return result;
