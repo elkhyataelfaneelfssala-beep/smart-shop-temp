@@ -146,4 +146,159 @@ void main() {
     expect(rendered, isNot(contains('do-not-leak')));
     expect(rendered, isNot(contains('cdn.example.test')));
   });
+
+  MediaDownloadDescriptor manifestItem({
+    String assetId = 'manifest-asset',
+    String ownerScope = 'shared-owner',
+    bool isRequired = true,
+    int? displayDurationMs,
+  }) =>
+      MediaDownloadDescriptor(
+        sourceUri: Uri.parse('https://cdn.example.test/temp/manifest-item'),
+        assetId: assetId,
+        ownerScope: ownerScope,
+        expectedBytes: 2048,
+        sha256: validSha,
+        mimeType: 'image/jpeg',
+        extension: 'jpg',
+        expiresAt: expiresAt,
+        isRequired: isRequired,
+        displayDurationMs: displayDurationMs,
+      );
+
+  MediaDownloadManifest validManifest({
+    String screenId = 'screen-1',
+    String playlistId = 'playlist-1',
+    int revision = 1,
+    DateTime? generatedAt,
+    DateTime? manifestExpiresAt,
+    String manifestSha256 = validSha,
+    List<MediaDownloadDescriptor>? items,
+  }) =>
+      MediaDownloadManifest(
+        screenId: screenId,
+        playlistId: playlistId,
+        revision: revision,
+        generatedAt: generatedAt ?? DateTime.utc(2026, 12, 1),
+        expiresAt: manifestExpiresAt,
+        manifestSha256: manifestSha256,
+        items: items ?? [manifestItem()],
+      );
+
+  test('descriptor defaults required to true and display duration to null', () {
+    final descriptor = image();
+    expect(descriptor.isRequired, isTrue);
+    expect(descriptor.displayDurationMs, isNull);
+  });
+
+  test('accepts display duration at both inclusive boundaries', () {
+    expect(image().displayDurationMs, isNull);
+    expect(manifestItem(displayDurationMs: 1000).displayDurationMs, 1000);
+    expect(manifestItem(displayDurationMs: 60000).displayDurationMs, 60000);
+  });
+
+  test('rejects display duration outside 1000 through 60000 milliseconds', () {
+    expect(() => manifestItem(displayDurationMs: 999), throwsArgumentError);
+    expect(() => manifestItem(displayDurationMs: 60001), throwsArgumentError);
+  });
+
+  test('creates a complete immutable manifest and reflects every field', () {
+    final generated = DateTime.utc(2026, 12, 1);
+    final manifestExpiry = DateTime.utc(2027, 1, 1);
+    final item = manifestItem(
+      assetId: 'manifest-asset',
+      ownerScope: 'shared-owner',
+      isRequired: false,
+      displayDurationMs: 12000,
+    );
+    final sourceItems = <MediaDownloadDescriptor>[item];
+    final manifest = validManifest(
+      screenId: 'screen-main',
+      playlistId: 'playlist-main',
+      revision: 7,
+      generatedAt: generated,
+      manifestExpiresAt: manifestExpiry,
+      manifestSha256: validSha,
+      items: sourceItems,
+    );
+
+    expect(manifest.screenId, 'screen-main');
+    expect(manifest.playlistId, 'playlist-main');
+    expect(manifest.revision, 7);
+    expect(manifest.generatedAt, generated);
+    expect(manifest.expiresAt, manifestExpiry);
+    expect(manifest.manifestSha256, validSha);
+    expect(manifest.items, hasLength(1));
+    expect(manifest.items.single, same(item));
+    expect(manifest.items.single.isRequired, isFalse);
+    expect(manifest.items.single.displayDurationMs, 12000);
+    sourceItems.clear();
+    expect(manifest.items, hasLength(1));
+    expect(() => manifest.items.add(manifestItem(assetId: 'other')), throwsUnsupportedError);
+  });
+
+  test('allows an omitted manifest expiry', () {
+    expect(validManifest().expiresAt, isNull);
+  });
+
+  test('rejects blank screen and playlist identifiers', () {
+    expect(() => validManifest(screenId: '  '), throwsArgumentError);
+    expect(() => validManifest(playlistId: ''), throwsArgumentError);
+  });
+
+  test('rejects non-positive manifest revisions', () {
+    expect(() => validManifest(revision: 0), throwsArgumentError);
+    expect(() => validManifest(revision: -1), throwsArgumentError);
+  });
+
+  test('rejects manifest expiry not later than generatedAt', () {
+    final generated = DateTime.utc(2026, 12, 1);
+    expect(
+      () => validManifest(generatedAt: generated, manifestExpiresAt: generated),
+      throwsArgumentError,
+    );
+    expect(
+      () => validManifest(
+        generatedAt: generated,
+        manifestExpiresAt: DateTime.utc(2026, 11, 30),
+      ),
+      throwsArgumentError,
+    );
+  });
+
+  test('rejects manifest SHA-256 unless 64 lowercase hexadecimal characters', () {
+    expect(() => validManifest(manifestSha256: 'xyz'), throwsArgumentError);
+    expect(() => validManifest(manifestSha256: List.filled(64, 'A').join()), throwsArgumentError);
+    expect(() => validManifest(manifestSha256: List.filled(64, 'g').join()), throwsArgumentError);
+    expect(() => validManifest(manifestSha256: List.filled(63, 'a').join()), throwsArgumentError);
+  });
+
+  test('rejects empty manifests and manifests with more than 100 items', () {
+    expect(() => validManifest(items: const []), throwsArgumentError);
+    final tooMany = List<MediaDownloadDescriptor>.generate(
+      101,
+      (index) => manifestItem(assetId: 'asset-$index'),
+    );
+    expect(() => validManifest(items: tooMany), throwsArgumentError);
+  });
+
+  test('rejects duplicate asset identifiers in a manifest', () {
+    expect(
+      () => validManifest(items: [
+        manifestItem(assetId: 'duplicate'),
+        manifestItem(assetId: 'duplicate'),
+      ]),
+      throwsArgumentError,
+    );
+  });
+
+  test('rejects differing owner scopes among manifest items', () {
+    expect(
+      () => validManifest(items: [
+        manifestItem(assetId: 'first', ownerScope: 'owner-a'),
+        manifestItem(assetId: 'second', ownerScope: 'owner-b'),
+      ]),
+      throwsArgumentError,
+    );
+  });
 }
