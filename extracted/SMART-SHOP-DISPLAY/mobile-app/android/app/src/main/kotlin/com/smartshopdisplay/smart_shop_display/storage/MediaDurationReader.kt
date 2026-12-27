@@ -107,4 +107,5 @@ class AndroidMediaDurationReader(
             }
         }
         return result
-    }}
+    }
+}
