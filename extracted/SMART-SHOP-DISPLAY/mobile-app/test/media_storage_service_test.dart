@@ -75,17 +75,36 @@ void main() {
     String assetId = 'asset-a',
     String sha = digest,
     MediaAssetState state = MediaAssetState.verified,
+    String mimeType = 'image/jpeg',
+    String extension = 'jpg',
+    int? durationMs,
   }) =>
       MediaAssetDescriptor(
         assetId: assetId,
         ownerId: ownerId,
         sha256: sha,
-        mimeType: 'image/jpeg',
-        extension: 'jpg',
+        mimeType: mimeType,
+        extension: extension,
         byteSize: 4,
-        relativePath: 'blobs/aa/$digest.jpg',
+        relativePath: 'blobs/aa/$digest.$extension',
         state: state,
         createdAt: createdAt,
+        durationMs: durationMs,
+      );
+
+  MediaWriteRequest videoRequest() => MediaWriteRequest(
+        ownerId: 'owner-a',
+        assetId: 'asset-a',
+        expectedSha256: digest,
+        expectedBytes: 4,
+        mimeType: 'video/mp4',
+        extension: 'mp4',
+      );
+
+  MediaAssetDescriptor videoAsset(int durationMs) => asset(
+        mimeType: 'video/mp4',
+        extension: 'mp4',
+        durationMs: durationMs,
       );
 
   group('MediaStorageService', () {
@@ -165,6 +184,81 @@ void main() {
       );
       expect(fake.stagedWriteCount, 0);
       expect(fake.committedAssetCount, 0);
+    });
+
+    test('accepts video duration differences within the 1000 ms tolerance', () async {
+      final fake = FakeMediaStorageAdapter(verifiedDurationMsOverride: 12000);
+      final service = MediaStorageService(fake);
+
+      await service.storeMedia(
+        request: videoRequest(),
+        chunks: [Uint8List.fromList([1, 2, 3, 4])],
+        asset: videoAsset(13000),
+      );
+
+      expect(fake.stagedWriteCount, 0);
+      expect(fake.committedAssetCount, 1);
+    });
+
+    test('rejects video duration differences outside tolerance and cleans staging', () async {
+      final fake = FakeMediaStorageAdapter(verifiedDurationMsOverride: 11999);
+      final service = MediaStorageService(fake);
+
+      await expectLater(
+        service.storeMedia(
+          request: videoRequest(),
+          chunks: [Uint8List.fromList([1, 2, 3, 4])],
+          asset: videoAsset(13000),
+        ),
+        throwsA(isA<MediaStorageException>().having(
+          (error) => error.code,
+          'code',
+          MediaStorageErrorCode.integrityCheckFailed,
+        )),
+      );
+      expect(fake.stagedWriteCount, 0);
+      expect(fake.committedAssetCount, 0);
+    });
+
+    test('rejects declared or extracted video duration above 55000 and cleans staging', () async {
+      for (final durations in [
+        (declared: 55001, extracted: 55001),
+        (declared: 54000, extracted: 55001),
+        (declared: 55001, extracted: 54000),
+      ]) {
+        final fake = FakeMediaStorageAdapter(
+          verifiedDurationMsOverride: durations.extracted,
+        );
+        final service = MediaStorageService(fake);
+        await expectLater(
+          service.storeMedia(
+            request: videoRequest(),
+            chunks: [Uint8List.fromList([1, 2, 3, 4])],
+            asset: videoAsset(durations.declared),
+          ),
+          throwsA(isA<MediaStorageException>().having(
+            (error) => error.code,
+            'code',
+            MediaStorageErrorCode.integrityCheckFailed,
+          )),
+        );
+        expect(fake.stagedWriteCount, 0);
+        expect(fake.committedAssetCount, 0);
+      }
+    });
+
+    test('keeps image verification duration null on both sides', () async {
+      final fake = FakeMediaStorageAdapter();
+      final service = MediaStorageService(fake);
+
+      await service.storeMedia(
+        request: request(),
+        chunks: [Uint8List.fromList([1, 2, 3, 4])],
+        asset: asset(),
+      );
+
+      expect(fake.stagedWriteCount, 0);
+      expect(fake.committedAssetCount, 1);
     });
 
     test('does not allow one owner descriptor to match another owner request',
