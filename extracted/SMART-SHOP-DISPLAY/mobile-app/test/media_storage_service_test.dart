@@ -102,7 +102,7 @@ void main() {
       expect(fake.stagedWriteCount, 0);
       expect(fake.committedAssetCount, 1);
       expect((await service.getAssetInfo('asset-a'))?.ownerId, 'owner-a');
-      expect((await service.openAsset('asset-a')).byteSize, 4);
+      expect((await service.openAsset('owner-a', 'asset-a')).byteSize, 4);
     });
 
     test('rejects descriptor mismatch before opening a write session', () async {
@@ -318,7 +318,7 @@ void main() {
     test('rejects missing assets when opening', () async {
       final service = MediaStorageService(FakeMediaStorageAdapter());
       await expectLater(
-        service.openAsset('missing'),
+        service.openAsset('owner-a', 'missing'),
         throwsA(isA<MediaStorageException>()),
       );
     });
