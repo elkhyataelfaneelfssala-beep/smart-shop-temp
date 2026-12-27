@@ -93,7 +93,6 @@ String _manifestJson({required List<Map<String, Object?>> items}) =>
       'screenId': 'screen-1',
       'playlistId': 'playlist-1',
       'revision': 1,
-      'version': 1,
       'generatedAt': _now.toIso8601String(),
       'items': items,
     });
