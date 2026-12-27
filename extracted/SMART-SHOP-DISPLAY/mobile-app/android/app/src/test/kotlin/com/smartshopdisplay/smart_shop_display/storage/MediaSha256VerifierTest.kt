@@ -12,7 +12,16 @@ class MediaSha256VerifierTest {
     private data class Sample(val mime: String, val extension: String, val bytes: ByteArray)
 
     @get:Rule val temporaryFolder = TemporaryFolder()
-    private val verifier = MediaSha256Verifier()
+
+    private fun verifier(durationMs: Long? = 12_000L) = MediaSha256Verifier(
+        durationReader = MediaDurationReader {
+            if (durationMs == null) {
+                DurationReadResult.Failure(DurationReadResult.FailureReason.DURATION_MISSING)
+            } else {
+                DurationReadResult.Success(durationMs)
+            }
+        }
+    )
 
     @Test fun verifiesEveryFormatInTheUnifiedAllowlist() {
         val samples = listOf(
@@ -28,7 +37,7 @@ class MediaSha256VerifierTest {
 
         samples.forEachIndexed { index, sample ->
             val file = writeSample("valid-$index", sample.bytes)
-            val result = verifier.verify(
+            val result = verifier().verify(
                 file,
                 sample.bytes.size.toLong(),
                 sha256(sample.bytes),
@@ -57,7 +66,7 @@ class MediaSha256VerifierTest {
         val bytes = png()
         val file = writeSample("digest.png", bytes)
         expectReason(MediaStorageException.Reason.HASH_MISMATCH) {
-            verifier.verify(file, bytes.size.toLong(), "0".repeat(64), "image/png", ".png")
+            verifier().verify(file, bytes.size.toLong(), "0".repeat(64), "image/png", ".png")
         }
     }
 
@@ -65,7 +74,7 @@ class MediaSha256VerifierTest {
         val bytes = png()
         val file = writeSample("size.png", bytes)
         expectReason(MediaStorageException.Reason.SIZE_MISMATCH) {
-            verifier.verify(file, bytes.size.toLong() + 1, sha256(bytes), "image/png", ".png")
+            verifier().verify(file, bytes.size.toLong() + 1, sha256(bytes), "image/png", ".png")
         }
     }
 
@@ -73,7 +82,7 @@ class MediaSha256VerifierTest {
         val bytes = png()
         val file = writeSample("renamed.jpg", bytes)
         expectReason(MediaStorageException.Reason.SIGNATURE_MISMATCH) {
-            verifier.verify(file, bytes.size.toLong(), sha256(bytes), "image/jpeg", ".jpg")
+            verifier().verify(file, bytes.size.toLong(), sha256(bytes), "image/jpeg", ".jpg")
         }
     }
 
@@ -81,14 +90,14 @@ class MediaSha256VerifierTest {
         val bytes = byteArrayOf(0x42, 0x4d, 0x00, 0x00)
         val file = writeSample("unsupported.bmp", bytes)
         expectReason(MediaStorageException.Reason.UNSUPPORTED_FORMAT) {
-            verifier.verify(file, bytes.size.toLong(), sha256(bytes), "image/bmp", ".bmp")
+            verifier().verify(file, bytes.size.toLong(), sha256(bytes), "image/bmp", ".bmp")
         }
     }
 
     @Test fun rejectsEmptyFile() {
         val file = writeSample("empty.png", byteArrayOf())
         expectReason(MediaStorageException.Reason.EMPTY_OR_TRUNCATED_MEDIA) {
-            verifier.verify(file, 1, "0".repeat(64), "image/png", ".png")
+            verifier().verify(file, 1, "0".repeat(64), "image/png", ".png")
         }
     }
 
@@ -96,15 +105,44 @@ class MediaSha256VerifierTest {
         val bytes = byteArrayOf(0x89.toByte(), 0x50)
         val file = writeSample("truncated.png", bytes)
         expectReason(MediaStorageException.Reason.EMPTY_OR_TRUNCATED_MEDIA) {
-            verifier.verify(file, bytes.size.toLong(), sha256(bytes), "image/png", ".png")
+            verifier().verify(file, bytes.size.toLong(), sha256(bytes), "image/png", ".png")
         }
+    }
+
+    @Test fun rejectsVideoWithoutExtractableDuration() {
+        val bytes = mp4()
+        val file = writeSample("missing-duration.mp4", bytes)
+        expectReason(MediaStorageException.Reason.EMPTY_OR_TRUNCATED_MEDIA) {
+            verifier(durationMs = null).verify(
+                file, bytes.size.toLong(), sha256(bytes), "video/mp4", ".mp4"
+            )
+        }
+    }
+
+    @Test fun rejectsVideoDurationAboveFiftyFiveSeconds() {
+        val bytes = mp4()
+        val file = writeSample("long-duration.mp4", bytes)
+        expectReason(MediaStorageException.Reason.EMPTY_OR_TRUNCATED_MEDIA) {
+            verifier(durationMs = 55_001L).verify(
+                file, bytes.size.toLong(), sha256(bytes), "video/mp4", ".mp4"
+            )
+        }
+    }
+
+    @Test fun imagesAlwaysHaveNullDuration() {
+        val bytes = png()
+        val file = writeSample("image-duration.png", bytes)
+        val result = verifier(durationMs = 12_000L).verify(
+            file, bytes.size.toLong(), sha256(bytes), "image/png", ".png"
+        )
+        assertEquals(null, result.durationMs)
     }
 
     @Test fun rejectsMimeExtensionPairNotInAllowlist() {
         val bytes = mp3()
         val file = writeSample("wrong-pair.mp3", bytes)
         expectReason(MediaStorageException.Reason.UNSUPPORTED_FORMAT) {
-            verifier.verify(file, bytes.size.toLong(), sha256(bytes), "audio/mp4", ".mp3")
+            verifier().verify(file, bytes.size.toLong(), sha256(bytes), "audio/mp4", ".mp3")
         }
     }
 
