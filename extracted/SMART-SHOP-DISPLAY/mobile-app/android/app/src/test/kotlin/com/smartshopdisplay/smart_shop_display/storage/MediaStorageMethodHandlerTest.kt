@@ -67,12 +67,15 @@ class MediaStorageMethodHandlerTest {
         handleGenerator: () -> String = { "opaque_" + System.nanoTime() },
         fileOperations: AtomicMediaFileOperations = testFileOperations,
         recoveryRunner: (Long) -> Map<String, Any?> = { emptyMap() },
-        readLeaseRegistry: MediaReadLeaseRegistry = MediaReadLeaseRegistry()) =
+        readLeaseRegistry: MediaReadLeaseRegistry = MediaReadLeaseRegistry(),
+        verifier: MediaSha256Verifier = MediaSha256Verifier()) =
         MediaStorageMethodHandler(
             storageInfoProvider = { mapOf("rootAvailable" to true, "totalBytes" to 1000L,
                 "usedBytes" to 250L, "availableBytes" to 750L) },
-            mediaFileStore = MediaFileStore(root, sessionIdGenerator = idGenerator, fileOperations = fileOperations),
+            mediaFileStore = MediaFileStore(root, sessionIdGenerator = idGenerator,
+                fileOperations = fileOperations, verifier = verifier),
             metadataRepository = repository,
+            verifier = verifier,
             handleGenerator = handleGenerator,
             recoveryRunner = recoveryRunner,
             readLeaseRegistry = readLeaseRegistry,
