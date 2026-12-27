@@ -88,7 +88,7 @@ class MediaDurationReaderTest {
         val result = reader(fake).readDuration(File(temporaryFolder.root, "staged.mp4"))
 
         assertEquals(
-            DurationReadResult.Failure(DurationReadResult.FailureReason.OPEN_FAILED),
+            DurationReadResult.Failure(DurationReadResult.FailureReason.METADATA_READ_FAILED),
             result
         )
         assertTrue(fake.released)
