@@ -309,6 +309,140 @@ class MediaMetadataRepositoryTest {
         assertEquals(6000L, playlist?.items?.last()?.durationOverrideMs)
     }
 
+    @Test fun atomicPlaylistCreationReplacesPreviousActivePlaylist() {
+        createVerifiedAsset("owner-a", "asset-old", SHA_A)
+        createVerifiedAsset("owner-a", "asset-new", SHA_B)
+        createDraft("owner-a", "screen-a", "playlist-old", 1)
+        repository.addPlaylistItem(
+            "owner-a", "screen-a", "playlist-old", PlaylistItemMetadata("asset-old", 0)
+        )
+        repository.activatePlaylist("owner-a", "screen-a", "playlist-old", TIME_2)
+
+        val created = repository.createAndActivatePlaylistAtomically(
+            ownerId = "owner-a",
+            screenId = "screen-a",
+            playlistId = "playlist-new",
+            revision = 2,
+            manifestSha256 = SHA_B,
+            generatedAt = TIME_1,
+            expiresAt = null,
+            createdAt = TIME_1,
+            activatedAt = TIME_2,
+            items = listOf(PlaylistItemMetadata("asset-new", 0)),
+        )
+
+        assertEquals("ACTIVE", created.state)
+        assertEquals("RETIRED", repository.getPlaylist("owner-a", "screen-a", "playlist-old")?.state)
+        assertEquals("ACTIVE", repository.getPlaylist("owner-a", "screen-a", "playlist-new")?.state)
+        assertEquals(
+            1,
+            count("SELECT count(*) FROM playlists WHERE owner_id='owner-a' AND screen_id='screen-a' AND state='ACTIVE'")
+        )
+    }
+
+    @Test fun atomicPlaylistFailureForMissingOrExpiredRequiredAssetPreservesPreviousActiveAndLeavesNoDraft() {
+        createVerifiedAsset("owner-a", "asset-old", SHA_A)
+        createVerifiedAsset("owner-a", "asset-expired", SHA_B)
+        helper.writableDatabase.execSQL(
+            "UPDATE media_assets SET expires_at = ? WHERE owner_id = ? AND asset_id = ?",
+            arrayOf(TIME_1, "owner-a", "asset-expired"),
+        )
+        createDraft("owner-a", "screen-a", "playlist-old", 1)
+        repository.addPlaylistItem(
+            "owner-a", "screen-a", "playlist-old", PlaylistItemMetadata("asset-old", 0)
+        )
+        repository.activatePlaylist("owner-a", "screen-a", "playlist-old", TIME_2)
+
+        assertThrows(android.database.sqlite.SQLiteException::class.java) {
+            repository.createAndActivatePlaylistAtomically(
+                "owner-a", "screen-a", "playlist-missing", 2, SHA_B, TIME_1,
+                null, TIME_1, TIME_2, listOf(PlaylistItemMetadata("missing-required-asset", 0)),
+            )
+        }
+        assertNull(repository.getPlaylist("owner-a", "screen-a", "playlist-missing"))
+        assertEquals("ACTIVE", repository.getPlaylist("owner-a", "screen-a", "playlist-old")?.state)
+
+        assertThrows(android.database.sqlite.SQLiteException::class.java) {
+            repository.createAndActivatePlaylistAtomically(
+                "owner-a", "screen-a", "playlist-expired", 3, SHA_B, TIME_1,
+                null, TIME_1, TIME_2, listOf(PlaylistItemMetadata("asset-expired", 0)),
+            )
+        }
+        assertNull(repository.getPlaylist("owner-a", "screen-a", "playlist-expired"))
+        assertEquals("ACTIVE", repository.getPlaylist("owner-a", "screen-a", "playlist-old")?.state)
+        assertEquals(
+            0,
+            count("SELECT count(*) FROM playlists WHERE owner_id='owner-a' AND screen_id='screen-a' AND state='DRAFT'")
+        )
+    }
+
+    @Test fun atomicPlaylistRejectsDuplicateAssetIdsOrPositionsWithoutChangingActivePlaylist() {
+        createVerifiedAsset("owner-a", "asset-a", SHA_A)
+        createVerifiedAsset("owner-a", "asset-b", SHA_B)
+        createDraft("owner-a", "screen-a", "playlist-old", 1)
+        repository.addPlaylistItem(
+            "owner-a", "screen-a", "playlist-old", PlaylistItemMetadata("asset-a", 0)
+        )
+        repository.activatePlaylist("owner-a", "screen-a", "playlist-old", TIME_2)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            repository.createAndActivatePlaylistAtomically(
+                "owner-a", "screen-a", "duplicate-assets", 2, SHA_B, TIME_1,
+                null, TIME_1, TIME_2,
+                listOf(PlaylistItemMetadata("asset-b", 0), PlaylistItemMetadata("asset-b", 1)),
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            repository.createAndActivatePlaylistAtomically(
+                "owner-a", "screen-a", "duplicate-positions", 3, SHA_B, TIME_1,
+                null, TIME_1, TIME_2,
+                listOf(PlaylistItemMetadata("asset-a", 0), PlaylistItemMetadata("asset-b", 0)),
+            )
+        }
+
+        assertNull(repository.getPlaylist("owner-a", "screen-a", "duplicate-assets"))
+        assertNull(repository.getPlaylist("owner-a", "screen-a", "duplicate-positions"))
+        assertEquals("ACTIVE", repository.getPlaylist("owner-a", "screen-a", "playlist-old")?.state)
+        assertEquals(
+            1,
+            count("SELECT count(*) FROM playlists WHERE owner_id='owner-a' AND screen_id='screen-a' AND state='ACTIVE'")
+        )
+    }
+
+    @Test fun atomicPlaylistRejectsNegativePositionsWithoutLeavingDraft() {
+        createVerifiedAsset("owner-a", "asset-a", SHA_A)
+        assertThrows(IllegalArgumentException::class.java) {
+            repository.createAndActivatePlaylistAtomically(
+                "owner-a", "screen-a", "negative-position", 1, SHA_A, TIME_1,
+                null, TIME_1, TIME_2, listOf(PlaylistItemMetadata("asset-a", -1)),
+            )
+        }
+        assertNull(repository.getPlaylist("owner-a", "screen-a", "negative-position"))
+    }
+
+    @Test fun atomicPlaylistRejectsEmptyItemsWithoutChangingActivePlaylist() {
+        createVerifiedAsset("owner-a", "asset-old", SHA_A)
+        createDraft("owner-a", "screen-a", "playlist-old", 1)
+        repository.addPlaylistItem(
+            "owner-a", "screen-a", "playlist-old", PlaylistItemMetadata("asset-old", 0)
+        )
+        repository.activatePlaylist("owner-a", "screen-a", "playlist-old", TIME_2)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            repository.createAndActivatePlaylistAtomically(
+                "owner-a", "screen-a", "empty-candidate", 2, SHA_B, TIME_1,
+                null, TIME_1, TIME_2, emptyList(),
+            )
+        }
+
+        assertNull(repository.getPlaylist("owner-a", "screen-a", "empty-candidate"))
+        assertEquals("ACTIVE", repository.getPlaylist("owner-a", "screen-a", "playlist-old")?.state)
+        assertEquals(
+            1,
+            count("SELECT count(*) FROM playlists WHERE owner_id='owner-a' AND screen_id='screen-a' AND state='ACTIVE'")
+        )
+    }
+
     private fun createDraft(owner: String, screen: String, id: String, revision: Long) {
         repository.registerOwner(owner, TIME_1)
         repository.createDraftPlaylist(owner, screen, id, revision, SHA_A, TIME_1, TIME_1)
