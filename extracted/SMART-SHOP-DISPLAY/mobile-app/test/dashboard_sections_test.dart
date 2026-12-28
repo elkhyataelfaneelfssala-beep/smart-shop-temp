@@ -36,37 +36,19 @@ void main() {
     expect(find.text('المنتجات'), findsOneWidget);
     expect(find.text('الإعدادات'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('navigation-display')));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('استيراد صور للعرض'),
-      300,
-      scrollable: find.descendant(
-        of: find.byKey(const PageStorageKey('display-section')),
-        matching: find.byType(Scrollable),
-      ).first,
-    );
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
     expect(find.text('استيراد صور للعرض'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('navigation-products')));
+    await tester.tap(find.text('المنتجات'));
     await tester.pumpAndSettle();
     expect(find.text('كتالوج المنتجات'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('navigation-settings')));
+    await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
     expect(find.text('شعار المحل'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('navigation-home')));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('تشغيل قائمة العرض النشطة'),
-      300,
-      scrollable: find.descendant(
-        of: find.byKey(const PageStorageKey('home-section')),
-        matching: find.byType(Scrollable),
-      ).first,
-    );
+    await tester.tap(find.text('الرئيسية'));
     await tester.pumpAndSettle();
     expect(find.text('تشغيل قائمة العرض النشطة'), findsOneWidget);
   });

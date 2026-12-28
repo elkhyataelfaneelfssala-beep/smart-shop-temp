@@ -321,6 +321,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('navigation-products')));
+    await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('منتج محفوظ'), sectionKey: 'products-section');
 
     expect(find.text('منتج محفوظ'), findsOneWidget);
