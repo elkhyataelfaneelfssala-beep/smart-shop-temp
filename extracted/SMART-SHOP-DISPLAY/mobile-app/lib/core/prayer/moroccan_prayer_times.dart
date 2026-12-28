@@ -71,7 +71,7 @@ class MoroccanPrayerTimes {
     timezone.Location databaseLocation,
   ) {
     final effectiveAt =
-        DateTime.utc(2026, 9, 20).millisecondsSinceEpoch ~/ 1000;
+        DateTime.utc(2026, 9, 20).millisecondsSinceEpoch;
     final zones = [...databaseLocation.zones];
     final utcZoneIndex = zones.length;
     zones.add(const timezone.TimeZone(
