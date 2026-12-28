@@ -240,7 +240,23 @@ void main() {
       ));
       await tester.pump();
       expect(find.textContaining('الصلاة القادمة'), findsOneWidget);
-      expect(find.text(next.formattedTime), findsOneWidget);
+      final nextPrayerOverlay = find.textContaining(next.formattedTime);
+      expect(nextPrayerOverlay, findsOneWidget);
+      final overlayCenter = tester.getCenter(nextPrayerOverlay);
+      expect(
+        (overlayCenter.dx - tester.view.physicalSize.width /
+                tester.view.devicePixelRatio / 2)
+            .abs(),
+        lessThan(24),
+      );
+      expect(
+        overlayCenter.dy,
+        greaterThan(
+          tester.view.physicalSize.height /
+                  tester.view.devicePixelRatio *
+              0.65,
+        ),
+      );
     });
 
     testWidgets('exit button starts hidden, appears on tap, and pops playback',
