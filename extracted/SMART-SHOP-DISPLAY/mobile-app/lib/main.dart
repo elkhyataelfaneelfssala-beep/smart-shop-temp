@@ -795,15 +795,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
           title: Text(t.get('screens')),
           subtitle: Text(t.get('noPairedScreen')),
         )),
-        _sectionCard(Row(
-          children: [
-            const Icon(Icons.schedule, size: 30),
-            const SizedBox(width: 12),
-            if (_storeSettings.showClock)
+        if (_storeSettings.showClock)
+          _sectionCard(Row(
+            children: [
+              const Icon(Icons.schedule, size: 30),
+              const SizedBox(width: 12),
               Text(StoreDisplaySettings.formatClock(_now), textDirection: TextDirection.ltr,
                 style: Theme.of(context).textTheme.headlineMedium),
-          ],
-        )),
+            ],
+          )),
         _sectionCard(Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -891,6 +891,45 @@ class _DashboardScreenState extends State<DashboardScreen> {
           onChanged: (value) => _saveStoreSettings(showPrayerTimes: value),
         ),
       ])),
+      _sectionCard(Builder(builder: (context) {
+        final city = _weatherRepository?.selectedCity ?? MoroccanCity.cities.first;
+        final schedule = MoroccanPrayerTimes.schedule(
+          city,
+          MoroccanPrayerTimes.localDateTime(_now),
+        );
+        final entries = [
+          schedule.fajr,
+          schedule.sunrise,
+          schedule.dhuhr,
+          schedule.asr,
+          schedule.maghrib,
+          schedule.isha,
+        ];
+        String key(MoroccanPrayer prayer) => switch (prayer) {
+          MoroccanPrayer.fajr => 'prayerFajr',
+          MoroccanPrayer.sunrise => 'prayerSunrise',
+          MoroccanPrayer.dhuhr => 'prayerDhuhr',
+          MoroccanPrayer.asr => 'prayerAsr',
+          MoroccanPrayer.maghrib => 'prayerMaghrib',
+          MoroccanPrayer.isha => 'prayerIsha',
+        };
+        final next = MoroccanPrayerTimes.nextPrayer(city, _now);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(t.get('prayerTimes'), style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Text(t.get(city.nameKey)),
+            ...entries.map((entry) => ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(t.get(key(entry.prayer)),
+                style: TextStyle(fontWeight: entry.prayer == next.prayer ? FontWeight.bold : FontWeight.normal)),
+              trailing: Text(entry.formattedTime, textDirection: TextDirection.ltr),
+            )),
+          ],
+        );
+      })),
     ],
   );
 
@@ -1072,6 +1111,7 @@ class _StoreLogoCropDialogState extends State<_StoreLogoCropDialog> {
     switch (result) {
       case CropSuccess(:final croppedImage):
         if (mounted) Navigator.of(context).pop(croppedImage);
+        return;
       case CropFailure():
         if (mounted) {
           setState(() => _cropping = false);
