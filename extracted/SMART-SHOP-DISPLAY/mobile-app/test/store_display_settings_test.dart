@@ -61,7 +61,11 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_dashboard());
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('إعدادات عرض المحل'));
+    await tester.scrollUntilVisible(
+      find.text('إعدادات عرض المحل'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField).first, 'متجر النور');
@@ -73,7 +77,11 @@ void main() {
     await tester.pump();
     await tester.pumpWidget(_dashboard());
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('إعدادات عرض المحل'));
+    await tester.scrollUntilVisible(
+      find.text('إعدادات عرض المحل'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
 
     expect(tester.widget<TextField>(find.byType(TextField).first)
@@ -84,7 +92,11 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_dashboard());
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('إعدادات عرض المحل'));
+    await tester.scrollUntilVisible(
+      find.text('إعدادات عرض المحل'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
 
     final nameSwitch = find.ancestor(
