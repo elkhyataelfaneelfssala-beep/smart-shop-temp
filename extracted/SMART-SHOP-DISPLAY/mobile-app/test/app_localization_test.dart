@@ -40,9 +40,10 @@ void main() {
 
     await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
+    expect(find.text('لغة التطبيق'), findsOneWidget);
+
     await tester.tap(find.text('المنتجات'));
     await tester.pumpAndSettle();
-    expect(find.text('لغة التطبيق'), findsOneWidget);
     await _scrollUntilVisible(tester, find.text('كتالوج المنتجات'));
     expect(find.text('كتالوج المنتجات'), findsOneWidget);
     expect(Directionality.of(tester.element(find.text('كتالوج المنتجات'))),
@@ -56,15 +57,16 @@ void main() {
   testWidgets('switches French and English immediately with LTR direction',
       (tester) async {
     await tester.pumpWidget(_app());
-    await tester.tap(find.text('الإعدادات'));
-    await tester.tap(find.text('المنتجات'));
-    await tester.pumpAndSettle();
-    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Français'));
     await tester.pumpAndSettle();
     expect(find.text('Langue de l’application'), findsOneWidget);
+
+    await tester.tap(find.text('Produits'));
+    await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('Catalogue des produits'));
     expect(find.text('Catalogue des produits'), findsOneWidget);
     expect(Directionality.of(tester.element(find.text('Catalogue des produits'))),
@@ -72,18 +74,14 @@ void main() {
     expect(find.textContaining('149.00 MAD'), findsOneWidget);
     expect(find.textContaining('Avant remise 180.00'), findsOneWidget);
 
-    await tester.tap(find.text('الإعدادات'));
-    await tester.pumpAndSettle();
-    await _scrollUntilVisible(
-      tester,
-      find.text('English'),
-      scrollDelta: -300,
-    );
-    await tester.tap(find.text('المنتجات'));
+    await tester.tap(find.text('Paramètres'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
     expect(find.text('App language'), findsOneWidget);
+
+    await tester.tap(find.text('Products'));
+    await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('Product catalog'));
     expect(find.text('Product catalog'), findsOneWidget);
     expect(Directionality.of(tester.element(find.text('Product catalog'))),
@@ -95,16 +93,16 @@ void main() {
   testWidgets('returns to Arabic and restores RTL direction',
       (tester) async {
     await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
     await tester.tap(find.text('الإعدادات'));
-    await tester.tap(find.text('المنتجات'));
-    await tester.pumpAndSettle();
-    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Français'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('العربية'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('كتالوج المنتجات'));
     expect(find.text('كتالوج المنتجات'), findsOneWidget);
     expect(Directionality.of(tester.element(find.text('كتالوج المنتجات'))),
@@ -114,25 +112,21 @@ void main() {
   testWidgets('restores the saved French language after app recreation',
       (tester) async {
     await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
     await tester.tap(find.text('الإعدادات'));
-    await tester.tap(find.text('المنتجات'));
-    await tester.tap(find.text('الإعدادات'));
-    await tester.tap(find.text('المنتجات'));
-    await tester.pumpAndSettle();
-    await tester.pumpAndSettle();
-    await tester.pumpAndSettle();
-    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Français'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('Catalogue des produits'));
-    expect(find.text('Catalogue des produits'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Paramètres'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Produits'));
+    await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('Catalogue des produits'));
     expect(find.text('Catalogue des produits'), findsOneWidget);
     expect(Directionality.of(tester.element(find.text('Catalogue des produits'))),
@@ -142,12 +136,13 @@ void main() {
   testWidgets('product edit dialog follows the selected language direction',
       (tester) async {
     await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
     await tester.tap(find.text('الإعدادات'));
-    await tester.tap(find.text('المنتجات'));
-    await tester.pumpAndSettle();
-    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Français'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Produits'));
     await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('قميص رجالي'));
     await tester.tap(find.text('قميص رجالي'));
