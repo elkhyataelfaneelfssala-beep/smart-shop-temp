@@ -837,4 +837,231 @@ void main() {
     });
   });
 
+
+  group('getActivePlaylist', () {
+    const ownerId = 'owner-1';
+    const screenId = 'screen-1';
+    const generatedAt = '2026-12-26T08:00:00Z';
+    const createdAt = '2026-12-26T08:01:00Z';
+    const activatedAt = '2026-12-26T08:02:00Z';
+    const expiresAt = '2026-12-27T08:00:00Z';
+    const manifestSha256 =
+        'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+
+    Map<String, Object?> activePlaylistResponse({
+      List<Map<String, Object?>> items = const [],
+    }) {
+      return <String, Object?>{
+        MediaStorageChannelContract.ownerIdKey: ownerId,
+        MediaStorageChannelContract.screenIdKey: screenId,
+        MediaStorageChannelContract.playlistIdKey: 'playlist-1',
+        MediaStorageChannelContract.revisionKey: 7,
+        MediaStorageChannelContract.manifestSha256Key: manifestSha256,
+        MediaStorageChannelContract.stateKey: 'ACTIVE',
+        MediaStorageChannelContract.generatedAtKey: generatedAt,
+        MediaStorageChannelContract.expiresAtKey: expiresAt,
+        MediaStorageChannelContract.createdAtKey: createdAt,
+        MediaStorageChannelContract.activatedAtKey: activatedAt,
+        MediaStorageChannelContract.itemsKey: items,
+      };
+    }
+
+    Map<String, Object?> activeItemResponse({
+      required String assetId,
+      required int position,
+      required bool isRequired,
+      required int? durationOverrideMs,
+      required String mimeType,
+      required String filePath,
+      required String state,
+    }) {
+      return <String, Object?>{
+        MediaStorageChannelContract.assetIdKey: assetId,
+        MediaStorageChannelContract.positionKey: position,
+        MediaStorageChannelContract.isRequiredKey: isRequired,
+        MediaStorageChannelContract.durationOverrideMsKey:
+            durationOverrideMs,
+        MediaStorageChannelContract.mimeTypeKey: mimeType,
+        MediaStorageChannelContract.filePathKey: filePath,
+        MediaStorageChannelContract.stateKey: state,
+      };
+    }
+
+    test('sends the exact method and owner/screen arguments', () async {
+      setResponse((call) async {
+        expect(call.method, MediaStorageChannelContract.getActivePlaylist);
+        expect(call.arguments, <String, Object?>{
+          MediaStorageChannelContract.protocolVersionKey:
+              MediaStorageChannelContract.protocolVersion,
+          MediaStorageChannelContract.ownerIdKey: ownerId,
+          MediaStorageChannelContract.screenIdKey: screenId,
+        });
+        return null;
+      });
+
+      expect(
+        await adapter.getActivePlaylist(
+          ownerId: ownerId,
+          screenId: screenId,
+        ),
+        isNull,
+      );
+    });
+
+    test('returns null when there is no active playlist', () async {
+      setResponse((call) async {
+        expect(call.method, MediaStorageChannelContract.getActivePlaylist);
+        return null;
+      });
+
+      final result = await adapter.getActivePlaylist(
+        ownerId: ownerId,
+        screenId: screenId,
+      );
+
+      expect(result, isNull);
+    });
+
+    test('parses an active playlist with no items', () async {
+      setResponse((_) async => activePlaylistResponse());
+
+      final result = await adapter.getActivePlaylist(
+        ownerId: ownerId,
+        screenId: screenId,
+      );
+
+      expect(result, isA<MediaActivePlaylist>());
+      expect(result!.ownerId, ownerId);
+      expect(result.screenId, screenId);
+      expect(result.playlistId, 'playlist-1');
+      expect(result.revision, 7);
+      expect(result.manifestSha256, manifestSha256);
+      expect(result.state, 'ACTIVE');
+      expect(result.generatedAt, DateTime.utc(2026, 12, 26, 8));
+      expect(result.expiresAt, DateTime.utc(2026, 12, 27, 8));
+      expect(result.createdAt, DateTime.utc(2026, 12, 26, 8, 1));
+      expect(result.activatedAt, DateTime.utc(2026, 12, 26, 8, 2));
+      expect(result.items, isEmpty);
+    });
+
+    test('parses every playlist and resolved item field in order', () async {
+      final firstPath =
+          '/data/user/0/app/files/media-cache/v1/owners/owner-1/blobs/aa/first.jpg';
+      final secondPath =
+          '/data/user/0/app/files/media-cache/v1/owners/owner-1/blobs/bb/second.mp4';
+      setResponse((call) async {
+        expect(call.method, MediaStorageChannelContract.getActivePlaylist);
+        return activePlaylistResponse(
+          items: [
+            activeItemResponse(
+              assetId: 'asset-image',
+              position: 0,
+              isRequired: true,
+              durationOverrideMs: 12000,
+              mimeType: 'image/jpeg',
+              filePath: firstPath,
+              state: 'VERIFIED',
+            ),
+            activeItemResponse(
+              assetId: 'asset-video',
+              position: 1,
+              isRequired: false,
+              durationOverrideMs: 45000,
+              mimeType: 'video/mp4',
+              filePath: secondPath,
+              state: 'ACTIVE',
+            ),
+          ],
+        );
+      });
+
+      final result = await adapter.getActivePlaylist(
+        ownerId: ownerId,
+        screenId: screenId,
+      );
+
+      expect(result, isNotNull);
+      expect(result!.ownerId, ownerId);
+      expect(result.screenId, screenId);
+      expect(result.playlistId, 'playlist-1');
+      expect(result.revision, 7);
+      expect(result.manifestSha256, manifestSha256);
+      expect(result.state, 'ACTIVE');
+      expect(result.generatedAt, DateTime.utc(2026, 12, 26, 8));
+      expect(result.expiresAt, DateTime.utc(2026, 12, 27, 8));
+      expect(result.createdAt, DateTime.utc(2026, 12, 26, 8, 1));
+      expect(result.activatedAt, DateTime.utc(2026, 12, 26, 8, 2));
+      expect(result.items, hasLength(2));
+
+      final first = result.items[0];
+      expect(first.assetId, 'asset-image');
+      expect(first.position, 0);
+      expect(first.isRequired, isTrue);
+      expect(first.durationOverrideMs, 12000);
+      expect(first.mimeType, 'image/jpeg');
+      expect(first.filePath, firstPath);
+      expect(first.state, MediaAssetState.verified);
+
+      final second = result.items[1];
+      expect(second.assetId, 'asset-video');
+      expect(second.position, 1);
+      expect(second.isRequired, isFalse);
+      expect(second.durationOverrideMs, 45000);
+      expect(second.mimeType, 'video/mp4');
+      expect(second.filePath, secondPath);
+      expect(second.state, MediaAssetState.active);
+    });
+
+    test('rejects a response that does not match the channel contract',
+        () async {
+      final malformed = activePlaylistResponse()
+        ..remove(MediaStorageChannelContract.activatedAtKey);
+      setResponse((_) async => malformed);
+
+      await expectLater(
+        adapter.getActivePlaylist(
+          ownerId: ownerId,
+          screenId: screenId,
+        ),
+        throwsA(isA<MediaStorageException>().having(
+          (error) => error.code,
+          'code',
+          MediaStorageErrorCode.protocolViolation,
+        )),
+      );
+    });
+
+    test('maps PlatformException without exposing a file path', () async {
+      const privatePath = '/data/user/0/app/files/private/secret.jpg';
+      setResponse((_) async => throw PlatformException(
+            code: 'databaseUnavailable',
+            message: 'Media storage operation failed.',
+            details: <String, Object?>{'diagnosticPath': privatePath},
+          ));
+
+      await expectLater(
+        adapter.getActivePlaylist(
+          ownerId: ownerId,
+          screenId: screenId,
+        ),
+        throwsA(isA<MediaStorageException>()
+            .having(
+              (error) => error.code,
+              'code',
+              MediaStorageErrorCode.databaseUnavailable,
+            )
+            .having(
+              (error) => error.message,
+              'message',
+              isNot(contains(privatePath)),
+            )
+            .having(
+              (error) => error.platformCode,
+              'platformCode',
+              'databaseUnavailable',
+            )),
+      );
+    });
+  });
+
 }
