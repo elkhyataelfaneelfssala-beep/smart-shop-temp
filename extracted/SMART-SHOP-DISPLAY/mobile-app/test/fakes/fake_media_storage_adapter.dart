@@ -20,6 +20,8 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
   final int? verifiedDurationMsOverride;
   MediaRecoveryRunReport? recoveryReport;
   MediaActivatedPlaylist? playlistActivationResult;
+  MediaActivePlaylist? activePlaylistForTest;
+  final Set<String> missingAssetFilesForTest = <String>{};
   Object? playlistActivationError;
   int recoveryCallCount = 0;
   int playlistActivationCallCount = 0;
@@ -44,6 +46,10 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
   /// Seeds metadata for tests that need to model pre-existing cache state.
   void seedAssetForTest(MediaAssetDescriptor asset) {
     _assets[asset.assetId] = asset;
+  }
+
+  void seedActivePlaylistForTest(MediaActivePlaylist playlist) {
+    activePlaylistForTest = playlist;
   }
 
   @override
@@ -153,6 +159,73 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
       throw const MediaStorageException(code: MediaStorageErrorCode.assetInErrorState, message: 'Media asset is in ERROR state.');
     }
     return ResolvedMediaAsset(asset: asset, filePath: '/fake/' + asset.assetId);
+  }
+
+  @override
+  Future<MediaActivePlaylist?> getActivePlaylist({
+    required String ownerId,
+    required String screenId,
+  }) async {
+    if (ownerId.trim().isEmpty || screenId.trim().isEmpty) {
+      throw ArgumentError('ownerId and screenId are required.');
+    }
+    final playlist = activePlaylistForTest;
+    if (playlist == null ||
+        playlist.ownerId != ownerId ||
+        playlist.screenId != screenId) {
+      return null;
+    }
+    final resolved = <MediaResolvedPlaylistItem>[];
+    for (final item in playlist.items) {
+      final asset = _assets[item.assetId];
+      if (asset == null || asset.ownerId != ownerId) {
+        throw const MediaStorageException(
+          code: MediaStorageErrorCode.assetNotFound,
+          message: 'Active playlist asset was not found.',
+        );
+      }
+      if (asset.state == MediaAssetState.error) {
+        throw const MediaStorageException(
+          code: MediaStorageErrorCode.assetInErrorState,
+          message: 'Active playlist asset is in ERROR state.',
+        );
+      }
+      if (asset.state != MediaAssetState.verified &&
+          asset.state != MediaAssetState.active) {
+        throw const MediaStorageException(
+          code: MediaStorageErrorCode.invalidState,
+          message: 'Active playlist asset is not readable.',
+        );
+      }
+      if (missingAssetFilesForTest.contains(item.assetId)) {
+        throw const MediaStorageException(
+          code: MediaStorageErrorCode.assetFileMissing,
+          message: 'Active playlist asset file is missing.',
+        );
+      }
+      resolved.add(MediaResolvedPlaylistItem(
+        assetId: item.assetId,
+        position: item.position,
+        isRequired: item.isRequired,
+        durationOverrideMs: item.durationOverrideMs,
+        mimeType: asset.mimeType,
+        filePath: '/fake/${asset.assetId}',
+        state: asset.state,
+      ));
+    }
+    return MediaActivePlaylist(
+      ownerId: playlist.ownerId,
+      screenId: playlist.screenId,
+      playlistId: playlist.playlistId,
+      revision: playlist.revision,
+      manifestSha256: playlist.manifestSha256,
+      state: playlist.state,
+      generatedAt: playlist.generatedAt,
+      expiresAt: playlist.expiresAt,
+      createdAt: playlist.createdAt,
+      activatedAt: playlist.activatedAt,
+      items: resolved,
+    );
   }
 
   @override
