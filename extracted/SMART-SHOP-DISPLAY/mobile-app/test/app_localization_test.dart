@@ -3,7 +3,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../lib/core/display/active_playlist_playback_loader.dart';
 import '../lib/core/display/playback_plan.dart';
 import '../lib/core/display/playback_screen.dart';
 import '../lib/main.dart';
