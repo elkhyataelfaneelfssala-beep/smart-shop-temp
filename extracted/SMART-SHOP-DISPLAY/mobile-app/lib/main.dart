@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/display/active_playlist_playback_loader.dart';
 import 'core/display/playback_screen.dart';
 import 'core/identity/display_identity.dart';
+import 'core/localization/app_translations.dart';
 import 'core/identity/local_display_identity_provider.dart';
 import 'core/storage/local_image_import_service.dart';
 import 'core/storage/local_image_playlist_service.dart';
@@ -99,14 +100,14 @@ class _EditProductDialogState extends State<_EditProductDialog> {
         : double.tryParse(discountedText.replaceAll(',', '.'));
     String? error;
     if (_nameController.text.trim().isEmpty) {
-      error = 'اسم المنتج مطلوب';
+      error = AppTranslations.of(context).get('productNameRequired');
     } else if (original == null || original <= 0) {
-      error = 'السعر قبل التخفيض يجب أن يكون رقماً أكبر من صفر';
+      error = AppTranslations.of(context).get('priceBeforeInvalid');
     } else if (discountedText.isNotEmpty &&
         (discounted == null || discounted <= 0)) {
-      error = 'السعر بعد التخفيض يجب أن يكون رقماً أكبر من صفر';
+      error = AppTranslations.of(context).get('priceAfterInvalid');
     } else if (discounted != null && discounted >= original) {
-      error = 'السعر بعد التخفيض يجب أن يكون أقل من السعر قبل التخفيض';
+      error = AppTranslations.of(context).get('priceAfterMustBeLower');
     }
 
     if (error != null) {
@@ -125,26 +126,28 @@ class _EditProductDialogState extends State<_EditProductDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) {
+    final t = AppTranslations.of(context);
+    return AlertDialog(
     scrollable: true,
-    title: const Text('تعديل المنتج'),
+    title: Text(t.get('editProduct')),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         TextField(
           controller: _nameController,
-          decoration: const InputDecoration(labelText: 'اسم المنتج'),
+          decoration: const InputDecoration(labelText: t.get('productName')),
         ),
         TextField(
           controller: _priceController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'السعر قبل التخفيض'),
+          decoration: const InputDecoration(labelText: t.get('priceBefore')),
         ),
         TextField(
           controller: _promoPriceController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: const InputDecoration(
-            labelText: 'السعر بعد التخفيض (اختياري)',
+            labelText: t.get('priceAfterOptional'),
           ),
         ),
         if (_validationMessage != null)
@@ -160,14 +163,15 @@ class _EditProductDialogState extends State<_EditProductDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('إلغاء'),
+        child: Text(t.get('cancel')),
       ),
       FilledButton(
         onPressed: _save,
-        child: const Text('حفظ'),
+        child: Text(t.get('save')),
       ),
     ],
   );
+  }
 }
 
 typedef DashboardPlaybackLoader = Future<ActivePlaylistPlaybackResult>
@@ -176,7 +180,7 @@ typedef DashboardPlaybackLoader = Future<ActivePlaylistPlaybackResult>
 typedef DashboardImageImportAndActivate = Future<MediaActivatedPlaylist?>
     Function({required String ownerId, required String screenId});
 
-class SmartShopDisplayApp extends StatelessWidget {
+class SmartShopDisplayApp extends StatefulWidget {
   const SmartShopDisplayApp({
     super.key,
     this.mediaStorageBootstrap,
@@ -185,12 +189,70 @@ class SmartShopDisplayApp extends StatelessWidget {
   final MediaStorageBootstrap? mediaStorageBootstrap;
 
   @override
+  State<SmartShopDisplayApp> createState() => _SmartShopDisplayAppState();
+}
+
+class _SmartShopDisplayAppState extends State<SmartShopDisplayApp> {
+  static const String localeStorageKey = 'smart_shop_display_locale_v1';
+  Locale _locale = const Locale('ar');
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreLocale();
+  }
+
+  Future<void> _restoreLocale() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final saved = preferences.getString(localeStorageKey);
+      if (!mounted || saved == null) return;
+      if (!const {'ar', 'fr', 'en'}.contains(saved)) {
+        await preferences.remove(localeStorageKey);
+        return;
+      }
+      setState(() => _locale = Locale(saved));
+    } catch (_) {
+      // Keep Arabic as the safe default if stored preferences are unavailable.
+    }
+  }
+
+  Future<void> _selectLocale(Locale locale) async {
+    final code = locale.languageCode;
+    if (!const {'ar', 'fr', 'en'}.contains(code)) return;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final saved = await preferences.setString(localeStorageKey, code);
+      if (!saved) throw StateError('Locale preference save failed');
+      if (mounted) setState(() => _locale = Locale(code));
+    } catch (_) {
+      if (mounted) {
+        final t = AppTranslations(_locale);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text(t.get('genericOperationFailed')),
+          ));
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'SMART SHOP DISPLAY', debugShowCheckedModeBanner: false,
-    supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
-    localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
-    locale: const Locale('ar'), theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
-    home: DashboardScreen(mediaStorageBootstrap: mediaStorageBootstrap),
+    title: 'SMART SHOP DISPLAY',
+    debugShowCheckedModeBanner: false,
+    supportedLocales: AppTranslations.supportedLocales,
+    localizationsDelegates: const [
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    locale: _locale,
+    theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
+    home: DashboardScreen(
+      mediaStorageBootstrap: widget.mediaStorageBootstrap,
+      onLocaleChanged: _selectLocale,
+    ),
   );
 }
 
@@ -201,12 +263,14 @@ class DashboardScreen extends StatefulWidget {
     this.identityProvider,
     this.loadPlayback,
     this.importAndActivateImages,
+    this.onLocaleChanged,
   });
 
   final MediaStorageBootstrap? mediaStorageBootstrap;
   final DisplayIdentityProvider? identityProvider;
   final DashboardPlaybackLoader? loadPlayback;
   final DashboardImageImportAndActivate? importAndActivateImages;
+  final ValueChanged<Locale>? onLocaleChanged;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -244,7 +308,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (!mounted) return;
       setState(() => products = loaded);
     } catch (_) {
-      if (mounted) _showProductMessage('تعذر تحميل المنتجات المحفوظة');
+      if (mounted) _showProductMessage(AppTranslations.of(context).get('loadProductsFailed'));
     }
   }
 
@@ -256,7 +320,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (!saved) throw StateError('Product preferences save failed');
       return true;
     } catch (_) {
-      if (mounted) _showProductMessage('تعذر حفظ المنتجات، لم يتم تغيير القائمة');
+      if (mounted) _showProductMessage(AppTranslations.of(context).get('saveProductsFailed'));
       return false;
     }
   }
@@ -339,12 +403,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
       _showImportMessage(
         result == null
-            ? 'لم يتم اختيار صور'
-            : 'تم إنشاء قائمة العرض وتفعيلها',
+            ? AppTranslations.of(context).get('importCancelled')
+            : AppTranslations.of(context).get('importSuccess'),
       );
     } catch (_) {
       if (!mounted) return;
-      _showImportMessage('تعذر استيراد الصور');
+      _showImportMessage(AppTranslations.of(context).get('importFailed'));
     } finally {
       if (mounted) {
         setState(() => _isImportingImages = false);
@@ -386,18 +450,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
           );
           break;
         case ActivePlaylistPlaybackStatus.noActivePlaylist:
-          _showPlaybackMessage('لا توجد قائمة عرض نشطة بعد');
+          _showPlaybackMessage(AppTranslations.of(context).get('noActivePlaylistYet'));
           break;
         case ActivePlaylistPlaybackStatus.emptyPlaylist:
-          _showPlaybackMessage('قائمة العرض النشطة فارغة');
+          _showPlaybackMessage(AppTranslations.of(context).get('activePlaylistEmpty'));
           break;
         case ActivePlaylistPlaybackStatus.noVisualItems:
-          _showPlaybackMessage('لا توجد صور أو فيديوهات قابلة للعرض');
+          _showPlaybackMessage(AppTranslations.of(context).get('noVisualItems'));
           break;
       }
     } catch (_) {
       if (!mounted) return;
-      _showPlaybackMessage('تعذر تحميل قائمة العرض، حاول مرة أخرى');
+      _showPlaybackMessage(AppTranslations.of(context).get('playbackLoadFailed'));
     } finally {
       if (mounted) {
         setState(() => _isLoadingPlayback = false);
@@ -413,27 +477,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> addProduct() async {
+    final t = AppTranslations.of(context);
     final name = TextEditingController();
     final price = TextEditingController();
     try {
       final result = await showDialog<Product>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('إضافة منتج'),
+          title: Text(t.get('addProduct')),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'اسم المنتج')),
-            TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'السعر قبل التخفيض')),
+            TextField(controller: name, autofocus: true, decoration: InputDecoration(labelText: t.get('productName'))),
+            TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: t.get('priceBefore'))),
           ]),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(t.get('cancel'))),
             FilledButton(onPressed: () {
               final value = double.tryParse(price.text.trim().replaceAll(',', '.'));
               if (name.text.trim().isEmpty || value == null || value <= 0) {
-                _showProductMessage('أدخل اسماً وسعراً صحيحين أكبر من صفر');
+                _showProductMessage(t.get('addProductInvalid'));
                 return;
               }
               Navigator.pop(dialogContext, Product(name: name.text.trim(), price: value, currency: 'MAD'));
-            }, child: const Text('إضافة')),
+            }, child: Text(t.get('addProduct'))),
           ],
         ),
       );
@@ -462,47 +527,117 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-    appBar: AppBar(title: const Text('SMART SHOP DISPLAY'), actions: [IconButton(onPressed: addProduct, icon: const Icon(Icons.add_box_outlined), tooltip: 'إضافة منتج')]),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
-      Card(child: ListTile(leading: const Icon(Icons.storefront), title: const Text('متجري'), subtitle: const Text('وضع تجريبي محلي — لم يتم ربط Firebase'))),
-      Card(child: ListTile(leading: const Icon(Icons.tv), title: const Text('الشاشات'), subtitle: const Text('لا توجد شاشة مقترنة بعد'))),
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.play_circle_outline),
-          title: const Text('تشغيل قائمة العرض النشطة'),
-          trailing: _isLoadingPlayback
-              ? const SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.play_arrow),
-          enabled: !_isLoadingPlayback,
-          onTap: _isLoadingPlayback ? null : _startPlayback,
-        ),
+  Widget build(BuildContext context) {
+    final t = AppTranslations.of(context);
+    final locale = Localizations.localeOf(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(t.get('appTitle')),
+        actions: [
+          IconButton(
+            onPressed: addProduct,
+            icon: const Icon(Icons.add_box_outlined),
+            tooltip: t.get('addProduct'),
+          ),
+        ],
       ),
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.add_photo_alternate_outlined),
-          title: const Text('استيراد صور للعرض'),
-          subtitle: const Text('اختر صوراً من المعرض لإنشاء قائمة عرض جديدة'),
-          trailing: _isImportingImages
-              ? const SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.image_outlined),
-          enabled: !_isImportingImages,
-          onTap: _isImportingImages ? null : _importImagesForDisplay,
-        ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(child: ListTile(
+            leading: const Icon(Icons.storefront),
+            title: Text(t.get('store')),
+            subtitle: Text(t.get('localDemo')),
+          )),
+          Card(child: ListTile(
+            leading: const Icon(Icons.tv),
+            title: Text(t.get('screens')),
+            subtitle: Text(t.get('noPairedScreen')),
+          )),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(t.get('language'), style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _languageChoice(const Locale('ar'), 'العربية', locale),
+                      _languageChoice(const Locale('fr'), 'Français', locale),
+                      _languageChoice(const Locale('en'), 'English', locale),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.play_circle_outline),
+              title: Text(t.get('playActivePlaylist')),
+              trailing: _isLoadingPlayback
+                  ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.play_arrow),
+              enabled: !_isLoadingPlayback,
+              onTap: _isLoadingPlayback ? null : _startPlayback,
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.add_photo_alternate_outlined),
+              title: Text(t.get('importImages')),
+              subtitle: Text(t.get('chooseGalleryImages')),
+              trailing: _isImportingImages
+                  ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.image_outlined),
+              enabled: !_isImportingImages,
+              onTap: _isImportingImages ? null : _importImagesForDisplay,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(t.get('productCatalog'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          ),
+          ...products.asMap().entries.map((entry) {
+            final product = entry.value;
+            final subtitle = product.promoPrice == null
+                ? '${product.price.toStringAsFixed(2)} ${product.currency}'
+                : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}  •  ${t.get('beforeDiscountInline')} ${product.price.toStringAsFixed(2)}';
+            return Card(child: ListTile(
+              leading: const Icon(Icons.inventory_2_outlined),
+              title: Text(product.name),
+              subtitle: Text(subtitle, textDirection: TextDirection.ltr),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: () => _editProduct(entry.key, product),
+            ));
+          }),
+          const SizedBox(height: 12),
+          Card(child: ListTile(
+            leading: const Icon(Icons.sync),
+            title: Text(t.get('sync')),
+            subtitle: Text(t.get('syncOfflineDemo')),
+          )),
+        ],
       ),
-      const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('كتالوج المنتجات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
-      ...products.asMap().entries.map((entry) { final product = entry.value; return Card(child: ListTile(leading: const Icon(Icons.inventory_2_outlined), title: Text(product.name), subtitle: Text(product.promoPrice == null ? '${product.price.toStringAsFixed(2)} ${product.currency}' : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}  •  قبل التخفيض ${product.price.toStringAsFixed(2)}'), trailing: const Icon(Icons.edit_outlined), onTap: () => _editProduct(entry.key, product))); }),
-      const SizedBox(height: 12),
-      const Card(child: ListTile(leading: Icon(Icons.sync), title: Text('المزامنة'), subtitle: Text('غير متصلة — البيانات الحالية تجريبية ومؤقتة'))),
-    ]),
-    floatingActionButton: FloatingActionButton.extended(onPressed: addProduct, icon: const Icon(Icons.add), label: const Text('إضافة منتج')),
-  ));
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: addProduct,
+        icon: const Icon(Icons.add),
+        label: Text(t.get('addProduct')),
+      ),
+    );
+  }
+
+  Widget _languageChoice(Locale choice, String label, Locale selected) {
+    final isSelected = choice.languageCode == selected.languageCode;
+    return ChoiceChip(
+      label: Text(label),
+      selected: isSelected,
+      onSelected: isSelected ? null : (_) => widget.onLocaleChanged?.call(choice),
+    );
+  }
+}
 }
