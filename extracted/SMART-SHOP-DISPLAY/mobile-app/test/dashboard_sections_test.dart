@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/core/display/active_playlist_playback_loader.dart';
-import '../lib/core/identity/display_identity.dart';
 import '../lib/core/localization/app_translations.dart';
 import '../lib/main.dart';
 
