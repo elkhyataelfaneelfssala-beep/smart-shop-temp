@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -8,6 +9,7 @@ import '../lib/core/display/playback_screen.dart';
 import '../lib/core/identity/display_identity.dart';
 import '../lib/core/storage/storage_models.dart';
 import '../lib/main.dart';
+import '../lib/core/localization/app_translations.dart';
 
 class _FakeIdentityProvider implements DisplayIdentityProvider {
   _FakeIdentityProvider(this.identity);
@@ -37,6 +39,13 @@ Widget _dashboard({
   DashboardImageImportAndActivate? importAndActivateImages,
 }) =>
     MaterialApp(
+      locale: const Locale('ar'),
+      supportedLocales: AppTranslations.supportedLocales,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       home: DashboardScreen(
         identityProvider: _FakeIdentityProvider(_identity),
         loadPlayback: loadPlayback,
