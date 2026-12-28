@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import 'playback_controller.dart';
+import 'store_display_settings.dart';
 import '../localization/app_translations.dart';
 import 'playback_plan.dart';
 
@@ -15,6 +16,7 @@ class PlaybackScreen extends StatefulWidget {
     required this.items,
     required this.baseDirectory,
     this.itemBuilder,
+    this.storeSettings = const StoreDisplaySettings(),
   });
 
   final Iterable<PlaybackPlanItem> items;
@@ -25,6 +27,7 @@ class PlaybackScreen extends StatefulWidget {
   /// The callback must be invoked when the item has finished.
   final Widget Function(PlaybackPlanItem item, VoidCallback onFinished)?
       itemBuilder;
+  final StoreDisplaySettings storeSettings;
 
   @override
   State<PlaybackScreen> createState() => _PlaybackScreenState();
@@ -34,6 +37,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   late final PlaybackController _playbackController;
   Timer? _itemTimer;
   Timer? _exitControlsTimer;
+  Timer? _clockTimer;
+  DateTime _now = DateTime.now();
   VideoPlayerController? _videoController;
   VoidCallback? _videoListener;
   PlaybackPlanItem? _activeItem;
@@ -46,6 +51,11 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     super.initState();
     _playbackController = PlaybackController(widget.items);
     _activateCurrentItem();
+    if (widget.storeSettings.showClock) {
+      _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (mounted) setState(() => _now = DateTime.now());
+      });
+    }
   }
 
   File _fileFor(PlaybackPlanItem item) {
@@ -185,6 +195,51 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     Navigator.pop(context);
   }
 
+  Widget _storeOverlay() {
+    final settings = widget.storeSettings;
+    final showName = settings.showStoreName &&
+        settings.storeName.trim().isNotEmpty;
+    final showClock = settings.showClock;
+    if (!showName && !showClock) return const SizedBox.shrink();
+    return Positioned(
+      left: 12,
+      bottom: 12,
+      child: SafeArea(
+        child: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.48),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showName)
+                    Text(settings.storeName.trim(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        )),
+                  if (showClock)
+                    Text(StoreDisplaySettings.formatClock(_now),
+                        textDirection: TextDirection.ltr,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                        )),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _scaffoldWithExitControls(Widget content) {
     return Scaffold(
       backgroundColor: Colors.black,
@@ -195,6 +250,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           fit: StackFit.expand,
           children: [
             content,
+            _storeOverlay(),
             if (_showExitButton)
               Positioned(
                 top: 0,
@@ -230,6 +286,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     _itemTimer = null;
     _exitControlsTimer?.cancel();
     _exitControlsTimer = null;
+    _clockTimer?.cancel();
+    _clockTimer = null;
     _disposeVideoController();
     super.dispose();
   }
