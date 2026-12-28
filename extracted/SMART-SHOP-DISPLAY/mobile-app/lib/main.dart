@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/display/active_playlist_playback_loader.dart';
-import 'core/display/playback_plan.dart';
 import 'core/display/playback_screen.dart';
 import 'core/identity/display_identity.dart';
 import 'core/identity/local_display_identity_provider.dart';
