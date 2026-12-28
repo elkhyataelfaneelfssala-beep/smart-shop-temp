@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_shop_display/core/display/playback_plan.dart';
 import 'package:smart_shop_display/core/display/playback_screen.dart';
 import 'package:smart_shop_display/core/display/store_display_settings.dart';
+import 'package:smart_shop_display/core/prayer/moroccan_prayer_times.dart';
 import 'package:smart_shop_display/core/weather/weather_models.dart';
 
 PlaybackPlanItem _item(
@@ -180,6 +181,7 @@ void main() {
             showStoreName: true,
             showClock: false,
           ),
+          prayerCity: MoroccanCity.byId('casablanca'),
           weatherSnapshot: WeatherSnapshot(
             cityId: 'rabat',
             cityName: 'rabat',
@@ -198,6 +200,7 @@ void main() {
       expect(name, findsOneWidget);
       expect(temperature, findsOneWidget);
       expect(tester.getTopLeft(name).dy, lessThan(100));
+      expect(tester.getTopLeft(name).dx, lessThan(100));
       expect(
         tester.widget<Directionality>(
           find.ancestor(
@@ -211,6 +214,33 @@ void main() {
       await tester.tapAt(const Offset(20, 120));
       await tester.pump();
       expect(find.text('خروج'), findsOneWidget);
+    });
+
+    testWidgets('shows next prayer in the bottom center when enabled',
+        (tester) async {
+      final city = MoroccanCity.byId('casablanca')!;
+      final now = DateTime(2026, 12, 28, 0, 0);
+      final next = MoroccanPrayerTimes.nextPrayer(city, now);
+      await tester.pumpWidget(MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: PlaybackScreen(
+          items: [_item('prayer-display', durationMs: null)],
+          baseDirectory: '/unused',
+          storeSettings: const StoreDisplaySettings(
+            showStoreName: false,
+            showClock: false,
+            showPrayerTimes: true,
+          ),
+          prayerCity: city,
+          itemBuilder: (item, onFinished) =>
+              const ColoredBox(color: Colors.black),
+        ),
+      ));
+      await tester.pump();
+      expect(find.textContaining('الصلاة القادمة'), findsOneWidget);
+      expect(find.text(next.formattedTime), findsOneWidget);
     });
 
     testWidgets('exit button starts hidden, appears on tap, and pops playback',
