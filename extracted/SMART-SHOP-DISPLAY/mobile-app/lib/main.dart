@@ -1,13 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:crop_your_image/crop_your_image.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/display/active_playlist_playback_loader.dart';
 import 'core/display/playback_screen.dart';
 import 'core/display/store_display_settings.dart';
+import 'core/display/store_logo_storage.dart';
 import 'core/prayer/moroccan_prayer_times.dart';
 import 'core/identity/display_identity.dart';
 import 'core/localization/app_translations.dart';
@@ -659,272 +664,352 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  final ImagePicker _logoPicker = ImagePicker();
+  final StoreLogoStorage _logoStorage = StoreLogoStorage();
+  int _selectedSection = 0;
+
+  Future<void> _pickStoreLogo() async {
+    try {
+      final picked = await _logoPicker.pickImage(source: ImageSource.gallery);
+      if (picked == null || !mounted) return;
+      final sourceBytes = await picked.readAsBytes();
+      if (sourceBytes.isEmpty) throw const FormatException('Empty image');
+      if (!mounted) return;
+      final cropped = await showDialog<Uint8List>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => _StoreLogoCropDialog(imageBytes: sourceBytes),
+      );
+      if (cropped == null || !mounted) return;
+      final newPath = await _logoStorage.saveCroppedLogo(cropped);
+      final oldPath = _storeSettings.storeLogoPath;
+      final updated = _storeSettings.copyWith(storeLogoPath: newPath);
+      try {
+        final preferences = await SharedPreferences.getInstance();
+        if (!await updated.save(preferences)) {
+          throw StateError('Logo preference save failed');
+        }
+      } catch (_) {
+        await _logoStorage.deleteLogo(newPath);
+        rethrow;
+      }
+      if (!mounted) return;
+      setState(() => _storeSettings = updated);
+      if (oldPath != null && oldPath != newPath) {
+        try { await _logoStorage.deleteLogo(oldPath); } catch (_) {}
+      }
+    } catch (_) {
+      if (mounted) {
+        _showStoreSettingsMessage(AppTranslations.of(context).get('logoOperationFailed'));
+      }
+    }
+  }
+
+  Future<void> _removeStoreLogo() async {
+    final oldPath = _storeSettings.storeLogoPath;
+    final updated = _storeSettings.copyWith(clearStoreLogo: true);
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (!await updated.save(preferences)) throw StateError('Logo preference save failed');
+      if (!mounted) return;
+      setState(() => _storeSettings = updated);
+      try { await _logoStorage.deleteLogo(oldPath); } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        _showStoreSettingsMessage(AppTranslations.of(context).get('logoOperationFailed'));
+      }
+    }
+  }
+
+  Widget _logoPreview({double size = 64}) {
+    final path = _storeSettings.storeLogoPath;
+    if (path == null || path.isEmpty) return const SizedBox.shrink();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Image.file(
+        File(path),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      ),
+    );
+  }
+
+  Widget _sectionCard(Widget child) => Card(
+    child: Padding(padding: const EdgeInsets.all(16), child: child),
+  );
+
+  Widget _homeSection(AppTranslations t) {
+    final city = _weatherRepository?.selectedCity ?? MoroccanCity.cities.first;
+    final next = MoroccanPrayerTimes.nextPrayer(city, _now);
+    String prayerKey(MoroccanPrayer prayer) => switch (prayer) {
+      MoroccanPrayer.fajr => 'prayerFajr',
+      MoroccanPrayer.sunrise => 'prayerSunrise',
+      MoroccanPrayer.dhuhr => 'prayerDhuhr',
+      MoroccanPrayer.asr => 'prayerAsr',
+      MoroccanPrayer.maghrib => 'prayerMaghrib',
+      MoroccanPrayer.isha => 'prayerIsha',
+    };
+    return ListView(
+      key: const PageStorageKey('home-section'),
+      padding: const EdgeInsets.all(16),
+      children: [
+        _sectionCard(Row(
+          children: [
+            if (_storeSettings.showStoreLogo && _storeSettings.storeLogoPath != null)
+              Padding(padding: const EdgeInsetsDirectional.only(end: 12), child: _logoPreview(size: 68)),
+            Expanded(child: Text(
+              _storeSettings.storeName.trim().isEmpty ? t.get('store') : _storeSettings.storeName,
+              style: Theme.of(context).textTheme.headlineSmall,
+            )),
+          ],
+        )),
+        _sectionCard(Row(
+          children: [
+            const Icon(Icons.schedule, size: 30),
+            const SizedBox(width: 12),
+            Text(StoreDisplaySettings.formatClock(_now), textDirection: TextDirection.ltr,
+              style: Theme.of(context).textTheme.headlineMedium),
+          ],
+        )),
+        _sectionCard(Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            WeatherCard(
+              snapshot: _weatherSnapshot,
+              city: city,
+              enabled: _weatherEnabled,
+              loading: _weatherLoading,
+              onEnabledChanged: _setWeatherEnabled,
+              onRefresh: _refreshWeather,
+              onCityChanged: (selected) => _refreshWeather(selected),
+            ),
+            if (_weatherEnabled && _weatherRefreshFailed)
+              Text(t.get('weatherOffline'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ],
+        )),
+        _sectionCard(ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.mosque),
+          title: Text(t.get('nextPrayer')),
+          subtitle: Text('${t.get(prayerKey(next.prayer))} · ${next.formattedTime}'),
+        )),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 62,
+          child: FilledButton.icon(
+            onPressed: _isLoadingPlayback ? null : _startPlayback,
+            icon: _isLoadingPlayback
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.play_arrow),
+            label: Text(t.get('playActivePlaylist'), style: const TextStyle(fontSize: 17)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _displaySection(AppTranslations t) => ListView(
+    key: const PageStorageKey('display-section'),
+    padding: const EdgeInsets.all(16),
+    children: [
+      _sectionCard(ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.play_circle_outline),
+        title: Text(t.get('playActivePlaylist')),
+        trailing: _isLoadingPlayback
+          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.play_arrow),
+        onTap: _isLoadingPlayback ? null : _startPlayback,
+      )),
+      _sectionCard(ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.add_photo_alternate_outlined),
+        title: Text(t.get('importImages')),
+        subtitle: Text(t.get('chooseGalleryImages')),
+        trailing: _isImportingImages
+          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.image_outlined),
+        onTap: _isImportingImages ? null : _importImagesForDisplay,
+      )),
+      _sectionCard(Column(children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(t.get('showStoreName')),
+          value: _storeSettings.showStoreName,
+          onChanged: (value) => _saveStoreSettings(showStoreName: value),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(t.get('showClock')),
+          value: _storeSettings.showClock,
+          onChanged: (value) => _saveStoreSettings(showClock: value),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(t.get('weatherShow')),
+          value: _weatherEnabled,
+          onChanged: _setWeatherEnabled,
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(t.get('showPrayerTimes')),
+          value: _storeSettings.showPrayerTimes,
+          onChanged: (value) => _saveStoreSettings(showPrayerTimes: value),
+        ),
+      ])),
+    ],
+  );
+
+  Widget _productsSection(AppTranslations t) => ListView(
+    key: const PageStorageKey('products-section'),
+    padding: const EdgeInsets.all(16),
+    children: [
+      Row(
+        children: [
+          Expanded(child: Text(t.get('productCatalog'), style: Theme.of(context).textTheme.titleLarge)),
+          FilledButton.icon(
+            onPressed: addProduct,
+            icon: const Icon(Icons.add),
+            label: Text(t.get('addProduct')),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      ...products.asMap().entries.map((entry) {
+        final product = entry.value;
+        final subtitle = product.promoPrice == null
+          ? '${product.price.toStringAsFixed(2)} ${product.currency}'
+          : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}  •  ${t.get('beforeDiscountInline')} ${product.price.toStringAsFixed(2)}';
+        return Card(child: ListTile(
+          leading: const Icon(Icons.inventory_2_outlined),
+          title: Text(product.name),
+          subtitle: Text(subtitle, textDirection: TextDirection.ltr),
+          trailing: const Icon(Icons.edit_outlined),
+          onTap: () => _editProduct(entry.key, product),
+        ));
+      }),
+      const SizedBox(height: 12),
+      _sectionCard(ListTile(
+        leading: const Icon(Icons.sync),
+        title: Text(t.get('sync')),
+        subtitle: Text(t.get('syncOfflineDemo')),
+      )),
+    ],
+  );
+
+  Widget _settingsSection(AppTranslations t, Locale locale) => ListView(
+    key: const PageStorageKey('settings-section'),
+    padding: const EdgeInsets.all(16),
+    children: [
+      _sectionCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t.get('language'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            _languageChoice(const Locale('ar'), 'العربية', locale),
+            _languageChoice(const Locale('fr'), 'Français', locale),
+            _languageChoice(const Locale('en'), 'English', locale),
+          ]),
+        ],
+      )),
+      _sectionCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t.get('storeDisplaySettings'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _storeNameController,
+            decoration: InputDecoration(labelText: t.get('storeName'), hintText: t.get('storeNameHint')),
+            textInputAction: TextInputAction.done,
+            onSubmitted: (value) => _saveStoreSettings(storeName: value.trim()),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: FilledButton(
+              onPressed: () => _saveStoreSettings(storeName: _storeNameController.text.trim()),
+              child: Text(t.get('saveStoreName')),
+            ),
+          ),
+        ],
+      )),
+      _sectionCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t.get('storeLogo'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          Row(children: [
+            if (_storeSettings.showStoreLogo) _logoPreview(size: 84),
+            const SizedBox(width: 12),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _pickStoreLogo,
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: Text(t.get('chooseStoreLogo')),
+                ),
+                if (_storeSettings.storeLogoPath != null)
+                  TextButton.icon(
+                    onPressed: _removeStoreLogo,
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(t.get('removeStoreLogo')),
+                  ),
+              ],
+            )),
+          ]),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(t.get('showStoreLogo')),
+            value: _storeSettings.showStoreLogo,
+            onChanged: (value) => _saveStoreSettings(showStoreLogo: value),
+          ),
+        ],
+      )),
+      _sectionCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t.get('weatherCity'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<MoroccanCity>(
+            value: _weatherRepository?.selectedCity ?? MoroccanCity.cities.first,
+            decoration: InputDecoration(labelText: t.get('weatherSelect')),
+            items: MoroccanCity.cities.map((city) => DropdownMenuItem(
+              value: city, child: Text(t.get(city.nameKey)),
+            )).toList(),
+            onChanged: (city) { if (city != null) _refreshWeather(city); },
+          ),
+        ],
+      )),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final t = AppTranslations.of(context);
     final locale = Localizations.localeOf(context);
+    final sections = [
+      _homeSection(t),
+      _displaySection(t),
+      _productsSection(t),
+      _settingsSection(t, locale),
+    ];
+    final labels = [t.get('navHome'), t.get('navDisplay'), t.get('navProducts'), t.get('navSettings')];
+    final icons = [Icons.home_outlined, Icons.tv_outlined, Icons.inventory_2_outlined, Icons.settings_outlined];
     return Scaffold(
-      appBar: AppBar(
-        title: Text(t.get('appTitle')),
-        actions: [
-          IconButton(
-            onPressed: addProduct,
-            icon: const Icon(Icons.add_box_outlined),
-            tooltip: t.get('addProduct'),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(child: ListTile(
-            leading: const Icon(Icons.storefront),
-            title: Text(t.get('store')),
-            subtitle: Text(t.get('localDemo')),
-          )),
-          Card(child: ListTile(
-            leading: const Icon(Icons.tv),
-            title: Text(t.get('screens')),
-            subtitle: Text(t.get('noPairedScreen')),
-          )),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(t.get('language'), style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _languageChoice(const Locale('ar'), 'العربية', locale),
-                      _languageChoice(const Locale('fr'), 'Français', locale),
-                      _languageChoice(const Locale('en'), 'English', locale),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Card(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                WeatherCard(
-                  snapshot: _weatherSnapshot,
-                  city: _weatherRepository?.selectedCity ?? MoroccanCity.cities.first,
-                  enabled: _weatherEnabled,
-                  loading: _weatherLoading,
-                  onEnabledChanged: _setWeatherEnabled,
-                  onRefresh: _refreshWeather,
-                  onCityChanged: (city) => _refreshWeather(city),
-                ),
-                if (_weatherEnabled && _weatherRefreshFailed)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        t.get('weatherOffline'),
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Builder(
-            builder: (context) {
-              final city =
-                  _weatherRepository?.selectedCity ?? MoroccanCity.cities.first;
-              final localNow = MoroccanPrayerTimes.localDateTime(_now);
-              final schedule = MoroccanPrayerTimes.schedule(city, localNow);
-              final next = MoroccanPrayerTimes.nextPrayer(city, _now);
-              String prayerKey(MoroccanPrayer prayer) => switch (prayer) {
-                    MoroccanPrayer.fajr => 'prayerFajr',
-                    MoroccanPrayer.sunrise => 'prayerSunrise',
-                    MoroccanPrayer.dhuhr => 'prayerDhuhr',
-                    MoroccanPrayer.asr => 'prayerAsr',
-                    MoroccanPrayer.maghrib => 'prayerMaghrib',
-                    MoroccanPrayer.isha => 'prayerIsha',
-                  };
-              final entries = [
-                schedule.fajr,
-                schedule.sunrise,
-                schedule.dhuhr,
-                schedule.asr,
-                schedule.maghrib,
-                schedule.isha,
-              ];
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(t.get('prayerTimes'),
-                          style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 8),
-                      Text(t.get(city.nameKey)),
-                      const SizedBox(height: 8),
-                      ...entries.map((entry) {
-                        final isNext = entry.prayer == next.prayer;
-                        return ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(
-                            t.get(prayerKey(entry.prayer)),
-                            style: TextStyle(
-                              fontWeight:
-                                  isNext ? FontWeight.bold : FontWeight.normal,
-                              color: isNext
-                                  ? Theme.of(context).colorScheme.primary
-                                  : null,
-                            ),
-                          ),
-                          trailing: Text(
-                            entry.formattedTime,
-                            textDirection: TextDirection.ltr,
-                            style: TextStyle(
-                              fontWeight:
-                                  isNext ? FontWeight.bold : FontWeight.normal,
-                            ),
-                          ),
-                        );
-                      }),
-                      const Divider(),
-                      Text(
-                        '${t.get('nextPrayer')}: '
-                        '${t.get(prayerKey(next.prayer))} · '
-                        '${next.formattedTime}',
-                        textDirection: TextDirection.rtl,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-          SwitchListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-            title: Text(t.get('showPrayerTimes')),
-            value: _storeSettings.showPrayerTimes,
-            onChanged: (value) =>
-                _saveStoreSettings(showPrayerTimes: value),
-          ),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(t.get('storeDisplaySettings'),
-                      style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _storeNameController,
-                    decoration: InputDecoration(
-                      labelText: t.get('storeName'),
-                      hintText: t.get('storeNameHint'),
-                    ),
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (value) =>
-                        _saveStoreSettings(storeName: value.trim()),
-                  ),
-                  const SizedBox(height: 8),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(t.get('showStoreName')),
-                    value: _storeSettings.showStoreName,
-                    onChanged: (value) =>
-                        _saveStoreSettings(showStoreName: value),
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(t.get('showClock')),
-                    value: _storeSettings.showClock,
-                    onChanged: (value) =>
-                        _saveStoreSettings(showClock: value),
-                  ),
-                  if (_storeSettings.showStoreName &&
-                      _storeSettings.storeName.trim().isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(_storeSettings.storeName),
-                    ),
-                  if (_storeSettings.showClock)
-                    Text('${t.get('currentTime')}: '
-                        '${StoreDisplaySettings.formatClock(_now)}'),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: FilledButton(
-                      onPressed: () => _saveStoreSettings(
-                        storeName: _storeNameController.text.trim(),
-                      ),
-                      child: Text(t.get('saveStoreName')),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.play_circle_outline),
-              title: Text(t.get('playActivePlaylist')),
-              trailing: _isLoadingPlayback
-                  ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.play_arrow),
-              enabled: !_isLoadingPlayback,
-              onTap: _isLoadingPlayback ? null : _startPlayback,
-            ),
-          ),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.add_photo_alternate_outlined),
-              title: Text(t.get('importImages')),
-              subtitle: Text(t.get('chooseGalleryImages')),
-              trailing: _isImportingImages
-                  ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.image_outlined),
-              enabled: !_isImportingImages,
-              onTap: _isImportingImages ? null : _importImagesForDisplay,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(t.get('productCatalog'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          ),
-          ...products.asMap().entries.map((entry) {
-            final product = entry.value;
-            final subtitle = product.promoPrice == null
-                ? '${product.price.toStringAsFixed(2)} ${product.currency}'
-                : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}  •  ${t.get('beforeDiscountInline')} ${product.price.toStringAsFixed(2)}';
-            return Card(child: ListTile(
-              leading: const Icon(Icons.inventory_2_outlined),
-              title: Text(product.name),
-              subtitle: Text(subtitle, textDirection: TextDirection.ltr),
-              trailing: const Icon(Icons.edit_outlined),
-              onTap: () => _editProduct(entry.key, product),
-            ));
-          }),
-          const SizedBox(height: 12),
-          Card(child: ListTile(
-            leading: const Icon(Icons.sync),
-            title: Text(t.get('sync')),
-            subtitle: Text(t.get('syncOfflineDemo')),
-          )),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: addProduct,
-        icon: const Icon(Icons.add),
-        label: Text(t.get('addProduct')),
+      appBar: AppBar(title: Text(t.get('appTitle'))),
+      body: IndexedStack(index: _selectedSection, children: sections),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedSection,
+        onDestinationSelected: (index) => setState(() => _selectedSection = index),
+        destinations: List.generate(4, (index) => NavigationDestination(
+          icon: Icon(icons[index]),
+          selectedIcon: Icon([Icons.home, Icons.tv, Icons.inventory_2, Icons.settings][index]),
+          label: labels[index],
+        )),
       ),
     );
   }
@@ -935,6 +1020,59 @@ class _DashboardScreenState extends State<DashboardScreen> {
       label: Text(label),
       selected: isSelected,
       onSelected: isSelected ? null : (_) => widget.onLocaleChanged?.call(choice),
+    );
+  }
+}
+
+class _StoreLogoCropDialog extends StatefulWidget {
+  const _StoreLogoCropDialog({required this.imageBytes});
+  final Uint8List imageBytes;
+
+  @override
+  State<_StoreLogoCropDialog> createState() => _StoreLogoCropDialogState();
+}
+
+class _StoreLogoCropDialogState extends State<_StoreLogoCropDialog> {
+  final CropController _controller = CropController();
+  Uint8List? _croppedBytes;
+  bool _cropping = false;
+
+  void _handleCrop(CropResult result) {
+    switch (result) {
+      case CropSuccess(:final croppedImage):
+        if (mounted) setState(() { _croppedBytes = croppedImage; _cropping = false; });
+      case CropFailure():
+        if (mounted) setState(() => _cropping = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTranslations.of(context);
+    return AlertDialog(
+      title: Text(t.get('cropStoreLogo')),
+      content: SizedBox(
+        width: 320,
+        height: 320,
+        child: Crop(
+          image: widget.imageBytes,
+          controller: _controller,
+          aspectRatio: 1,
+          interactive: true,
+          onCropped: _handleCrop,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _cropping ? null : () => Navigator.pop(context),
+          child: Text(t.get('cancel')),
+        ),
+        FilledButton(
+          onPressed: _cropping ? null : () => setState(() => _cropping = true) == null
+            ? null : _controller.crop(),
+          child: Text(t.get('cropAndSave')),
+        ),
+      ],
     );
   }
 }
