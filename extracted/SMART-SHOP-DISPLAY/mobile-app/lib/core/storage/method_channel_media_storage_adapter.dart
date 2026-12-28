@@ -1083,7 +1083,7 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
       }
       final durationKey = MediaStorageChannelContract.durationOverrideMsKey;
       final durationOverrideMs = item.containsKey(durationKey)
-          ? _requiredInt(item, durationKey)
+          ? _optionalInt(item, durationKey)
           : null;
       if (durationOverrideMs != null && durationOverrideMs <= 0) {
         throw _protocolError(
