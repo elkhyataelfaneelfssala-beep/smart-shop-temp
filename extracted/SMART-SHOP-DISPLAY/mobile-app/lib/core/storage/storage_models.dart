@@ -509,8 +509,9 @@ class MediaActivePlaylist {
       throw ArgumentError('Active playlist metadata is invalid.');
     }
     final positions = items.map((item) => item.position).toList();
+    final sortedPositions = List<int>.of(positions)..sort();
     if (positions.toSet().length != positions.length ||
-        positions.toList()..sort() != positions) {
+        positions.join(',') != sortedPositions.join(',')) {
       throw ArgumentError('Active playlist items must be uniquely ordered by position.');
     }
   }
