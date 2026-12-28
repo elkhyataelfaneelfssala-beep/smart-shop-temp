@@ -38,6 +38,10 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
     expect(find.text('لغة التطبيق'), findsOneWidget);
     await _scrollUntilVisible(tester, find.text('كتالوج المنتجات'));
     expect(find.text('كتالوج المنتجات'), findsOneWidget);
@@ -52,6 +56,10 @@ void main() {
   testWidgets('switches French and English immediately with LTR direction',
       (tester) async {
     await tester.pumpWidget(_app());
+    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Français'));
@@ -64,11 +72,15 @@ void main() {
     expect(find.textContaining('149.00 MAD'), findsOneWidget);
     expect(find.textContaining('Avant remise 180.00'), findsOneWidget);
 
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pumpAndSettle();
     await _scrollUntilVisible(
       tester,
       find.text('English'),
       scrollDelta: -300,
     );
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
     expect(find.text('App language'), findsOneWidget);
@@ -83,6 +95,10 @@ void main() {
   testWidgets('returns to Arabic and restores RTL direction',
       (tester) async {
     await tester.pumpWidget(_app());
+    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Français'));
     await tester.pumpAndSettle();
@@ -98,6 +114,14 @@ void main() {
   testWidgets('restores the saved French language after app recreation',
       (tester) async {
     await tester.pumpWidget(_app());
+    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.text('المنتجات'));
+    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Français'));
     await tester.pumpAndSettle();
@@ -118,6 +142,10 @@ void main() {
   testWidgets('product edit dialog follows the selected language direction',
       (tester) async {
     await tester.pumpWidget(_app());
+    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Français'));
     await tester.pumpAndSettle();
