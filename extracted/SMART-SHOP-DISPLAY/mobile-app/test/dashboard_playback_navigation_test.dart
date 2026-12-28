@@ -75,6 +75,15 @@ MediaActivatedPlaylist _activatedPlaylist() {
   );
 }
 
+Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    300,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -101,6 +110,7 @@ void main() {
       ),
     );
 
+    await _scrollUntilVisible(tester, find.text('استيراد صور للعرض'));
     expect(find.text('استيراد صور للعرض'), findsOneWidget);
     await tester.tap(find.text('استيراد صور للعرض'));
     await tester.pump();
@@ -132,6 +142,7 @@ void main() {
       ),
     );
 
+    await _scrollUntilVisible(tester, find.text('استيراد صور للعرض'));
     await tester.tap(find.text('استيراد صور للعرض'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -149,6 +160,7 @@ void main() {
       ),
     );
 
+    await _scrollUntilVisible(tester, find.text('تشغيل قائمة العرض النشطة'));
     expect(find.text('تشغيل قائمة العرض النشطة'), findsOneWidget);
   });
 
@@ -172,6 +184,7 @@ void main() {
       ),
     );
 
+    await _scrollUntilVisible(tester, find.text('تشغيل قائمة العرض النشطة'));
     await tester.tap(find.text('تشغيل قائمة العرض النشطة'));
     await tester.pumpAndSettle();
 
@@ -187,6 +200,7 @@ void main() {
       ),
     );
 
+    await _scrollUntilVisible(tester, find.text('تشغيل قائمة العرض النشطة'));
     await tester.tap(find.text('تشغيل قائمة العرض النشطة'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -203,6 +217,7 @@ void main() {
       ),
     );
 
+    await _scrollUntilVisible(tester, find.text('تشغيل قائمة العرض النشطة'));
     await tester.tap(find.text('تشغيل قائمة العرض النشطة'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -222,6 +237,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await _scrollUntilVisible(tester, find.text('قميص رجالي'));
     await tester.tap(find.text('قميص رجالي'));
     await tester.pumpAndSettle();
 
@@ -253,6 +269,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _scrollUntilVisible(tester, find.text('قميص رجالي'));
     await tester.tap(find.text('قميص رجالي'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'منتج محفوظ');
@@ -287,6 +304,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _scrollUntilVisible(tester, find.text('قميص رجالي'));
     await tester.tap(find.text('قميص رجالي'));
     await tester.pumpAndSettle();
     final catalogProductName = find.descendant(
@@ -326,6 +344,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _scrollUntilVisible(tester, find.text('قميص رجالي'));
     await tester.tap(find.text('قميص رجالي'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'تغيير ملغى');
@@ -334,6 +353,7 @@ void main() {
     expect(find.text('تعديل المنتج'), findsNothing);
     await tester.pump();
 
+    await _scrollUntilVisible(tester, find.text('قميص رجالي'));
     expect(find.text('قميص رجالي'), findsOneWidget);
     expect(find.text('تغيير ملغى'), findsNothing);
     expect(find.textContaining('149.00 MAD'), findsOneWidget);
