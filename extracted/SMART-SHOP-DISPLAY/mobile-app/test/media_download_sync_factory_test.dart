@@ -327,6 +327,11 @@ class _UnusedMediaStoragePort implements MediaStoragePort {
   @override
   Future<List<MediaAssetDescriptor>> listAssets(String ownerId) => throw UnimplementedError();
   @override
+  Future<MediaActivePlaylist?> getActivePlaylist({
+    required String ownerId,
+    required String screenId,
+  }) async => null;
+  @override
   Future<ResolvedMediaAsset> resolveAsset(String ownerId, String assetId) => throw UnimplementedError();
   @override
   Future<MediaReadHandle> openAsset(String ownerId, String assetId) => throw UnimplementedError();
