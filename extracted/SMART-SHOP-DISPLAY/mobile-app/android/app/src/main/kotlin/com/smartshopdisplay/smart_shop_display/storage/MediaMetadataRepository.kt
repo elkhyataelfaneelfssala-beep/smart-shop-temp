@@ -284,6 +284,20 @@ class MediaMetadataRepository(private val database: MediaCacheDatabase) {
         check(removed == 1) { "Playlist item not found for owner and screen" }
     }
 
+    /** Returns the single ACTIVE playlist for an owner and screen, if one exists. */
+    fun getActivePlaylist(ownerId: String, screenId: String): PlaylistRecord? {
+        requirePlaylistKeys(ownerId, screenId, "active-playlist")
+        val playlistId = database.readableDatabase.rawQuery(
+            """SELECT playlist_id FROM playlists
+                WHERE owner_id = ? AND screen_id = ? AND state = ?
+                LIMIT 1""",
+            arrayOf(ownerId, screenId, PLAYLIST_ACTIVE),
+        ).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        } ?: return null
+        return getPlaylist(ownerId, screenId, playlistId)
+    }
+
     fun getPlaylist(ownerId: String, screenId: String, playlistId: String): PlaylistRecord? {
         requirePlaylistKeys(ownerId, screenId, playlistId)
         val db = database.readableDatabase
