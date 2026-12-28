@@ -93,7 +93,7 @@ class MediaStorageMethodHandlerTest {
         "expectedBytes" to jpeg.size.toLong(), "expectedSha256" to sha(jpeg),
         "mimeType" to "image/jpeg", "extension" to extension)
 
-    private fun call(handler: MediaStorageMethodHandler, method: String, args: Map<String, Any>): CapturingResult {
+    private fun call(handler: MediaStorageMethodHandler, method: String, args: Map<String, Any?>): CapturingResult {
         val result = CapturingResult(); handler.onMethodCall(MethodCall(method, args), result); return result
     }
     private fun handle(result: CapturingResult): String {
@@ -448,6 +448,41 @@ class MediaStorageMethodHandlerTest {
         val result = call(handler, "commitAsset", commitArgs(h, ownerId = owner, assetId = assetId))
         assertNull(result.errorCode)
         return result.successValue as Map<*, *>
+    }
+
+    @Test fun createAndActivatePlaylistReturnsExactlyAllowedItemResultKeys() {
+        val handler = newHandler(temporaryFolder.newFolder("playlist-item-result-keys"))
+        commitTestAsset(handler, "owner_playlist", "asset_playlist")
+
+        val result = call(handler, "createAndActivatePlaylist", mapOf(
+            "protocolVersion" to 1,
+            "ownerId" to "owner_playlist",
+            "screenId" to "screen_playlist",
+            "playlistId" to "playlist_result_keys",
+            "revision" to 1L,
+            "manifestSha256" to sha(png),
+            "generatedAt" to "2026-12-28T00:00:00Z",
+            "expiresAt" to null,
+            "items" to listOf(mapOf(
+                "assetId" to "asset_playlist",
+                "position" to 0,
+                "isRequired" to true,
+                "durationOverrideMs" to null,
+            )),
+        ))
+
+        assertNull(result.errorCode)
+        val response = result.successValue as Map<*, *>
+        val items = response["items"] as List<*>
+        assertEquals(1, items.size)
+        val item = items.single() as Map<*, *>
+        assertEquals(
+            setOf("assetId", "position", "isRequired", "durationOverrideMs"),
+            item.keys,
+        )
+        assertFalse(item.containsKey("ownerId"))
+        assertFalse(item.containsKey("screenId"))
+        assertFalse(item.containsKey("playlistId"))
     }
 
     @Test fun listAssetsReturnsOnlyRequestedOwnerRecords() {
