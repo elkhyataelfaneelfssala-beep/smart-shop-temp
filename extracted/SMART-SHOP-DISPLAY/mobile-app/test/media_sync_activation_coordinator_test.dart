@@ -158,21 +158,23 @@ void main() {
         'manifestSha256': 'b' * 64,
         'generatedAt': _generatedAt,
         'expiresAt': _expiresAt,
-        'items': [
-          const MediaPlaylistItem(
-            assetId: 'asset-second',
-            position: 0,
-            isRequired: false,
-            durationOverrideMs: 4500,
-          ),
-          const MediaPlaylistItem(
-            assetId: 'asset-first',
-            position: 1,
-            isRequired: true,
-            durationOverrideMs: 7000,
-          ),
-        ],
+        'items': isA<List<MediaPlaylistItem>>(),
       });
+      final receivedItems = received!['items'] as List<MediaPlaylistItem>;
+      expect(
+        receivedItems
+            .map((item) => [
+                  item.assetId,
+                  item.position,
+                  item.isRequired,
+                  item.durationOverrideMs,
+                ])
+            .toList(),
+        [
+          ['asset-second', 0, false, 4500],
+          ['asset-first', 1, true, 7000],
+        ],
+      );
     });
 
     test('does not activate after synchronizationFailed', () async {
