@@ -208,7 +208,7 @@ void main() {
         TextDirection.ltr,
       );
 
-      await tester.tap(name);
+      await tester.tapAt(const Offset(20, 120));
       await tester.pump();
       expect(find.text('خروج'), findsOneWidget);
     });
