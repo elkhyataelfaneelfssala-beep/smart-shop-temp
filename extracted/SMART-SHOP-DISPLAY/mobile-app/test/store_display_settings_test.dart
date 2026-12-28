@@ -1,0 +1,176 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../lib/core/display/active_playlist_playback_loader.dart';
+import '../lib/core/display/playback_plan.dart';
+import '../lib/core/display/playback_screen.dart';
+import '../lib/core/display/store_display_settings.dart';
+import '../lib/core/localization/app_translations.dart';
+import '../lib/main.dart';
+
+Widget _dashboard() => MaterialApp(
+      locale: const Locale('ar'),
+      supportedLocales: AppTranslations.supportedLocales,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: DashboardScreen(
+        loadPlayback: (_) async => ActivePlaylistPlaybackResult(
+          status: ActivePlaylistPlaybackStatus.noActivePlaylist,
+        ),
+      ),
+    );
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('persists and restores store name and independent visibility settings',
+      () async {
+    final preferences = await SharedPreferences.getInstance();
+    const saved = StoreDisplaySettings(
+      storeName: 'متجر النور',
+      showStoreName: false,
+      showClock: true,
+    );
+
+    expect(await saved.save(preferences), isTrue);
+    final restored = await StoreDisplaySettings.load(preferences);
+
+    expect(restored.storeName, 'متجر النور');
+    expect(restored.showStoreName, isFalse);
+    expect(restored.showClock, isTrue);
+  });
+
+  test('formats local device time as 24-hour HH:mm', () {
+    expect(
+      StoreDisplaySettings.formatClock(DateTime(2026, 12, 28, 7, 5)),
+      '07:05',
+    );
+    expect(
+      StoreDisplaySettings.formatClock(DateTime(2026, 12, 28, 23, 59)),
+      '23:59',
+    );
+  });
+
+  testWidgets('dashboard saves and restores store name after recreation',
+      (tester) async {
+    await tester.pumpWidget(_dashboard());
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('إعدادات عرض المحل'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'متجر النور');
+    await tester.tap(find.text('حفظ اسم المحل'));
+    await tester.pumpAndSettle();
+    expect(find.text('متجر النور'), findsWidgets);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.pumpWidget(_dashboard());
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('إعدادات عرض المحل'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(find.byType(TextField).first)
+        .controller!.text, 'متجر النور');
+  });
+
+  testWidgets('dashboard persists independent hide switches',
+      (tester) async {
+    await tester.pumpWidget(_dashboard());
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('إعدادات عرض المحل'));
+    await tester.pumpAndSettle();
+
+    final nameSwitch = find.ancestor(
+      of: find.text('إظهار اسم المحل'),
+      matching: find.byType(SwitchListTile),
+    );
+    final clockSwitch = find.ancestor(
+      of: find.text('إظهار الساعة'),
+      matching: find.byType(SwitchListTile),
+    );
+    await tester.tap(nameSwitch);
+    await tester.pumpAndSettle();
+
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getBool(StoreDisplaySettings.showStoreNameKey), isFalse);
+    expect(preferences.getBool(StoreDisplaySettings.showClockKey), isTrue);
+
+    await tester.tap(clockSwitch);
+    await tester.pumpAndSettle();
+    expect(preferences.getBool(StoreDisplaySettings.showClockKey), isFalse);
+  });
+
+  testWidgets('empty store name creates no name text even when enabled',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('ar'),
+      supportedLocales: AppTranslations.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: const PlaybackScreen(
+        items: [
+          PlaybackPlanItem(
+            assetId: 'empty-name',
+            position: 0,
+            mediaType: PlaybackMediaType.image,
+            filePath: 'unused.jpg',
+            durationMs: null,
+          ),
+        ],
+        baseDirectory: '/unused',
+        storeSettings: StoreDisplaySettings(
+          storeName: '   ',
+          showStoreName: true,
+          showClock: false,
+        ),
+        itemBuilder: _fakeMedia,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('   '), findsNothing);
+    expect(find.text('خروج'), findsNothing);
+  });
+
+  testWidgets('playback overlay does not block touch-to-show-exit',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('ar'),
+      supportedLocales: AppTranslations.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: const PlaybackScreen(
+        items: [
+          PlaybackPlanItem(
+            assetId: 'named-store',
+            position: 0,
+            mediaType: PlaybackMediaType.image,
+            filePath: 'unused.jpg',
+            durationMs: null,
+          ),
+        ],
+        baseDirectory: '/unused',
+        storeSettings: StoreDisplaySettings(
+          storeName: 'متجر النور',
+          showStoreName: true,
+          showClock: true,
+        ),
+        itemBuilder: _fakeMedia,
+      ),
+    ));
+    await tester.pump();
+
+    expect(find.text('متجر النور'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^\\d{2}:\\d{2}$')), findsOneWidget);
+    await tester.tap(find.text('متجر النور'));
+    await tester.pump();
+    expect(find.text('خروج'), findsOneWidget);
+  });
+}
+
+Widget _fakeMedia(PlaybackPlanItem item, VoidCallback onFinished) =>
+    const ColoredBox(color: Colors.black);
