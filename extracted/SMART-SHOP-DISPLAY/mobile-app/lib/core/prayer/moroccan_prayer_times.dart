@@ -128,7 +128,7 @@ class MoroccanPrayerTimes {
       localDate.day,
     );
     final parameters = adhan.CalculationMethodParameters.morocco()
-      ..madhab = adhan.Madhab.maliki;
+      ..madhab = adhan.Madhab.shafi;
     final calculated = adhan.PrayerTimes(
       coordinates: adhan.Coordinates(city.latitude, city.longitude),
       date: civilDate,
