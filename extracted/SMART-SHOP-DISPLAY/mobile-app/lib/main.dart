@@ -1109,10 +1109,10 @@ class _StoreLogoCropDialogState extends State<_StoreLogoCropDialog> {
 
   void _handleCrop(CropResult result) {
     switch (result) {
-      case CropSuccess(:final croppedImage):
+      case CropResult.success(:final croppedImage):
         if (mounted) Navigator.of(context).pop(croppedImage);
         return;
-      case CropFailure():
+      case CropResult.error():
         if (mounted) {
           setState(() => _cropping = false);
           ScaffoldMessenger.of(context).showSnackBar(
