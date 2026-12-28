@@ -50,7 +50,23 @@ class WeatherCard extends StatelessWidget {
             Icon(_icon(snapshot!.symbolCode), size: 34),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${t.get(city.nameKey)}  •  ${snapshot!.temperatureC.round()}${t.get('weatherTemperature')}', style: Theme.of(context).textTheme.titleLarge),
+              Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: '${t.get(city.nameKey)}  •  '),
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.baseline,
+                    baseline: TextBaseline.alphabetic,
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        '${snapshot!.temperatureC.round()}°C',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                  ),
+                ]),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               Text(_description(t,snapshot!.symbolCode)),
               Text('${t.get('weatherUpdated')}: ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(snapshot!.updatedAt))}'),
             ])),
