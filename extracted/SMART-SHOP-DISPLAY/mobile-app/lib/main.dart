@@ -66,6 +66,85 @@ class Product {
   }
 }
 
+class _AddProductDialog extends StatefulWidget {
+  const _AddProductDialog();
+
+  @override
+  State<_AddProductDialog> createState() => _AddProductDialogState();
+}
+
+class _AddProductDialogState extends State<_AddProductDialog> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _priceController;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController();
+    _priceController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _priceController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final t = AppTranslations.of(context);
+    final value = double.tryParse(
+      _priceController.text.trim().replaceAll(',', '.'),
+    );
+    if (_nameController.text.trim().isEmpty || value == null || value <= 0) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(t.get('addProductInvalid'))));
+      return;
+    }
+    Navigator.of(context).pop(Product(
+      name: _nameController.text.trim(),
+      price: value,
+      currency: 'MAD',
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTranslations.of(context);
+    return AlertDialog(
+      title: Text(t.get('addProduct')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _nameController,
+            autofocus: true,
+            textDirection: Directionality.of(context),
+            decoration: InputDecoration(labelText: t.get('productName')),
+          ),
+          TextField(
+            controller: _priceController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            textDirection: TextDirection.ltr,
+            decoration: InputDecoration(labelText: t.get('priceBefore')),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(t.get('cancel')),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(t.get('addProduct')),
+        ),
+      ],
+    );
+  }
+}
+
 class _EditProductDialog extends StatefulWidget {
   const _EditProductDialog({required this.product});
 
@@ -617,39 +696,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> addProduct() async {
+    final result = await showDialog<Product>(
+      context: context,
+      builder: (_) => const _AddProductDialog(),
+    );
+    if (result == null || !mounted) return;
+    final updated = [...products, result];
+    if (await _persistProducts(updated) && mounted) {
+      setState(() => products = updated);
+    }
+  }
+
+  Future<void> _deleteProduct(int index, Product product) async {
     final t = AppTranslations.of(context);
-    final name = TextEditingController();
-    final price = TextEditingController();
-    try {
-      final result = await showDialog<Product>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(t.get('addProduct')),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: name, autofocus: true, decoration: InputDecoration(labelText: t.get('productName'))),
-            TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: t.get('priceBefore'))),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(t.get('cancel'))),
-            FilledButton(onPressed: () {
-              final value = double.tryParse(price.text.trim().replaceAll(',', '.'));
-              if (name.text.trim().isEmpty || value == null || value <= 0) {
-                _showProductMessage(t.get('addProductInvalid'));
-                return;
-              }
-              Navigator.pop(dialogContext, Product(name: name.text.trim(), price: value, currency: 'MAD'));
-            }, child: Text(t.get('addProduct'))),
-          ],
-        ),
-      );
-      if (result == null || !mounted) return;
-      final updated = [...products, result];
-      if (await _persistProducts(updated) && mounted) {
-        setState(() => products = updated);
-      }
-    } finally {
-      name.dispose();
-      price.dispose();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t.get('deleteProduct')),
+        content: Text(t.get('confirmDeleteProduct') + '\n\n' + product.name),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(t.get('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(t.get('deleteProduct')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final updated = [...products]..removeAt(index);
+    if (await _persistProducts(updated) && mounted) {
+      setState(() => products = updated);
     }
   }
 
@@ -957,7 +1037,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
           leading: const Icon(Icons.inventory_2_outlined),
           title: Text(product.name),
           subtitle: Text(subtitle, textDirection: TextDirection.ltr),
-          trailing: const Icon(Icons.edit_outlined),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.edit_outlined),
+              IconButton(
+                tooltip: t.get('deleteProduct'),
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => _deleteProduct(entry.key, product),
+              ),
+            ],
+          ),
           onTap: () => _editProduct(entry.key, product),
         ));
       }),
