@@ -178,7 +178,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('متجر النور'), findsOneWidget);
-    expect(find.textContaining(RegExp(r'^\\d{2}:\\d{2}')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^\d{2}:\d{2}')), findsOneWidget);
     await tester.tapAt(const Offset(20, 120));
     await tester.pump();
     expect(find.text('خروج'), findsOneWidget);
