@@ -122,5 +122,67 @@ void main() {
       expect(find.text('second'), findsOneWidget);
       expect(find.text('first'), findsNothing);
     });
+
+    testWidgets('renders image content with BoxFit.contain', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlaybackScreen(
+            items: [_item('fit-image', durationMs: null)],
+            baseDirectory: '/unused/injected/base',
+          ),
+        ),
+      );
+
+      final image = tester.widget<Image>(find.byType(Image));
+      expect(image.fit, BoxFit.contain);
+    });
+
+    testWidgets('exit button starts hidden, appears on tap, and pops playback',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => PlaybackScreen(
+                          items: [_item('exit-image', durationMs: null)],
+                          baseDirectory: '/unused/injected/base',
+                          itemBuilder: (item, onFinished) => Center(
+                            child: Text(item.assetId),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Open playback'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open playback'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('خروج'), findsNothing);
+
+      await tester.tap(find.text('exit-image'));
+      await tester.pump();
+
+      expect(find.text('خروج'), findsOneWidget);
+
+      await tester.tap(find.text('خروج'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Open playback'), findsOneWidget);
+      expect(find.text('exit-image'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
   });
 }
