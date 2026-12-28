@@ -225,6 +225,10 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     final settings = widget.storeSettings;
     final showName =
         settings.showStoreName && settings.storeName.trim().isNotEmpty;
+    final logoPath = settings.storeLogoPath;
+    final showLogo = settings.showStoreLogo &&
+        logoPath != null &&
+        logoPath.trim().isNotEmpty;
     final showClock = settings.showClock;
     final weather = widget.showWeather ? widget.weatherSnapshot : null;
     final showPrayer = settings.showPrayerTimes && widget.prayerCity != null;
@@ -259,14 +263,37 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                           horizontal: 16,
                           vertical: 8,
                         ),
-                        child: Text(
-                          settings.storeName.trim(),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          textDirection: TextDirection.ltr,
+                          children: [
+                            if (showLogo)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(end: 10),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Image.file(
+                                    File(logoPath),
+                                    width: 40,
+                                    height: 40,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) =>
+                                        const SizedBox.shrink(),
+                                  ),
+                                ),
+                              ),
+                            Flexible(
+                              child: Text(
+                                settings.storeName.trim(),
+                                textAlign: TextAlign.left,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
