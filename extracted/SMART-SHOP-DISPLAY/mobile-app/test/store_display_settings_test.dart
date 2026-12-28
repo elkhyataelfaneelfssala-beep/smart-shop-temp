@@ -100,7 +100,10 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('إعدادات عرض المحل'),
       300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.descendant(
+        of: find.byKey(const PageStorageKey('settings-section')),
+        matching: find.byType(Scrollable),
+      ).first,
     );
     await tester.pumpAndSettle();
 
@@ -118,7 +121,10 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('إعدادات عرض المحل'),
       300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.descendant(
+        of: find.byKey(const PageStorageKey('settings-section')),
+        matching: find.byType(Scrollable),
+      ).first,
     );
     await tester.pumpAndSettle();
 
@@ -135,7 +141,10 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('إعدادات عرض المحل'),
       300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.descendant(
+        of: find.byKey(const PageStorageKey('settings-section')),
+        matching: find.byType(Scrollable),
+      ).first,
     );
     await tester.pumpAndSettle();
 
@@ -165,7 +174,10 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('إظهار أوقات الصلاة'),
       -300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.descendant(
+        of: find.byKey(const PageStorageKey('settings-section')),
+        matching: find.byType(Scrollable),
+      ).first,
     );
     await tester.pumpAndSettle();
     await tester.tap(prayerSwitch);
