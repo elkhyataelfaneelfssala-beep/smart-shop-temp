@@ -165,6 +165,53 @@ void main() {
       expect(find.text('خروج'), findsOneWidget);
     });
 
+    testWidgets('places store name at the top and keeps temperature LTR',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: PlaybackScreen(
+          items: [_item('top-name', durationMs: null)],
+          baseDirectory: '/unused',
+          storeSettings: const StoreDisplaySettings(
+            storeName: 'متجر النور',
+            showStoreName: true,
+            showClock: false,
+          ),
+          weatherSnapshot: WeatherSnapshot(
+            cityId: 'rabat',
+            cityName: 'rabat',
+            temperatureC: 15,
+            symbolCode: 'cloudy',
+            updatedAt: DateTime(2026, 12, 28, 10),
+          ),
+          itemBuilder: (item, onFinished) =>
+              const ColoredBox(color: Colors.black),
+        ),
+      ));
+      await tester.pump();
+
+      final name = find.text('متجر النور');
+      final temperature = find.text('15°C');
+      expect(name, findsOneWidget);
+      expect(temperature, findsOneWidget);
+      expect(tester.getTopLeft(name).dy, lessThan(100));
+      expect(
+        tester.widget<Directionality>(
+          find.ancestor(
+            of: temperature,
+            matching: find.byType(Directionality),
+          ).first,
+        ).textDirection,
+        TextDirection.ltr,
+      );
+
+      await tester.tap(name);
+      await tester.pump();
+      expect(find.text('خروج'), findsOneWidget);
+    });
+
     testWidgets('exit button starts hidden, appears on tap, and pops playback',
         (tester) async {
       await tester.pumpWidget(
