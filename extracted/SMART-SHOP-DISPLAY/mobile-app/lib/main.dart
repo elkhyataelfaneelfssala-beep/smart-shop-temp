@@ -704,14 +704,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
           ),
-          WeatherCard(
-            snapshot: _weatherSnapshot,
-            city: _weatherRepository?.selectedCity ?? MoroccanCity.cities.first,
-            enabled: _weatherEnabled,
-            loading: _weatherLoading,
-            onEnabledChanged: _setWeatherEnabled,
-            onRefresh: _refreshWeather,
-            onCityChanged: (city) => _refreshWeather(city),
+          Card(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                WeatherCard(
+                  snapshot: _weatherSnapshot,
+                  city: _weatherRepository?.selectedCity ?? MoroccanCity.cities.first,
+                  enabled: _weatherEnabled,
+                  loading: _weatherLoading,
+                  onEnabledChanged: _setWeatherEnabled,
+                  onRefresh: _refreshWeather,
+                  onCityChanged: (city) => _refreshWeather(city),
+                ),
+                if (_weatherEnabled && _weatherRefreshFailed)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        t.get('weatherOffline'),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           Card(
             child: Padding(
