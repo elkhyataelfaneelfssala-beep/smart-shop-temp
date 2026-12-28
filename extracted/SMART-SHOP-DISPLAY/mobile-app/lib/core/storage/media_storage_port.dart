@@ -59,6 +59,12 @@ abstract interface class MediaStoragePort {
     required int minimumOrphanBlobAgeMillis,
   });
 
+  /// Reads the persisted active playlist and resolves each item to a local file.
+  Future<MediaActivePlaylist?> getActivePlaylist({
+    required String ownerId,
+    required String screenId,
+  });
+
   /// Atomically creates and activates an owner-scoped display playlist.
   Future<MediaActivatedPlaylist> createAndActivatePlaylist({
     required String ownerId,
