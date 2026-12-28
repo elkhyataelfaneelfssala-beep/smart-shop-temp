@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_shop_display/core/display/playback_plan.dart';
 import 'package:smart_shop_display/core/display/playback_screen.dart';
+import 'package:smart_shop_display/core/weather/weather_models.dart';
 
 PlaybackPlanItem _item(
   String assetId, {
@@ -139,6 +140,29 @@ void main() {
 
       final image = tester.widget<Image>(find.byType(Image));
       expect(image.fit, BoxFit.contain);
+    });
+
+    testWidgets('shows weather overlay without hiding exit control', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: PlaybackScreen(
+          items: [_item('weather', durationMs: null)],
+          baseDirectory: '/unused',
+          weatherSnapshot: WeatherSnapshot(
+            cityId: 'rabat', cityName: 'rabat', temperatureC: 21,
+            symbolCode: 'cloudy', updatedAt: DateTime(2026, 12, 28, 10),
+          ),
+          itemBuilder: (item, onFinished) => const ColoredBox(color: Colors.black),
+        ),
+      ));
+      await tester.pump();
+      expect(find.textContaining('21°C'), findsOneWidget);
+      expect(find.textContaining('MET Norway'), findsOneWidget);
+      await tester.tap(find.byType(GestureDetector).last);
+      await tester.pump();
+      expect(find.text('خروج'), findsOneWidget);
     });
 
     testWidgets('exit button starts hidden, appears on tap, and pops playback',
