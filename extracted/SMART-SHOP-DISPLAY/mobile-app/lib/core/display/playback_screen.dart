@@ -8,6 +8,7 @@ import 'playback_controller.dart';
 import 'store_display_settings.dart';
 import '../localization/app_translations.dart';
 import 'playback_plan.dart';
+import '../weather/weather_models.dart';
 
 /// Renders a cyclic, full-screen image/video playback plan.
 class PlaybackScreen extends StatefulWidget {
@@ -17,6 +18,8 @@ class PlaybackScreen extends StatefulWidget {
     required this.baseDirectory,
     this.itemBuilder,
     this.storeSettings = const StoreDisplaySettings(),
+    this.weatherSnapshot,
+    this.showWeather = true,
   });
 
   final Iterable<PlaybackPlanItem> items;
@@ -28,6 +31,8 @@ class PlaybackScreen extends StatefulWidget {
   final Widget Function(PlaybackPlanItem item, VoidCallback onFinished)?
       itemBuilder;
   final StoreDisplaySettings storeSettings;
+  final WeatherSnapshot? weatherSnapshot;
+  final bool showWeather;
 
   @override
   State<PlaybackScreen> createState() => _PlaybackScreenState();
@@ -195,12 +200,22 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     Navigator.pop(context);
   }
 
+  String _weatherDescriptionKey(String code) {
+    if (code.contains('thunder')) return 'weatherThunder';
+    if (code.contains('snow') || code.contains('sleet')) return 'weatherSnow';
+    if (code.contains('rain') || code.contains('drizzle')) return 'weatherRain';
+    if (code.contains('fog')) return 'weatherFog';
+    if (code.contains('cloud')) return 'weatherCloudy';
+    return 'weatherClear';
+  }
+
   Widget _storeOverlay() {
     final settings = widget.storeSettings;
     final showName = settings.showStoreName &&
         settings.storeName.trim().isNotEmpty;
     final showClock = settings.showClock;
-    if (!showName && !showClock) return const SizedBox.shrink();
+    final weather = widget.showWeather ? widget.weatherSnapshot : null;
+    if (!showName && !showClock && weather == null) return const SizedBox.shrink();
     return Positioned(
       left: 12,
       bottom: 12,
@@ -224,6 +239,16 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                           fontSize: 18,
                           fontWeight: FontWeight.w600,
                         )),
+                  if (weather != null) ...[
+                    Text(
+                      '${AppTranslations.of(context).get(MoroccanCity.byId(weather.cityId)?.nameKey ?? 'weatherCityCasablanca')}  •  ${weather.temperatureC.round()}°C',
+                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      '${AppTranslations.of(context).get(_weatherDescriptionKey(weather.symbolCode))}  ·  MET Norway',
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                  ],
                   if (showClock)
                     Text(StoreDisplaySettings.formatClock(_now),
                         textDirection: TextDirection.ltr,
