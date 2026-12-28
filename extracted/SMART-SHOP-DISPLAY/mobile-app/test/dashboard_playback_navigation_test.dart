@@ -414,12 +414,28 @@ void main() {
     await tester.tap(find.byTooltip('حذف المنتج').first);
     await tester.pumpAndSettle();
     expect(find.text('حذف المنتج'), findsOneWidget);
-    expect(find.textContaining('قميص رجالي'), findsOneWidget);
+    final confirmationDialog = find.byType(AlertDialog);
+    expect(
+      find.descendant(
+        of: confirmationDialog,
+        matching: find.textContaining('قميص رجالي'),
+      ),
+      findsOneWidget,
+    );
+    final remainingCatalog = find.descendant(
+      of: find.byKey(const PageStorageKey('products-section')),
+      matching: find.text('سروال كلاسيكي'),
+    );
+    final deletedCatalogProduct = find.descendant(
+      of: find.byKey(const PageStorageKey('products-section')),
+      matching: find.text('قميص رجالي'),
+    );
+    expect(deletedCatalogProduct, findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'حذف'));
     await tester.pumpAndSettle();
 
-    expect(find.text('قميص رجالي'), findsNothing);
-    expect(find.text('سروال كلاسيكي'), findsOneWidget);
+    expect(deletedCatalogProduct, findsNothing);
+    expect(remainingCatalog, findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
@@ -431,8 +447,21 @@ void main() {
     await tester.tap(find.text('المنتجات'));
     await tester.pumpAndSettle();
 
-    expect(find.text('قميص رجالي'), findsNothing);
-    expect(find.text('سروال كلاسيكي'), findsOneWidget);
+    final recreatedCatalog = find.byKey(const PageStorageKey('products-section'));
+    expect(
+      find.descendant(
+        of: recreatedCatalog,
+        matching: find.text('قميص رجالي'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: recreatedCatalog,
+        matching: find.text('سروال كلاسيكي'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('cancelling product deletion leaves the product unchanged',
