@@ -78,6 +78,88 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   }
 
   @override
+  Future<MediaActivePlaylist?> getActivePlaylist({
+    required String ownerId,
+    required String screenId,
+  }) async {
+    final response = await _invoke(
+      MediaStorageChannelContract.getActivePlaylist,
+      <String, Object?>{
+        MediaStorageChannelContract.protocolVersionKey:
+            MediaStorageChannelContract.protocolVersion,
+        MediaStorageChannelContract.ownerIdKey: ownerId,
+        MediaStorageChannelContract.screenIdKey: screenId,
+      },
+    );
+    if (response == null) return null;
+    final map = _asStringMap(response, 'getActivePlaylist');
+    _requireExactKeys(
+      map,
+      MediaStorageChannelContract.getActivePlaylistResponseKeys,
+      'getActivePlaylist',
+    );
+    final responseOwner = _requiredString(map, MediaStorageChannelContract.ownerIdKey);
+    final responseScreen = _requiredString(map, MediaStorageChannelContract.screenIdKey);
+    if (responseOwner != ownerId || responseScreen != screenId) {
+      throw _protocolError('Active playlist owner/screen does not match request.');
+    }
+    final state = _requiredString(map, MediaStorageChannelContract.stateKey);
+    if (state != 'ACTIVE') throw _protocolError('Active playlist state must be ACTIVE.');
+    final rawItems = map[MediaStorageChannelContract.itemsKey];
+    if (rawItems is! List) throw _protocolError('Active playlist items must be a list.');
+    final items = <MediaResolvedPlaylistItem>[];
+    for (final value in rawItems) {
+      final item = _asStringMap(value, 'getActivePlaylist item');
+      _requireExactKeys(item,
+        MediaStorageChannelContract.activePlaylistItemResponseKeys,
+        'getActivePlaylist item');
+      final itemState = _requiredString(item, MediaStorageChannelContract.stateKey);
+      final parsedState = switch (itemState) {
+        'VERIFIED' => MediaAssetState.verified,
+        'ACTIVE' => MediaAssetState.active,
+        _ => throw _protocolError('Active playlist item state is not readable.'),
+      };
+      final duration = item.containsKey(MediaStorageChannelContract.durationOverrideMsKey)
+          ? _requiredInt(item, MediaStorageChannelContract.durationOverrideMsKey)
+          : null;
+      try {
+        items.add(MediaResolvedPlaylistItem(
+          assetId: _requiredString(item, MediaStorageChannelContract.assetIdKey),
+          position: _requiredInt(item, MediaStorageChannelContract.positionKey),
+          isRequired: _requiredBool(item, MediaStorageChannelContract.isRequiredKey),
+          durationOverrideMs: duration,
+          mimeType: _requiredString(item, MediaStorageChannelContract.mimeTypeKey),
+          filePath: _requiredString(item, MediaStorageChannelContract.filePathKey),
+          state: parsedState,
+        ));
+      } on ArgumentError catch (error) {
+        throw _protocolError('Active playlist item is invalid: ${error.message}');
+      }
+    }
+    final sortedPositions = items.map((item) => item.position).toList()..sort();
+    if (items.map((item) => item.position).toList().toString() != sortedPositions.toString()) {
+      throw _protocolError('Active playlist items are not ordered by position.');
+    }
+    try {
+      return MediaActivePlaylist(
+        ownerId: responseOwner,
+        screenId: responseScreen,
+        playlistId: _requiredString(map, MediaStorageChannelContract.playlistIdKey),
+        revision: _requiredInt(map, MediaStorageChannelContract.revisionKey),
+        manifestSha256: _requiredString(map, MediaStorageChannelContract.manifestSha256Key),
+        state: state,
+        generatedAt: _requiredUtcDateTime(map, MediaStorageChannelContract.generatedAtKey),
+        expiresAt: _optionalUtcDateTime(map, MediaStorageChannelContract.expiresAtKey),
+        createdAt: _requiredUtcDateTime(map, MediaStorageChannelContract.createdAtKey),
+        activatedAt: _requiredUtcDateTime(map, MediaStorageChannelContract.activatedAtKey),
+        items: items,
+      );
+    } on ArgumentError catch (error) {
+      throw _protocolError('Active playlist metadata is invalid: ${error.message}');
+    }
+  }
+
+  @override
   Future<MediaAssetDeletionResult> deleteInactiveAsset(
     String ownerId,
     String assetId,
