@@ -183,9 +183,6 @@ class MediaStorageMethodHandler(
             MediaStorageChannelContract.KEY_ACTIVATED_AT to playlist.activatedAt,
             MediaStorageChannelContract.KEY_PLAYLIST_ITEMS to playlist.items.map { item ->
                 mapOf(
-                    MediaStorageChannelContract.KEY_OWNER_ID to item.ownerId,
-                    MediaStorageChannelContract.KEY_SCREEN_ID to item.screenId,
-                    MediaStorageChannelContract.KEY_PLAYLIST_ID to item.playlistId,
                     MediaStorageChannelContract.KEY_ASSET_ID to item.assetId,
                     MediaStorageChannelContract.KEY_POSITION to item.position,
                     MediaStorageChannelContract.KEY_IS_REQUIRED to item.isRequired,
