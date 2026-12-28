@@ -9,6 +9,7 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  adhan_dart: ^2.0.2
   crypto: ^3.0.3
   video_player: 2.14.1
   shared_preferences: 2.5.6
