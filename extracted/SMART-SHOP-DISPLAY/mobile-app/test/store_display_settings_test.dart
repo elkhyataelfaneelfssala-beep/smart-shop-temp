@@ -124,6 +124,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(preferences.getBool(StoreDisplaySettings.showClockKey), isFalse);
 
+    await tester.scrollUntilVisible(
+      find.text('إظهار أوقات الصلاة'),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(prayerSwitch);
     await tester.pumpAndSettle();
     expect(
