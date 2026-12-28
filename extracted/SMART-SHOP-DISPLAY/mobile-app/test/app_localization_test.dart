@@ -135,7 +135,12 @@ void main() {
     expect(find.text('Quitter'), findsOneWidget);
     expect(Directionality.of(tester.element(find.text('Quitter'))), TextDirection.ltr);
 
+    await tester.tap(find.text('Quitter'));
+    await tester.pumpAndSettle();
+    expect(find.text('media'), findsNothing);
+
     await tester.pumpWidget(MaterialApp(
+      key: const ValueKey('empty-playback-app'),
       locale: const Locale('fr'),
       supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
