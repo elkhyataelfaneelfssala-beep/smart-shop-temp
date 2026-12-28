@@ -449,3 +449,81 @@ class MediaActivatedPlaylist {
 
 /// A chunk type alias keeps the port signature explicit and typed.
 typedef MediaBytes = Uint8List;
+
+
+/// One active playlist item with its resolved local media file.
+class MediaResolvedPlaylistItem {
+  MediaResolvedPlaylistItem({
+    required this.assetId,
+    required this.position,
+    required this.isRequired,
+    required this.mimeType,
+    required this.filePath,
+    required this.state,
+    this.durationOverrideMs,
+  }) {
+    if (assetId.trim().isEmpty || position < 0) {
+      throw ArgumentError('Playlist item identity and position are invalid.');
+    }
+    if (!MediaAssetDescriptor.isSupportedMimeType(mimeType)) {
+      throw ArgumentError.value(mimeType, 'mimeType', 'Unsupported MIME type.');
+    }
+    if (filePath.trim().isEmpty) {
+      throw ArgumentError.value(filePath, 'filePath', 'Must not be empty.');
+    }
+    if (state != MediaAssetState.verified && state != MediaAssetState.active) {
+      throw ArgumentError.value(state, 'state', 'Asset must be VERIFIED or ACTIVE.');
+    }
+    if (durationOverrideMs != null && durationOverrideMs! <= 0) {
+      throw ArgumentError.value(durationOverrideMs, 'durationOverrideMs', 'Must be positive.');
+    }
+  }
+
+  final String assetId;
+  final int position;
+  final bool isRequired;
+  final int? durationOverrideMs;
+  final String mimeType;
+  final String filePath;
+  final MediaAssetState state;
+}
+
+/// Persisted active playlist and its ordered, locally resolved items.
+class MediaActivePlaylist {
+  MediaActivePlaylist({
+    required this.ownerId,
+    required this.screenId,
+    required this.playlistId,
+    required this.revision,
+    required this.manifestSha256,
+    required this.state,
+    required this.generatedAt,
+    this.expiresAt,
+    required this.createdAt,
+    required this.activatedAt,
+    required List<MediaResolvedPlaylistItem> items,
+  }) : items = List<MediaResolvedPlaylistItem>.unmodifiable(items) {
+    if (ownerId.trim().isEmpty || screenId.trim().isEmpty ||
+        playlistId.trim().isEmpty || revision <= 0 || state != 'ACTIVE' ||
+        !RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(manifestSha256)) {
+      throw ArgumentError('Active playlist metadata is invalid.');
+    }
+    final positions = items.map((item) => item.position).toList();
+    if (positions.toSet().length != positions.length ||
+        positions.toList()..sort() != positions) {
+      throw ArgumentError('Active playlist items must be uniquely ordered by position.');
+    }
+  }
+
+  final String ownerId;
+  final String screenId;
+  final String playlistId;
+  final int revision;
+  final String manifestSha256;
+  final String state;
+  final DateTime generatedAt;
+  final DateTime? expiresAt;
+  final DateTime createdAt;
+  final DateTime activatedAt;
+  final List<MediaResolvedPlaylistItem> items;
+}
