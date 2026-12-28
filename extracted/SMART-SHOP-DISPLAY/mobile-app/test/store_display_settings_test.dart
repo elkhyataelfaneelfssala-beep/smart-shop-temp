@@ -136,13 +136,13 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_dashboard());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('العرض'));
+    await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('إظهار اسم المحل'),
+      find.text('إعدادات عرض المحل'),
       300,
       scrollable: find.descendant(
-        of: find.byKey(const PageStorageKey('display-section')),
+        of: find.byKey(const PageStorageKey('settings-section')),
         matching: find.byType(Scrollable),
       ).first,
     );
@@ -175,7 +175,7 @@ void main() {
       find.text('إظهار أوقات الصلاة'),
       -300,
       scrollable: find.descendant(
-        of: find.byKey(const PageStorageKey('display-section')),
+        of: find.byKey(const PageStorageKey('settings-section')),
         matching: find.byType(Scrollable),
       ).first,
     );
