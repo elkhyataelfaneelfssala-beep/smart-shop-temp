@@ -26,7 +26,7 @@ class _FakeLocation extends WeatherLocationService {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const forecast = WeatherSnapshot(cityId:'rabat',cityName:'rabat',temperatureC:22,symbolCode:'clear',updatedAt:DateTime(2026,12,28,10));
+  final forecast = WeatherSnapshot(cityId:'rabat',cityName:'rabat',temperatureC:22,symbolCode:'clear',updatedAt:DateTime(2026,12,28,10));
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test('detects the city only when no saved city exists and persists it', () async {
