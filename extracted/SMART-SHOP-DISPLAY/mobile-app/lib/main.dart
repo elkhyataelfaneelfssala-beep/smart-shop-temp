@@ -3,6 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'core/display/active_playlist_playback_loader.dart';
+import 'core/display/playback_plan.dart';
+import 'core/display/playback_screen.dart';
+import 'core/identity/display_identity.dart';
+import 'core/identity/local_display_identity_provider.dart';
 import 'core/storage/media_storage_bootstrap.dart';
 
 void main() {
@@ -22,6 +27,9 @@ class Product {
   final double? promoPrice;
 }
 
+typedef DashboardPlaybackLoader = Future<ActivePlaylistPlaybackResult>
+    Function(DisplayIdentity identity);
+
 class SmartShopDisplayApp extends StatelessWidget {
   const SmartShopDisplayApp({
     super.key,
@@ -36,12 +44,22 @@ class SmartShopDisplayApp extends StatelessWidget {
     supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
     localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
     locale: const Locale('ar'), theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
-    home: const DashboardScreen(),
+    home: DashboardScreen(mediaStorageBootstrap: mediaStorageBootstrap),
   );
 }
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  const DashboardScreen({
+    super.key,
+    this.mediaStorageBootstrap,
+    this.identityProvider,
+    this.loadPlayback,
+  });
+
+  final MediaStorageBootstrap? mediaStorageBootstrap;
+  final DisplayIdentityProvider? identityProvider;
+  final DashboardPlaybackLoader? loadPlayback;
+
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
@@ -51,6 +69,87 @@ class _DashboardScreenState extends State<DashboardScreen> {
     Product(name: 'قميص رجالي', price: 180, currency: 'MAD', promoPrice: 149),
     Product(name: 'سروال كلاسيكي', price: 220, currency: 'MAD'),
   ];
+
+  late final DisplayIdentityProvider _identityProvider =
+      widget.identityProvider ?? LocalDisplayIdentityProvider();
+
+  bool _isLoadingPlayback = false;
+
+  Future<ActivePlaylistPlaybackResult> _loadPlayback(
+    DisplayIdentity identity,
+  ) {
+    final injectedLoader = widget.loadPlayback;
+    if (injectedLoader != null) {
+      return injectedLoader(identity);
+    }
+
+    final bootstrap = widget.mediaStorageBootstrap;
+    if (bootstrap == null) {
+      throw StateError('Media storage is not configured.');
+    }
+
+    final loader = ActivePlaylistPlaybackLoader(
+      bootstrap.service.getActivePlaylist,
+    );
+    return loader.load(
+      ownerId: identity.ownerId,
+      screenId: identity.screenId,
+    );
+  }
+
+  Future<void> _startPlayback() async {
+    if (_isLoadingPlayback) return;
+    setState(() => _isLoadingPlayback = true);
+
+    try {
+      final identity = await _identityProvider.loadIdentity();
+      if (!mounted) return;
+
+      final result = await _loadPlayback(identity);
+      if (!mounted) return;
+
+      switch (result.status) {
+        case ActivePlaylistPlaybackStatus.ready:
+          final baseDirectory = result.baseDirectory;
+          if (baseDirectory == null) {
+            throw StateError('Ready playback result has no base directory.');
+          }
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => PlaybackScreen(
+                items: result.items,
+                baseDirectory: baseDirectory,
+              ),
+            ),
+          );
+          break;
+        case ActivePlaylistPlaybackStatus.noActivePlaylist:
+          _showPlaybackMessage('لا توجد قائمة عرض نشطة بعد');
+          break;
+        case ActivePlaylistPlaybackStatus.emptyPlaylist:
+          _showPlaybackMessage('قائمة العرض النشطة فارغة');
+          break;
+        case ActivePlaylistPlaybackStatus.noVisualItems:
+          _showPlaybackMessage('لا توجد صور أو فيديوهات قابلة للعرض');
+          break;
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _showPlaybackMessage('تعذر تحميل قائمة العرض، حاول مرة أخرى');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingPlayback = false);
+      }
+    }
+  }
+
+  void _showPlaybackMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> addProduct() async {
     final name = TextEditingController();
     final price = TextEditingController();
@@ -65,12 +164,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ));
     if (result != null && mounted) setState(() => products.add(result));
   }
+
   @override
   Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
     appBar: AppBar(title: const Text('SMART SHOP DISPLAY'), actions: [IconButton(onPressed: addProduct, icon: const Icon(Icons.add_box_outlined), tooltip: 'إضافة منتج')]),
     body: ListView(padding: const EdgeInsets.all(16), children: [
       Card(child: ListTile(leading: const Icon(Icons.storefront), title: const Text('متجري'), subtitle: const Text('وضع تجريبي محلي — لم يتم ربط Firebase'))),
       Card(child: ListTile(leading: const Icon(Icons.tv), title: const Text('الشاشات'), subtitle: const Text('لا توجد شاشة مقترنة بعد'))),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.play_circle_outline),
+          title: const Text('تشغيل قائمة العرض النشطة'),
+          trailing: _isLoadingPlayback
+              ? const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.play_arrow),
+          enabled: !_isLoadingPlayback,
+          onTap: _isLoadingPlayback ? null : _startPlayback,
+        ),
+      ),
       const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('كتالوج المنتجات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
       ...products.map((product) => Card(child: ListTile(leading: const Icon(Icons.inventory_2_outlined), title: Text(product.name), subtitle: Text(product.promoPrice == null ? '${product.price.toStringAsFixed(2)} ${product.currency}' : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}  •  قبل التخفيض ${product.price.toStringAsFixed(2)}'), trailing: const Icon(Icons.drag_handle)))),
       const SizedBox(height: 12),
