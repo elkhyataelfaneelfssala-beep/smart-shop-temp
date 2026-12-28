@@ -7,29 +7,40 @@ class StoreDisplaySettings {
     this.showStoreName = true,
     this.showClock = true,
     this.showPrayerTimes = false,
+    this.storeLogoPath,
+    this.showStoreLogo = true,
   });
 
   static const storeNameKey = 'smart_shop_display_store_name_v1';
   static const showStoreNameKey = 'smart_shop_display_show_store_name_v1';
   static const showClockKey = 'smart_shop_display_show_clock_v1';
   static const showPrayerTimesKey = 'smart_shop_display_show_prayer_times_v1';
+  static const storeLogoPathKey = 'smart_shop_display_store_logo_path_v1';
+  static const showStoreLogoKey = 'smart_shop_display_show_store_logo_v1';
 
   final String storeName;
   final bool showStoreName;
   final bool showClock;
   final bool showPrayerTimes;
+  final String? storeLogoPath;
+  final bool showStoreLogo;
 
   StoreDisplaySettings copyWith({
     String? storeName,
     bool? showStoreName,
     bool? showClock,
     bool? showPrayerTimes,
+    String? storeLogoPath,
+    bool clearStoreLogo = false,
+    bool? showStoreLogo,
   }) =>
       StoreDisplaySettings(
         storeName: storeName ?? this.storeName,
         showStoreName: showStoreName ?? this.showStoreName,
         showClock: showClock ?? this.showClock,
         showPrayerTimes: showPrayerTimes ?? this.showPrayerTimes,
+        storeLogoPath: clearStoreLogo ? null : storeLogoPath ?? this.storeLogoPath,
+        showStoreLogo: showStoreLogo ?? this.showStoreLogo,
       );
 
   static Future<StoreDisplaySettings> load(
@@ -40,6 +51,8 @@ class StoreDisplaySettings {
       showStoreName: preferences.getBool(showStoreNameKey) ?? true,
       showClock: preferences.getBool(showClockKey) ?? true,
       showPrayerTimes: preferences.getBool(showPrayerTimesKey) ?? false,
+      storeLogoPath: preferences.getString(storeLogoPathKey),
+      showStoreLogo: preferences.getBool(showStoreLogoKey) ?? true,
     );
   }
 
@@ -51,10 +64,17 @@ class StoreDisplaySettings {
         await preferences.setBool(showClockKey, showClock);
     final prayerVisibilitySaved =
         await preferences.setBool(showPrayerTimesKey, showPrayerTimes);
+    final logoPathSaved = storeLogoPath == null
+        ? await preferences.remove(storeLogoPathKey)
+        : await preferences.setString(storeLogoPathKey, storeLogoPath!);
+    final logoVisibilitySaved =
+        await preferences.setBool(showStoreLogoKey, showStoreLogo);
     return nameSaved &&
         nameVisibilitySaved &&
         clockVisibilitySaved &&
-        prayerVisibilitySaved;
+        prayerVisibilitySaved &&
+        logoPathSaved &&
+        logoVisibilitySaved;
   }
 
   static String formatClock(DateTime value) =>
