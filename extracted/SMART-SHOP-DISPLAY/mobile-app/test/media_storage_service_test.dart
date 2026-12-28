@@ -692,6 +692,96 @@ void main() {
       expect(fake.playlistActivationCallCount, 1);
     });
 
+    group('getActivePlaylist', () {
+      MediaActivePlaylist playlist() => MediaActivePlaylist(
+        ownerId: 'owner-a',
+        screenId: 'screen-a',
+        playlistId: 'playlist-a',
+        revision: 4,
+        manifestSha256: digest,
+        state: 'ACTIVE',
+        generatedAt: createdAt,
+        expiresAt: createdAt.add(const Duration(days: 1)),
+        createdAt: createdAt,
+        activatedAt: createdAt,
+        items: [
+          MediaResolvedPlaylistItem(
+            assetId: 'asset-a',
+            position: 0,
+            isRequired: true,
+            mimeType: 'image/jpeg',
+            filePath: '/placeholder/a.jpg',
+            state: MediaAssetState.verified,
+          ),
+          MediaResolvedPlaylistItem(
+            assetId: 'asset-b',
+            position: 1,
+            isRequired: false,
+            durationOverrideMs: 5000,
+            mimeType: 'image/png',
+            filePath: '/placeholder/b.png',
+            state: MediaAssetState.active,
+          ),
+        ],
+      );
+
+      test('returns null when there is no active playlist', () async {
+        final service = MediaStorageService(FakeMediaStorageAdapter());
+        expect(await service.getActivePlaylist(
+          ownerId: 'owner-a', screenId: 'screen-a'), isNull);
+      });
+
+      test('returns ordered items with resolved paths and MIME types', () async {
+        final fake = FakeMediaStorageAdapter()
+          ..activePlaylistForTest = playlist()
+          ..seedAssetForTest(asset(assetId: 'asset-a'))
+          ..seedAssetForTest(asset(
+            assetId: 'asset-b',
+            mimeType: 'image/png',
+            extension: 'png',
+            state: MediaAssetState.active,
+          ));
+        final result = await MediaStorageService(fake).getActivePlaylist(
+          ownerId: 'owner-a', screenId: 'screen-a');
+
+        expect(result, isNotNull);
+        expect(result!.items.map((item) => item.assetId), ['asset-a', 'asset-b']);
+        expect(result.items.map((item) => item.position), [0, 1]);
+        expect(result.items.map((item) => item.filePath),
+            ['/fake/asset-a', '/fake/asset-b']);
+        expect(result.items.map((item) => item.mimeType),
+            ['image/jpeg', 'image/png']);
+        expect(result.items.last.durationOverrideMs, 5000);
+      });
+
+      test('does not return a path for an item whose file is missing', () async {
+        final fake = FakeMediaStorageAdapter()
+          ..activePlaylistForTest = playlist()
+          ..seedAssetForTest(asset(assetId: 'asset-a'))
+          ..seedAssetForTest(asset(
+            assetId: 'asset-b', mimeType: 'image/png', extension: 'png'));
+        fake.missingAssetFilesForTest.add('asset-b');
+
+        await expectLater(
+          MediaStorageService(fake).getActivePlaylist(
+            ownerId: 'owner-a', screenId: 'screen-a'),
+          throwsA(isA<MediaStorageException>().having(
+            (error) => error.code,
+            'code',
+            MediaStorageErrorCode.assetFileMissing,
+          )),
+        );
+      });
+
+      test('rejects empty ownerId and screenId', () {
+        final service = MediaStorageService(FakeMediaStorageAdapter());
+        expect(() => service.getActivePlaylist(
+          ownerId: '', screenId: 'screen-a'), throwsArgumentError);
+        expect(() => service.getActivePlaylist(
+          ownerId: 'owner-a', screenId: '  '), throwsArgumentError);
+      });
+    });
+
     test('rejects missing assets when opening', () async {
       final service = MediaStorageService(FakeMediaStorageAdapter());
       await expectLater(
