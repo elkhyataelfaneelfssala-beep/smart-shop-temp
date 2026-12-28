@@ -55,6 +55,121 @@ class Product {
   }
 }
 
+class _EditProductDialog extends StatefulWidget {
+  const _EditProductDialog({required this.product});
+
+  final Product product;
+
+  @override
+  State<_EditProductDialog> createState() => _EditProductDialogState();
+}
+
+class _EditProductDialogState extends State<_EditProductDialog> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _priceController;
+  late final TextEditingController _promoPriceController;
+  String? _validationMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.product.name);
+    _priceController =
+        TextEditingController(text: widget.product.price.toString());
+    _promoPriceController = TextEditingController(
+      text: widget.product.promoPrice?.toString() ?? '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _priceController.dispose();
+    _promoPriceController.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final original = double.tryParse(
+      _priceController.text.trim().replaceAll(',', '.'),
+    );
+    final discountedText = _promoPriceController.text.trim();
+    final discounted = discountedText.isEmpty
+        ? null
+        : double.tryParse(discountedText.replaceAll(',', '.'));
+    String? error;
+    if (_nameController.text.trim().isEmpty) {
+      error = 'اسم المنتج مطلوب';
+    } else if (original == null || original <= 0) {
+      error = 'السعر قبل التخفيض يجب أن يكون رقماً أكبر من صفر';
+    } else if (discountedText.isNotEmpty &&
+        (discounted == null || discounted <= 0)) {
+      error = 'السعر بعد التخفيض يجب أن يكون رقماً أكبر من صفر';
+    } else if (discounted != null && discounted >= original) {
+      error = 'السعر بعد التخفيض يجب أن يكون أقل من السعر قبل التخفيض';
+    }
+
+    if (error != null) {
+      setState(() => _validationMessage = error);
+      return;
+    }
+
+    Navigator.of(context).pop(
+      Product(
+        name: _nameController.text.trim(),
+        price: original!,
+        currency: 'MAD',
+        promoPrice: discounted,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    title: const Text('تعديل المنتج'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(
+          controller: _nameController,
+          decoration: const InputDecoration(labelText: 'اسم المنتج'),
+        ),
+        TextField(
+          controller: _priceController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'السعر قبل التخفيض'),
+        ),
+        TextField(
+          controller: _promoPriceController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            labelText: 'السعر بعد التخفيض (اختياري)',
+          ),
+        ),
+        if (_validationMessage != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _validationMessage!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('إلغاء'),
+      ),
+      FilledButton(
+        onPressed: _save,
+        child: const Text('حفظ'),
+      ),
+    ],
+  );
+}
+
 typedef DashboardPlaybackLoader = Future<ActivePlaylistPlaybackResult>
     Function(DisplayIdentity identity);
 
@@ -334,70 +449,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _editProduct(int index, Product current) async {
-    final name = TextEditingController(text: current.name);
-    final price = TextEditingController(text: current.price.toString());
-    final promoPrice = TextEditingController(text: current.promoPrice?.toString() ?? '');
-    String? validationMessage;
-    try {
-      final result = await showDialog<Product>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: const Text('تعديل المنتج'),
-            content: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم المنتج')),
-              TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'السعر قبل التخفيض')),
-              TextField(controller: promoPrice, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'السعر بعد التخفيض (اختياري)')),
-              if (validationMessage != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(validationMessage!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                ),
-            ]),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
-              FilledButton(onPressed: () {
-                final original = double.tryParse(price.text.trim().replaceAll(',', '.'));
-                final discountedText = promoPrice.text.trim();
-                final discounted = discountedText.isEmpty
-                    ? null
-                    : double.tryParse(discountedText.replaceAll(',', '.'));
-                String? error;
-                if (name.text.trim().isEmpty) {
-                  error = 'اسم المنتج مطلوب';
-                } else if (original == null || original <= 0) {
-                  error = 'السعر قبل التخفيض يجب أن يكون رقماً أكبر من صفر';
-                } else if (discountedText.isNotEmpty &&
-                    (discounted == null || discounted <= 0)) {
-                  error = 'السعر بعد التخفيض يجب أن يكون رقماً أكبر من صفر';
-                } else if (discounted != null && discounted >= original) {
-                  error = 'السعر بعد التخفيض يجب أن يكون أقل من السعر قبل التخفيض';
-                }
-                if (error != null) {
-                  setDialogState(() => validationMessage = error);
-                  return;
-                }
-                Navigator.pop(dialogContext, Product(
-                  name: name.text.trim(),
-                  price: original!,
-                  currency: 'MAD',
-                  promoPrice: discounted,
-                ));
-              }, child: const Text('حفظ')),
-            ],
-          ),
-        ),
-      );
-      if (result == null || !mounted) return;
-      final updated = [...products];
-      updated[index] = result;
-      if (await _persistProducts(updated) && mounted) {
-        setState(() => products = updated);
-      }
-    } finally {
-      name.dispose();
-      price.dispose();
-      promoPrice.dispose();
+    final result = await showDialog<Product>(
+      context: context,
+      builder: (_) => _EditProductDialog(product: current),
+    );
+    if (result == null || !mounted) return;
+    final updated = [...products];
+    updated[index] = result;
+    if (await _persistProducts(updated) && mounted) {
+      setState(() => products = updated);
     }
   }
 
