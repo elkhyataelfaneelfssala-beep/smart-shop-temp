@@ -211,57 +211,151 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
 
   Widget _storeOverlay() {
     final settings = widget.storeSettings;
-    final showName = settings.showStoreName &&
-        settings.storeName.trim().isNotEmpty;
+    final showName =
+        settings.showStoreName && settings.storeName.trim().isNotEmpty;
     final showClock = settings.showClock;
     final weather = widget.showWeather ? widget.weatherSnapshot : null;
-    if (!showName && !showClock && weather == null) return const SizedBox.shrink();
-    return Positioned(
-      left: 12,
-      bottom: 12,
-      child: SafeArea(
-        child: IgnorePointer(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.48),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (showName)
-                    Text(settings.storeName.trim(),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        )),
-                  if (weather != null) ...[
-                    Text(
-                      '${AppTranslations.of(context).get(MoroccanCity.byId(weather.cityId)?.nameKey ?? 'weatherCityCasablanca')}  •  ${weather.temperatureC.round()}°C',
-                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
+    if (!showName && !showClock && weather == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Stack(
+      children: [
+        if (showName)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              child: IgnorePointer(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(76, 12, 76, 0),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.42),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: Text(
+                          settings.storeName.trim(),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                     ),
-                    Text(
-                      '${AppTranslations.of(context).get(_weatherDescriptionKey(weather.symbolCode))}  ·  MET Norway',
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
-                    ),
-                  ],
-                  if (showClock)
-                    Text(StoreDisplaySettings.formatClock(_now),
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                        )),
-                ],
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        if (weather != null || showClock)
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 12,
+            child: SafeArea(
+              top: false,
+              child: IgnorePointer(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (weather != null)
+                        Flexible(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.48),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Wrap(
+                                    spacing: 6,
+                                    children: [
+                                      Text(
+                                        AppTranslations.of(context).get(
+                                          MoroccanCity.byId(weather.cityId)
+                                                  ?.nameKey ??
+                                              'weatherCityCasablanca',
+                                        ),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      Directionality(
+                                        textDirection: TextDirection.ltr,
+                                        child: Text(
+                                          '${weather.temperatureC.round()}°C',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Text(
+                                    '${AppTranslations.of(context).get(_weatherDescriptionKey(weather.symbolCode))}  ·  MET Norway',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (showClock)
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.48),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            child: Text(
+                              StoreDisplaySettings.formatClock(_now),
+                              textDirection: TextDirection.ltr,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
