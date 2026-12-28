@@ -721,7 +721,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(t.get('deleteProduct')),
+            child: Text(t.get('deleteProductConfirm')),
           ),
         ],
       ),
