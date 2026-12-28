@@ -81,6 +81,8 @@ class MediaStorageMethodHandler(
                 MediaStorageChannelContract.METHOD_RUN_RECOVERY -> result.success(runRecovery(arguments))
                 MediaStorageChannelContract.METHOD_CREATE_AND_ACTIVATE_PLAYLIST ->
                     result.success(createAndActivatePlaylist(arguments))
+                MediaStorageChannelContract.METHOD_GET_ACTIVE_PLAYLIST ->
+                    result.success(getActivePlaylist(arguments))
             }
         } catch (error: MediaStorageException) {
             val code = MediaStorageChannelContract.ERROR_MAPPING[error.reason] ?: "platformFailure"
@@ -90,6 +92,48 @@ class MediaStorageMethodHandler(
         }
     }
 
+
+    private fun getActivePlaylist(args: Map<*, *>): Map<String, Any?>? {
+        validateMethodArguments(MediaStorageChannelContract.METHOD_GET_ACTIVE_PLAYLIST, args)
+        val ownerId = args[MediaStorageChannelContract.KEY_OWNER_ID] as String
+        val screenId = args[MediaStorageChannelContract.KEY_SCREEN_ID] as String
+        if (ownerId.isBlank() || screenId.isBlank()) invalidArguments()
+
+        val playlist = metadataRepository.getActivePlaylist(ownerId, screenId) ?: return null
+        val resolvedItems = playlist.items.map { item ->
+            val asset = metadataRepository.getAsset(ownerId, item.assetId)
+                ?: throw MediaStorageException(MediaStorageException.Reason.ASSET_NOT_FOUND)
+            if (asset.state == "ERROR") {
+                throw MediaStorageException(MediaStorageException.Reason.ASSET_ERROR_STATE)
+            }
+            if (asset.state != "VERIFIED" && asset.state != "ACTIVE") {
+                throw MediaStorageException(MediaStorageException.Reason.SESSION_CLOSED)
+            }
+            val file = mediaFileStore.resolveExistingAssetFile(ownerId, asset.blobRelativePath)
+            mapOf(
+                MediaStorageChannelContract.KEY_ASSET_ID to item.assetId,
+                MediaStorageChannelContract.KEY_POSITION to item.position,
+                MediaStorageChannelContract.KEY_IS_REQUIRED to item.isRequired,
+                MediaStorageChannelContract.KEY_DURATION_OVERRIDE_MS to item.durationOverrideMs,
+                MediaStorageChannelContract.KEY_MIME_TYPE to asset.mimeType,
+                "filePath" to file.absolutePath,
+                MediaStorageChannelContract.KEY_PLAYLIST_STATE to asset.state,
+            )
+        }
+        return mapOf(
+            MediaStorageChannelContract.KEY_OWNER_ID to playlist.ownerId,
+            MediaStorageChannelContract.KEY_SCREEN_ID to playlist.screenId,
+            MediaStorageChannelContract.KEY_PLAYLIST_ID to playlist.playlistId,
+            MediaStorageChannelContract.KEY_REVISION to playlist.revision,
+            MediaStorageChannelContract.KEY_MANIFEST_SHA256 to playlist.manifestSha256,
+            MediaStorageChannelContract.KEY_PLAYLIST_STATE to playlist.state,
+            MediaStorageChannelContract.KEY_GENERATED_AT to playlist.generatedAt,
+            MediaStorageChannelContract.KEY_EXPIRES_AT to playlist.expiresAt,
+            "createdAt" to playlist.createdAt,
+            MediaStorageChannelContract.KEY_ACTIVATED_AT to playlist.activatedAt,
+            MediaStorageChannelContract.KEY_PLAYLIST_ITEMS to resolvedItems,
+        )
+    }
 
     private fun createAndActivatePlaylist(args: Map<*, *>): Map<String, Any?> {
         validateMethodArguments(MediaStorageChannelContract.METHOD_CREATE_AND_ACTIVATE_PLAYLIST, args)
