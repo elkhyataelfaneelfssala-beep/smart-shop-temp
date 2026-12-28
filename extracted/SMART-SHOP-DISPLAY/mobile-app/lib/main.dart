@@ -392,12 +392,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     bool? showStoreName,
     bool? showClock,
     bool? showPrayerTimes,
+    bool? showStoreLogo,
   }) async {
     final updated = _storeSettings.copyWith(
       storeName: storeName,
       showStoreName: showStoreName,
       showClock: showClock,
       showPrayerTimes: showPrayerTimes,
+      showStoreLogo: showStoreLogo,
     );
     try {
       final preferences = await SharedPreferences.getInstance();
@@ -769,8 +771,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           children: [
             const Icon(Icons.schedule, size: 30),
             const SizedBox(width: 12),
-            Text(StoreDisplaySettings.formatClock(_now), textDirection: TextDirection.ltr,
-              style: Theme.of(context).textTheme.headlineMedium),
+            if (_storeSettings.showClock)
+              Text(StoreDisplaySettings.formatClock(_now), textDirection: TextDirection.ltr,
+                style: Theme.of(context).textTheme.headlineMedium),
           ],
         )),
         _sectionCard(Column(
@@ -789,12 +792,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Text(t.get('weatherOffline'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ],
         )),
-        _sectionCard(ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.mosque),
-          title: Text(t.get('nextPrayer')),
-          subtitle: Text('${t.get(prayerKey(next.prayer))} · ${next.formattedTime}'),
-        )),
+        if (_storeSettings.showPrayerTimes)
+          _sectionCard(ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.mosque),
+            title: Text(t.get('nextPrayer')),
+            subtitle: Text('${t.get(prayerKey(next.prayer))} · ${next.formattedTime}'),
+          )),
         const SizedBox(height: 12),
         SizedBox(
           height: 62,
@@ -1034,13 +1038,12 @@ class _StoreLogoCropDialog extends StatefulWidget {
 
 class _StoreLogoCropDialogState extends State<_StoreLogoCropDialog> {
   final CropController _controller = CropController();
-  Uint8List? _croppedBytes;
   bool _cropping = false;
 
   void _handleCrop(CropResult result) {
     switch (result) {
       case CropSuccess(:final croppedImage):
-        if (mounted) setState(() { _croppedBytes = croppedImage; _cropping = false; });
+        if (mounted) Navigator.of(context).pop(croppedImage);
       case CropFailure():
         if (mounted) {
           setState(() => _cropping = false);
