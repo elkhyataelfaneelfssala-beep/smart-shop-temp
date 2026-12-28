@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_shop_display/core/display/playback_plan.dart';
 import 'package:smart_shop_display/core/display/playback_screen.dart';
+import 'package:smart_shop_display/core/display/store_display_settings.dart';
 import 'package:smart_shop_display/core/weather/weather_models.dart';
 
 PlaybackPlanItem _item(
