@@ -217,7 +217,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('تعديل المنتج'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'قميص رجالي'), findsNothing);
     final fields = tester.widgetList<TextField>(find.byType(TextField)).toList();
     expect(fields, hasLength(3));
     expect(fields[0].controller!.text, 'قميص رجالي');
@@ -231,6 +230,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('قميص جديد'), findsOneWidget);
+    expect(find.text('قميص رجالي'), findsNothing);
     expect(find.textContaining('175.00 MAD'), findsOneWidget);
     expect(find.textContaining('قبل التخفيض 200.00'), findsOneWidget);
   });
@@ -251,6 +251,8 @@ void main() {
     await tester.enterText(find.byType(TextField).at(2), '');
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
+    expect(find.text('تعديل المنتج'), findsNothing);
+    await tester.pump();
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
@@ -278,6 +280,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('قميص رجالي'));
     await tester.pumpAndSettle();
+    final catalogProductName = find.descendant(
+      of: find.byType(ListTile),
+      matching: find.text('قميص رجالي'),
+    );
     await tester.enterText(find.byType(TextField).at(1), '180');
     await tester.enterText(find.byType(TextField).at(2), '180');
     await tester.tap(find.text('حفظ'));
@@ -286,9 +292,20 @@ void main() {
     expect(find.text('السعر بعد التخفيض يجب أن يكون أقل من السعر قبل التخفيض'),
         findsOneWidget);
     expect(find.text('تعديل المنتج'), findsOneWidget);
-    expect(find.text('قميص رجالي'), findsOneWidget);
+    expect(catalogProductName, findsOneWidget);
+    expect(find.textContaining('149.00 MAD'), findsOneWidget);
     expect(tester.widgetList<TextField>(find.byType(TextField)).elementAt(1)
         .controller!.text, '180');
+
+    await tester.enterText(find.byType(TextField).at(2), '200');
+    await tester.tap(find.text('حفظ'));
+    await tester.pumpAndSettle();
+    expect(find.text('السعر بعد التخفيض يجب أن يكون أقل من السعر قبل التخفيض'),
+        findsOneWidget);
+    expect(catalogProductName, findsOneWidget);
+    expect(find.textContaining('149.00 MAD'), findsOneWidget);
+    expect(tester.widgetList<TextField>(find.byType(TextField)).elementAt(2)
+        .controller!.text, '200');
   });
 
   testWidgets('cancelling product edit leaves the catalog unchanged',
@@ -305,6 +322,8 @@ void main() {
     await tester.enterText(find.byType(TextField).at(0), 'تغيير ملغى');
     await tester.tap(find.text('إلغاء'));
     await tester.pumpAndSettle();
+    expect(find.text('تعديل المنتج'), findsNothing);
+    await tester.pump();
 
     expect(find.text('قميص رجالي'), findsOneWidget);
     expect(find.text('تغيير ملغى'), findsNothing);
