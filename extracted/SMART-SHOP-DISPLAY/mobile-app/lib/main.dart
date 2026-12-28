@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/display/active_playlist_playback_loader.dart';
 import 'core/display/playback_screen.dart';
+import 'core/display/store_display_settings.dart';
 import 'core/identity/display_identity.dart';
 import 'core/localization/app_translations.dart';
 import 'core/identity/local_display_identity_provider.dart';
@@ -280,17 +281,81 @@ class _DashboardScreenState extends State<DashboardScreen> {
   static const String productsStorageKey = 'smart_shop_display_products_v1';
 
   List<Product> products = _demoProducts();
+  StoreDisplaySettings _storeSettings = const StoreDisplaySettings();
+  late final TextEditingController _storeNameController =
+      TextEditingController();
+  Timer? _clockTimer;
+  DateTime _now = DateTime.now();
 
-  static List<Product> _demoProducts() => [
-    Product(name: 'قميص رجالي', price: 180, currency: 'MAD', promoPrice: 149),
-    Product(name: 'سروال كلاسيكي', price: 220, currency: 'MAD'),
-  ];
+  @override
+  void dispose() {
+    _clockTimer?.cancel();
+    _storeNameController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
     _loadSavedProducts();
+    _loadStoreSettings();
+    _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
   }
+
+  Future<void> _loadStoreSettings() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final settings = await StoreDisplaySettings.load(preferences);
+      if (!mounted) return;
+      setState(() {
+        _storeSettings = settings;
+        _storeNameController.text = settings.storeName;
+      });
+    } catch (_) {
+      if (mounted) _showStoreSettingsMessage(
+        AppTranslations.of(context).get('storeNameSaveFailed'),
+      );
+    }
+  }
+
+  Future<void> _saveStoreSettings({
+    String? storeName,
+    bool? showStoreName,
+    bool? showClock,
+  }) async {
+    final updated = _storeSettings.copyWith(
+      storeName: storeName,
+      showStoreName: showStoreName,
+      showClock: showClock,
+    );
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (!await updated.save(preferences)) throw StateError('save failed');
+      if (!mounted) return;
+      setState(() => _storeSettings = updated);
+      _showStoreSettingsMessage(
+        AppTranslations.of(context).get('storeNameSaved'),
+      );
+    } catch (_) {
+      if (mounted) _showStoreSettingsMessage(
+        AppTranslations.of(context).get('storeNameSaveFailed'),
+      );
+    }
+  }
+
+  void _showStoreSettingsMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  static List<Product> _demoProducts() => [
+    Product(name: 'قميص رجالي', price: 180, currency: 'MAD', promoPrice: 149),
+    Product(name: 'سروال كلاسيكي', price: 220, currency: 'MAD'),
+  ];
 
   Future<void> _loadSavedProducts() async {
     try {
@@ -445,6 +510,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               builder: (_) => PlaybackScreen(
                 items: result.items,
                 baseDirectory: baseDirectory,
+                storeSettings: _storeSettings,
               ),
             ),
           );
@@ -570,6 +636,62 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       _languageChoice(const Locale('fr'), 'Français', locale),
                       _languageChoice(const Locale('en'), 'English', locale),
                     ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(t.get('storeDisplaySettings'),
+                      style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _storeNameController,
+                    decoration: InputDecoration(
+                      labelText: t.get('storeName'),
+                      hintText: t.get('storeNameHint'),
+                    ),
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (value) =>
+                        _saveStoreSettings(storeName: value.trim()),
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(t.get('showStoreName')),
+                    value: _storeSettings.showStoreName,
+                    onChanged: (value) =>
+                        _saveStoreSettings(showStoreName: value),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(t.get('showClock')),
+                    value: _storeSettings.showClock,
+                    onChanged: (value) =>
+                        _saveStoreSettings(showClock: value),
+                  ),
+                  if (_storeSettings.showStoreName &&
+                      _storeSettings.storeName.trim().isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(_storeSettings.storeName),
+                    ),
+                  if (_storeSettings.showClock)
+                    Text('${t.get('currentTime')}: '
+                        '${StoreDisplaySettings.formatClock(_now)}'),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: FilledButton(
+                      onPressed: () => _saveStoreSettings(
+                        storeName: _storeNameController.text.trim(),
+                      ),
+                      child: Text(t.get('saveStoreName')),
+                    ),
                   ),
                 ],
               ),
