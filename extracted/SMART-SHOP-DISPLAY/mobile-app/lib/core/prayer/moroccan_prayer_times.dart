@@ -1,4 +1,6 @@
 import 'package:adhan_dart/adhan_dart.dart' as adhan;
+import 'package:timezone/data/latest_all.dart' as timezone_data;
+import 'package:timezone/timezone.dart' as timezone;
 
 import '../weather/weather_models.dart';
 
@@ -47,14 +49,7 @@ class MoroccanPrayerSchedule {
 class MoroccanPrayerTimes {
   MoroccanPrayerTimes._();
 
-  /// The current legal Moroccan clock is UTC+00:00 (Africa/Casablanca).
-  /// Prayer calculations and display therefore use UTC instants without
-  /// relying on the device's configured timezone or a network service.
   static const timezoneId = 'Africa/Casablanca';
-  static const utcOffsetMinutes = 0;
-
-  /// Adhan's Morocco preset: Fajr 19°, Isha 17°, sunrise -3 min,
-  /// Dhuhr +5 min, Maghrib +5 min; standard (Maliki-compatible) Asr shadow.
   static const fajrAngleDegrees = 19.0;
   static const ishaAngleDegrees = 17.0;
   static const sunriseAdjustmentMinutes = -3;
@@ -62,45 +57,87 @@ class MoroccanPrayerTimes {
   static const maghribAdjustmentMinutes = 5;
   static const asrShadowFactor = 1;
 
+  static bool _initialized = false;
+  static timezone.Location? _location;
+
+  static timezone.Location get _casablanca {
+    if (!_initialized) {
+      timezone_data.initializeTimeZones();
+      _location = timezone.getLocation(timezoneId);
+      _initialized = true;
+    }
+    return _location!;
+  }
+
+  /// Convert an instant using the bundled IANA rules for Africa/Casablanca.
+  /// The timezone database is bundled with the app; no network is required.
+  static timezone.TZDateTime localDateTime(DateTime instant) =>
+      timezone.TZDateTime.from(instant, _casablanca);
+
+  static Duration utcOffsetAt(DateTime instant) =>
+      localDateTime(instant).timeZoneOffset;
+
   static MoroccanPrayerSchedule schedule(
     MoroccanCity city,
-    DateTime date,
+    DateTime localDate,
   ) {
-    final moroccoDate = DateTime.utc(date.year, date.month, date.day);
+    final location = _casablanca;
+    final civilDate = timezone.TZDateTime(
+      location,
+      localDate.year,
+      localDate.month,
+      localDate.day,
+    );
     final parameters = adhan.CalculationMethodParameters.morocco()
       ..madhab = adhan.Madhab.shafi;
     final calculated = adhan.PrayerTimes(
       coordinates: adhan.Coordinates(city.latitude, city.longitude),
-      date: moroccoDate,
+      date: civilDate,
       calculationParameters: parameters,
+      precision: true,
     );
+
+    timezone.TZDateTime localize(DateTime utc) =>
+        timezone.TZDateTime.from(utc, location);
 
     return MoroccanPrayerSchedule(
       cityId: city.id,
-      date: moroccoDate,
+      date: DateTime(localDate.year, localDate.month, localDate.day),
       entries: [
-        PrayerTimeEntry(prayer: MoroccanPrayer.fajr, time: calculated.fajr),
+        PrayerTimeEntry(
+          prayer: MoroccanPrayer.fajr,
+          time: localize(calculated.fajr),
+        ),
         PrayerTimeEntry(
           prayer: MoroccanPrayer.sunrise,
-          time: calculated.sunrise,
+          time: localize(calculated.sunrise),
         ),
-        PrayerTimeEntry(prayer: MoroccanPrayer.dhuhr, time: calculated.dhuhr),
-        PrayerTimeEntry(prayer: MoroccanPrayer.asr, time: calculated.asr),
+        PrayerTimeEntry(
+          prayer: MoroccanPrayer.dhuhr,
+          time: localize(calculated.dhuhr),
+        ),
+        PrayerTimeEntry(
+          prayer: MoroccanPrayer.asr,
+          time: localize(calculated.asr),
+        ),
         PrayerTimeEntry(
           prayer: MoroccanPrayer.maghrib,
-          time: calculated.maghrib,
+          time: localize(calculated.maghrib),
         ),
-        PrayerTimeEntry(prayer: MoroccanPrayer.isha, time: calculated.isha),
+        PrayerTimeEntry(
+          prayer: MoroccanPrayer.isha,
+          time: localize(calculated.isha),
+        ),
       ],
     );
   }
 
   static PrayerTimeEntry nextPrayer(
     MoroccanCity city,
-    DateTime now,
+    DateTime instant,
   ) {
-    final moroccoNow = now.toUtc();
-    final today = schedule(city, moroccoNow);
+    final localNow = localDateTime(instant);
+    final today = schedule(city, localNow);
     for (final entry in [
       today.fajr,
       today.dhuhr,
@@ -108,13 +145,14 @@ class MoroccanPrayerTimes {
       today.maghrib,
       today.isha,
     ]) {
-      if (entry.time.isAfter(moroccoNow)) return entry;
+      if (entry.time.isAfter(localNow)) return entry;
     }
 
-    final tomorrow = schedule(
-      city,
-      DateTime.utc(moroccoNow.year, moroccoNow.month, moroccoNow.day + 1),
+    final tomorrowDate = DateTime(
+      localNow.year,
+      localNow.month,
+      localNow.day + 1,
     );
-    return tomorrow.fajr;
+    return schedule(city, tomorrowDate).fajr;
   }
 }
