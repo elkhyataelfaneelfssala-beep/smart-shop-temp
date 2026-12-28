@@ -119,9 +119,10 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
         'ACTIVE' => MediaAssetState.active,
         _ => throw _protocolError('Active playlist item state is not readable.'),
       };
-      final duration = item.containsKey(MediaStorageChannelContract.durationOverrideMsKey)
-          ? _requiredInt(item, MediaStorageChannelContract.durationOverrideMsKey)
-          : null;
+      final duration = _optionalInt(
+        item,
+        MediaStorageChannelContract.durationOverrideMsKey,
+      );
       try {
         items.add(MediaResolvedPlaylistItem(
           assetId: _requiredString(item, MediaStorageChannelContract.assetIdKey),
