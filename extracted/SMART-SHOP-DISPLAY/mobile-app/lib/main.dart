@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/display/active_playlist_playback_loader.dart';
 import 'core/display/playback_screen.dart';
@@ -27,6 +29,30 @@ class Product {
   final double price;
   final String currency;
   final double? promoPrice;
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'price': price,
+    'currency': currency,
+    'promoPrice': promoPrice,
+  };
+
+  factory Product.fromJson(Map<String, dynamic> json) {
+    final name = json['name'];
+    final price = json['price'];
+    final currency = json['currency'];
+    final promoPrice = json['promoPrice'];
+    if (name is! String || price is! num || currency is! String ||
+        (promoPrice != null && promoPrice is! num)) {
+      throw const FormatException('Invalid saved product');
+    }
+    return Product(
+      name: name,
+      price: price.toDouble(),
+      currency: currency,
+      promoPrice: (promoPrice as num?)?.toDouble(),
+    );
+  }
 }
 
 typedef DashboardPlaybackLoader = Future<ActivePlaylistPlaybackResult>
@@ -72,10 +98,60 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  final List<Product> products = [
+  static const String productsStorageKey = 'smart_shop_display_products_v1';
+
+  List<Product> products = _demoProducts();
+
+  static List<Product> _demoProducts() => [
     Product(name: 'قميص رجالي', price: 180, currency: 'MAD', promoPrice: 149),
     Product(name: 'سروال كلاسيكي', price: 220, currency: 'MAD'),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedProducts();
+  }
+
+  Future<void> _loadSavedProducts() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final saved = preferences.getString(productsStorageKey);
+      if (saved == null) return;
+      final decoded = jsonDecode(saved);
+      if (decoded is! List) throw const FormatException('Invalid products');
+      final loaded = decoded.map((item) {
+        if (item is! Map<String, dynamic>) {
+          throw const FormatException('Invalid product');
+        }
+        return Product.fromJson(item);
+      }).toList(growable: true);
+      if (!mounted) return;
+      setState(() => products = loaded);
+    } catch (_) {
+      if (mounted) _showProductMessage('تعذر تحميل المنتجات المحفوظة');
+    }
+  }
+
+  Future<bool> _persistProducts(List<Product> updated) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final encoded = jsonEncode(updated.map((product) => product.toJson()).toList());
+      final saved = await preferences.setString(productsStorageKey, encoded);
+      if (!saved) throw StateError('Product preferences save failed');
+      return true;
+    } catch (_) {
+      if (mounted) _showProductMessage('تعذر حفظ المنتجات، لم يتم تغيير القائمة');
+      return false;
+    }
+  }
+
+  void _showProductMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
 
   late final DisplayIdentityProvider _identityProvider =
       widget.identityProvider ?? LocalDisplayIdentityProvider();
@@ -224,16 +300,105 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> addProduct() async {
     final name = TextEditingController();
     final price = TextEditingController();
-    final result = await showDialog<Product>(context: context, builder: (context) => AlertDialog(
-      title: const Text('إضافة منتج'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'اسم المنتج')),
-        TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'السعر بالدرهم')),
-      ]),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
-        FilledButton(onPressed: () { final value = double.tryParse(price.text.replaceAll(',', '.')); if (name.text.trim().isNotEmpty && value != null && value > 0) Navigator.pop(context, Product(name: name.text.trim(), price: value, currency: 'MAD')); }, child: const Text('إضافة'))],
-    ));
-    if (result != null && mounted) setState(() => products.add(result));
+    try {
+      final result = await showDialog<Product>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('إضافة منتج'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'اسم المنتج')),
+            TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'السعر قبل التخفيض')),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
+            FilledButton(onPressed: () {
+              final value = double.tryParse(price.text.trim().replaceAll(',', '.'));
+              if (name.text.trim().isEmpty || value == null || value <= 0) {
+                _showProductMessage('أدخل اسماً وسعراً صحيحين أكبر من صفر');
+                return;
+              }
+              Navigator.pop(dialogContext, Product(name: name.text.trim(), price: value, currency: 'MAD'));
+            }, child: const Text('إضافة')),
+          ],
+        ),
+      );
+      if (result == null || !mounted) return;
+      final updated = [...products, result];
+      if (await _persistProducts(updated) && mounted) {
+        setState(() => products = updated);
+      }
+    } finally {
+      name.dispose();
+      price.dispose();
+    }
+  }
+
+  Future<void> _editProduct(int index, Product current) async {
+    final name = TextEditingController(text: current.name);
+    final price = TextEditingController(text: current.price.toString());
+    final promoPrice = TextEditingController(text: current.promoPrice?.toString() ?? '');
+    String? validationMessage;
+    try {
+      final result = await showDialog<Product>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('تعديل المنتج'),
+            content: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم المنتج')),
+              TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'السعر قبل التخفيض')),
+              TextField(controller: promoPrice, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'السعر بعد التخفيض (اختياري)')),
+              if (validationMessage != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(validationMessage!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                ),
+            ]),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
+              FilledButton(onPressed: () {
+                final original = double.tryParse(price.text.trim().replaceAll(',', '.'));
+                final discountedText = promoPrice.text.trim();
+                final discounted = discountedText.isEmpty
+                    ? null
+                    : double.tryParse(discountedText.replaceAll(',', '.'));
+                String? error;
+                if (name.text.trim().isEmpty) {
+                  error = 'اسم المنتج مطلوب';
+                } else if (original == null || original <= 0) {
+                  error = 'السعر قبل التخفيض يجب أن يكون رقماً أكبر من صفر';
+                } else if (discountedText.isNotEmpty &&
+                    (discounted == null || discounted <= 0)) {
+                  error = 'السعر بعد التخفيض يجب أن يكون رقماً أكبر من صفر';
+                } else if (discounted != null && discounted >= original) {
+                  error = 'السعر بعد التخفيض يجب أن يكون أقل من السعر قبل التخفيض';
+                }
+                if (error != null) {
+                  setDialogState(() => validationMessage = error);
+                  return;
+                }
+                Navigator.pop(dialogContext, Product(
+                  name: name.text.trim(),
+                  price: original!,
+                  currency: 'MAD',
+                  promoPrice: discounted,
+                ));
+              }, child: const Text('حفظ')),
+            ],
+          ),
+        ),
+      );
+      if (result == null || !mounted) return;
+      final updated = [...products];
+      updated[index] = result;
+      if (await _persistProducts(updated) && mounted) {
+        setState(() => products = updated);
+      }
+    } finally {
+      name.dispose();
+      price.dispose();
+      promoPrice.dispose();
+    }
   }
 
   @override
@@ -274,7 +439,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
       ),
       const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('كتالوج المنتجات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
-      ...products.map((product) => Card(child: ListTile(leading: const Icon(Icons.inventory_2_outlined), title: Text(product.name), subtitle: Text(product.promoPrice == null ? '${product.price.toStringAsFixed(2)} ${product.currency}' : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}  •  قبل التخفيض ${product.price.toStringAsFixed(2)}'), trailing: const Icon(Icons.drag_handle)))),
+      ...products.asMap().entries.map((entry) { final product = entry.value; return Card(child: ListTile(leading: const Icon(Icons.inventory_2_outlined), title: Text(product.name), subtitle: Text(product.promoPrice == null ? '${product.price.toStringAsFixed(2)} ${product.currency}' : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}  •  قبل التخفيض ${product.price.toStringAsFixed(2)}'), trailing: const Icon(Icons.edit_outlined), onTap: () => _editProduct(entry.key, product))); }),
       const SizedBox(height: 12),
       const Card(child: ListTile(leading: Icon(Icons.sync), title: Text('المزامنة'), subtitle: Text('غير متصلة — البيانات الحالية تجريبية ومؤقتة'))),
     ]),
