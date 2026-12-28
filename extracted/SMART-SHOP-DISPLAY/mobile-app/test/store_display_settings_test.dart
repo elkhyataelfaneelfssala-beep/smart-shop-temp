@@ -109,6 +109,10 @@ void main() {
       of: find.text('إظهار الساعة'),
       matching: find.byType(SwitchListTile),
     );
+    final prayerSwitch = find.ancestor(
+      of: find.text('إظهار أوقات الصلاة'),
+      matching: find.byType(SwitchListTile),
+    );
     await tester.tap(nameSwitch);
     await tester.pumpAndSettle();
 
@@ -119,6 +123,13 @@ void main() {
     await tester.tap(clockSwitch);
     await tester.pumpAndSettle();
     expect(preferences.getBool(StoreDisplaySettings.showClockKey), isFalse);
+
+    await tester.tap(prayerSwitch);
+    await tester.pumpAndSettle();
+    expect(
+      preferences.getBool(StoreDisplaySettings.showPrayerTimesKey),
+      isTrue,
+    );
   });
 
   testWidgets('empty store name creates no name text even when enabled',
