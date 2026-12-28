@@ -183,6 +183,15 @@ class AppTranslations {
       'weatherCityTetouan': 'تطوان',
       'weatherCityLaayoune': 'العيون',
 
+      'prayerTimes': 'أوقات الصلاة',
+      'showPrayerTimes': 'إظهار أوقات الصلاة',
+      'nextPrayer': 'الصلاة القادمة',
+      'prayerFajr': 'الفجر',
+      'prayerSunrise': 'الشروق',
+      'prayerDhuhr': 'الظهر',
+      'prayerAsr': 'العصر',
+      'prayerMaghrib': 'المغرب',
+      'prayerIsha': 'العشاء',
     },
     'fr': {
       'editProduct': 'Modifier le produit',
@@ -446,6 +455,15 @@ class AppTranslations {
       'weatherCityTetouan': 'تطوان',
       'weatherCityLaayoune': 'العيون',
 
+      'prayerTimes': 'Heures de prière',
+      'showPrayerTimes': 'Afficher les heures de prière',
+      'nextPrayer': 'Prochaine prière',
+      'prayerFajr': 'Fajr',
+      'prayerSunrise': 'Lever du soleil',
+      'prayerDhuhr': 'Dhohr',
+      'prayerAsr': 'Asr',
+      'prayerMaghrib': 'Maghrib',
+      'prayerIsha': 'Icha',
     },
     'fr': {
       'editProduct': 'Modifier le produit',
@@ -788,6 +806,15 @@ class AppTranslations {
       'weatherCityTetouan': 'تطوان',
       'weatherCityLaayoune': 'العيون',
 
+      'prayerTimes': 'Prayer times',
+      'showPrayerTimes': 'Show prayer times',
+      'nextPrayer': 'Next prayer',
+      'prayerFajr': 'Fajr',
+      'prayerSunrise': 'Sunrise',
+      'prayerDhuhr': 'Dhuhr',
+      'prayerAsr': 'Asr',
+      'prayerMaghrib': 'Maghrib',
+      'prayerIsha': 'Isha',
     },
     'fr': {
       'editProduct': 'Modifier le produit',
