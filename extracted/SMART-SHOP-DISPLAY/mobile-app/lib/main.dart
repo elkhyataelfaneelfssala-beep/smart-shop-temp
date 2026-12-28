@@ -7,7 +7,10 @@ import 'core/display/active_playlist_playback_loader.dart';
 import 'core/display/playback_screen.dart';
 import 'core/identity/display_identity.dart';
 import 'core/identity/local_display_identity_provider.dart';
+import 'core/storage/local_image_import_service.dart';
+import 'core/storage/local_image_playlist_service.dart';
 import 'core/storage/media_storage_bootstrap.dart';
+import 'core/storage/storage_models.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,6 +31,9 @@ class Product {
 
 typedef DashboardPlaybackLoader = Future<ActivePlaylistPlaybackResult>
     Function(DisplayIdentity identity);
+
+typedef DashboardImageImportAndActivate = Future<MediaActivatedPlaylist?>
+    Function({required String ownerId, required String screenId});
 
 class SmartShopDisplayApp extends StatelessWidget {
   const SmartShopDisplayApp({
@@ -53,11 +59,13 @@ class DashboardScreen extends StatefulWidget {
     this.mediaStorageBootstrap,
     this.identityProvider,
     this.loadPlayback,
+    this.importAndActivateImages,
   });
 
   final MediaStorageBootstrap? mediaStorageBootstrap;
   final DisplayIdentityProvider? identityProvider;
   final DashboardPlaybackLoader? loadPlayback;
+  final DashboardImageImportAndActivate? importAndActivateImages;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -73,6 +81,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       widget.identityProvider ?? LocalDisplayIdentityProvider();
 
   bool _isLoadingPlayback = false;
+  bool _isImportingImages = false;
 
   Future<ActivePlaylistPlaybackResult> _loadPlayback(
     DisplayIdentity identity,
@@ -94,6 +103,69 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ownerId: identity.ownerId,
       screenId: identity.screenId,
     );
+  }
+
+  Future<MediaActivatedPlaylist?> _importAndActivateImages({
+    required String ownerId,
+    required String screenId,
+  }) {
+    final injectedImporter = widget.importAndActivateImages;
+    if (injectedImporter != null) {
+      return injectedImporter(ownerId: ownerId, screenId: screenId);
+    }
+
+    final bootstrap = widget.mediaStorageBootstrap;
+    if (bootstrap == null) {
+      throw StateError('Media storage is not configured.');
+    }
+
+    final importService = LocalImageImportService(
+      storeMediaStream: bootstrap.service.storeMediaStream,
+    );
+    final playlistService = LocalImagePlaylistService(
+      importImages: importService.importImages,
+      createAndActivatePlaylist: bootstrap.service.createAndActivatePlaylist,
+    );
+    return playlistService.importAndActivate(
+      ownerId: ownerId,
+      screenId: screenId,
+    );
+  }
+
+  Future<void> _importImagesForDisplay() async {
+    if (_isImportingImages) return;
+    setState(() => _isImportingImages = true);
+
+    try {
+      final identity = await _identityProvider.loadIdentity();
+      if (!mounted) return;
+
+      final result = await _importAndActivateImages(
+        ownerId: identity.ownerId,
+        screenId: identity.screenId,
+      );
+      if (!mounted) return;
+
+      _showImportMessage(
+        result == null
+            ? 'لم يتم اختيار صور'
+            : 'تم إنشاء قائمة العرض وتفعيلها',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      _showImportMessage('تعذر استيراد الصور');
+    } finally {
+      if (mounted) {
+        setState(() => _isImportingImages = false);
+      }
+    }
+  }
+
+  void _showImportMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _startPlayback() async {
@@ -183,6 +255,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
               : const Icon(Icons.play_arrow),
           enabled: !_isLoadingPlayback,
           onTap: _isLoadingPlayback ? null : _startPlayback,
+        ),
+      ),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.add_photo_alternate_outlined),
+          title: const Text('استيراد صور للعرض'),
+          subtitle: const Text('اختر صوراً من المعرض لإنشاء قائمة عرض جديدة'),
+          trailing: _isImportingImages
+              ? const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.image_outlined),
+          enabled: !_isImportingImages,
+          onTap: _isImportingImages ? null : _importImagesForDisplay,
         ),
       ),
       const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('كتالوج المنتجات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
