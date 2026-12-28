@@ -127,13 +127,12 @@ class MoroccanPrayerTimes {
       localDate.month,
       localDate.day,
     );
+    // The Morocco preset already includes -3 sunrise, +5 Dhuhr and
+    // +5 Maghrib method adjustments. Do not duplicate them in adjustments.
     final parameters = adhan.CalculationMethodParameters.morocco()
       ..fajrAngle = fajrAngleDegrees
       ..ishaAngle = ishaAngleDegrees
-      ..madhab = adhan.Madhab.shafi
-      ..adjustments[adhan.Prayer.sunrise] = sunriseAdjustmentMinutes
-      ..adjustments[adhan.Prayer.dhuhr] = dhuhrAdjustmentMinutes
-      ..adjustments[adhan.Prayer.maghrib] = maghribAdjustmentMinutes;
+      ..madhab = adhan.Madhab.shafi;
     final calculated = adhan.PrayerTimes(
       coordinates: adhan.Coordinates(city.latitude, city.longitude),
       date: civilDate,
