@@ -50,6 +50,15 @@ void main() {
 
     await tester.tap(find.text('الرئيسية'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('تشغيل قائمة العرض النشطة'),
+      300,
+      scrollable: find.descendant(
+        of: find.byKey(const PageStorageKey('home-section')),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('تشغيل قائمة العرض النشطة'), findsOneWidget);
   });
 
