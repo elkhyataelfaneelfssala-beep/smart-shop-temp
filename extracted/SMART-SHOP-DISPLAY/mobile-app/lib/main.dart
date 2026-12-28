@@ -757,10 +757,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       children: [
         _sectionCard(Row(
           children: [
-            if (_storeSettings.showStoreLogo && _storeSettings.storeLogoPath != null)
+            if (_storeSettings.showStoreLogo && _storeSettings.storeLogoPath != null && _storeSettings.storeLogoPath!.isNotEmpty)
               Padding(padding: const EdgeInsetsDirectional.only(end: 12), child: _logoPreview(size: 68)),
             Expanded(child: Text(
-              _storeSettings.storeName.trim().isEmpty ? t.get('store') : _storeSettings.storeName,
+              _storeSettings.showStoreName && _storeSettings.storeName.trim().isNotEmpty ? _storeSettings.storeName : t.get('store'),
               style: Theme.of(context).textTheme.headlineSmall,
             )),
           ],
@@ -942,7 +942,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Text(t.get('storeLogo'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
           Row(children: [
-            if (_storeSettings.showStoreLogo) _logoPreview(size: 84),
+            if (_storeSettings.showStoreLogo && _storeSettings.storeLogoPath != null) _logoPreview(size: 84),
             const SizedBox(width: 12),
             Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1042,7 +1042,12 @@ class _StoreLogoCropDialogState extends State<_StoreLogoCropDialog> {
       case CropSuccess(:final croppedImage):
         if (mounted) setState(() { _croppedBytes = croppedImage; _cropping = false; });
       case CropFailure():
-        if (mounted) setState(() => _cropping = false);
+        if (mounted) {
+          setState(() => _cropping = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(AppTranslations.of(context).get('logoOperationFailed'))),
+          );
+        }
     }
   }
 
@@ -1068,8 +1073,12 @@ class _StoreLogoCropDialogState extends State<_StoreLogoCropDialog> {
           child: Text(t.get('cancel')),
         ),
         FilledButton(
-          onPressed: _cropping ? null : () => setState(() => _cropping = true) == null
-            ? null : _controller.crop(),
+          onPressed: _cropping
+              ? null
+              : () {
+                  setState(() => _cropping = true);
+                  _controller.crop();
+                },
           child: Text(t.get('cropAndSave')),
         ),
       ],
