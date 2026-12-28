@@ -1035,8 +1035,7 @@ void main() {
       const privatePath = '/data/user/0/app/files/private/secret.jpg';
       setResponse((_) async => throw PlatformException(
             code: 'databaseUnavailable',
-            message: 'Media storage operation failed.',
-            details: <String, Object?>{'diagnosticPath': privatePath},
+            message: 'Media storage failed at $privatePath.',
           ));
 
       await expectLater(
