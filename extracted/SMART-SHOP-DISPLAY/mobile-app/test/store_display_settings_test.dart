@@ -136,30 +136,23 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_dashboard());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('الإعدادات'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('إعدادات عرض المحل'),
-      300,
-      scrollable: find.descendant(
-        of: find.byKey(const PageStorageKey('settings-section')),
-        matching: find.byType(Scrollable),
-      ).first,
-    );
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
 
+    final displayScrollable = find.descendant(
+      of: find.byKey(const PageStorageKey('display-section')),
+      matching: find.byType(Scrollable),
+    ).first;
     final nameSwitch = find.ancestor(
       of: find.text('إظهار اسم المحل'),
       matching: find.byType(SwitchListTile),
     );
-    final clockSwitch = find.ancestor(
-      of: find.text('إظهار الساعة'),
-      matching: find.byType(SwitchListTile),
+    await tester.scrollUntilVisible(
+      find.text('إظهار اسم المحل'),
+      300,
+      scrollable: displayScrollable,
     );
-    final prayerSwitch = find.ancestor(
-      of: find.text('إظهار أوقات الصلاة'),
-      matching: find.byType(SwitchListTile),
-    );
+    await tester.pumpAndSettle();
     await tester.tap(nameSwitch);
     await tester.pumpAndSettle();
 
@@ -167,17 +160,42 @@ void main() {
     expect(preferences.getBool(StoreDisplaySettings.showStoreNameKey), isFalse);
     expect(preferences.getBool(StoreDisplaySettings.showClockKey), isTrue);
 
+    final clockSwitch = find.ancestor(
+      of: find.text('إظهار الساعة'),
+      matching: find.byType(SwitchListTile),
+    );
+    await tester.scrollUntilVisible(
+      find.text('إظهار الساعة'),
+      300,
+      scrollable: displayScrollable,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(clockSwitch);
     await tester.pumpAndSettle();
     expect(preferences.getBool(StoreDisplaySettings.showClockKey), isFalse);
 
+    final weatherSwitch = find.ancestor(
+      of: find.text('إظهار الطقس'),
+      matching: find.byType(SwitchListTile),
+    );
+    await tester.scrollUntilVisible(
+      find.text('إظهار الطقس'),
+      300,
+      scrollable: displayScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(weatherSwitch);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(weatherSwitch).value, isFalse);
+
+    final prayerSwitch = find.ancestor(
+      of: find.text('إظهار أوقات الصلاة'),
+      matching: find.byType(SwitchListTile),
+    );
     await tester.scrollUntilVisible(
       find.text('إظهار أوقات الصلاة'),
-      -300,
-      scrollable: find.descendant(
-        of: find.byKey(const PageStorageKey('settings-section')),
-        matching: find.byType(Scrollable),
-      ).first,
+      300,
+      scrollable: displayScrollable,
     );
     await tester.pumpAndSettle();
     await tester.tap(prayerSwitch);
