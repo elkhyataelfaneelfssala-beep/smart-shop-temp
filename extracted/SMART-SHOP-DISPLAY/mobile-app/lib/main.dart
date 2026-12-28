@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/display/active_playlist_playback_loader.dart';
 import 'core/display/playback_screen.dart';
 import 'core/display/store_display_settings.dart';
+import 'core/prayer/moroccan_prayer_times.dart';
 import 'core/identity/display_identity.dart';
 import 'core/localization/app_translations.dart';
 import 'core/identity/local_display_identity_provider.dart';
@@ -385,11 +386,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     String? storeName,
     bool? showStoreName,
     bool? showClock,
+    bool? showPrayerTimes,
   }) async {
     final updated = _storeSettings.copyWith(
       storeName: storeName,
       showStoreName: showStoreName,
       showClock: showClock,
+      showPrayerTimes: showPrayerTimes,
     );
     try {
       final preferences = await SharedPreferences.getInstance();
@@ -574,6 +577,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 storeSettings: _storeSettings,
                 weatherSnapshot: _weatherSnapshot,
                 showWeather: _weatherEnabled,
+                prayerCity: _weatherRepository?.selectedCity ?? MoroccanCity.cities.first,
               ),
             ),
           );
@@ -732,6 +736,86 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
               ],
             ),
+          ),
+          Builder(
+            builder: (context) {
+              final city =
+                  _weatherRepository?.selectedCity ?? MoroccanCity.cities.first;
+              final localNow = MoroccanPrayerTimes.localDateTime(_now);
+              final schedule = MoroccanPrayerTimes.schedule(city, localNow);
+              final next = MoroccanPrayerTimes.nextPrayer(city, _now);
+              String prayerKey(MoroccanPrayer prayer) => switch (prayer) {
+                    MoroccanPrayer.fajr => 'prayerFajr',
+                    MoroccanPrayer.sunrise => 'prayerSunrise',
+                    MoroccanPrayer.dhuhr => 'prayerDhuhr',
+                    MoroccanPrayer.asr => 'prayerAsr',
+                    MoroccanPrayer.maghrib => 'prayerMaghrib',
+                    MoroccanPrayer.isha => 'prayerIsha',
+                  };
+              final entries = [
+                schedule.fajr,
+                schedule.sunrise,
+                schedule.dhuhr,
+                schedule.asr,
+                schedule.maghrib,
+                schedule.isha,
+              ];
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t.get('prayerTimes'),
+                          style: Theme.of(context).textTheme.titleMedium),
+                      const SizedBox(height: 8),
+                      Text(t.get(city.nameKey)),
+                      const SizedBox(height: 8),
+                      ...entries.map((entry) {
+                        final isNext = entry.prayer == next.prayer;
+                        return ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            t.get(prayerKey(entry.prayer)),
+                            style: TextStyle(
+                              fontWeight:
+                                  isNext ? FontWeight.bold : FontWeight.normal,
+                              color: isNext
+                                  ? Theme.of(context).colorScheme.primary
+                                  : null,
+                            ),
+                          ),
+                          trailing: Text(
+                            entry.formattedTime,
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(
+                              fontWeight:
+                                  isNext ? FontWeight.bold : FontWeight.normal,
+                            ),
+                          ),
+                        );
+                      }),
+                      const Divider(),
+                      Text(
+                        '${t.get('nextPrayer')}: '
+                        '${t.get(prayerKey(next.prayer))} · '
+                        '${next.formattedTime}',
+                        textDirection: TextDirection.rtl,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+          SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+            title: Text(t.get('showPrayerTimes')),
+            value: _storeSettings.showPrayerTimes,
+            onChanged: (value) =>
+                _saveStoreSettings(showPrayerTimes: value),
           ),
           Card(
             child: Padding(
