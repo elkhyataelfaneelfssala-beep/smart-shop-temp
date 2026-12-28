@@ -15,6 +15,9 @@ import 'core/storage/local_image_import_service.dart';
 import 'core/storage/local_image_playlist_service.dart';
 import 'core/storage/media_storage_bootstrap.dart';
 import 'core/storage/storage_models.dart';
+import 'core/weather/weather_card.dart';
+import 'core/weather/weather_models.dart';
+import 'core/weather/weather_repository.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -286,9 +289,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       TextEditingController();
   Timer? _clockTimer;
   DateTime _now = DateTime.now();
+  WeatherRepository? _weatherRepository;
+  WeatherSnapshot? _weatherSnapshot;
+  bool _weatherEnabled = true;
+  bool _weatherLoading = false;
+  bool _weatherRefreshFailed = false;
 
   @override
   void dispose() {
+    _weatherRepository?.dispose();
     _clockTimer?.cancel();
     _storeNameController.dispose();
     super.dispose();
@@ -299,9 +308,61 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     _loadSavedProducts();
     _loadStoreSettings();
+    _loadWeather();
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
+  }
+
+  Future<void> _loadWeather() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final repository = WeatherRepository(preferences: preferences);
+      _weatherRepository = repository;
+      final enabled = repository.isEnabled;
+      final cached = repository.cached;
+      if (mounted) setState(() { _weatherEnabled = enabled; _weatherSnapshot = cached; });
+      if (!enabled) return;
+      setState(() => _weatherLoading = true);
+      final result = await repository.initialize();
+      if (!mounted) return;
+      setState(() { _weatherSnapshot = result ?? repository.cached; _weatherRefreshFailed = result == null; });
+    } catch (_) {
+      if (mounted) setState(() => _weatherRefreshFailed = true);
+    } finally {
+      if (mounted) setState(() => _weatherLoading = false);
+    }
+  }
+
+  Future<void> _setWeatherEnabled(bool value) async {
+    final repository = _weatherRepository;
+    if (repository == null) return;
+    try {
+      await repository.setEnabled(value);
+      if (!mounted) return;
+      setState(() => _weatherEnabled = value);
+      if (value && _weatherSnapshot == null) await _refreshWeather();
+    } catch (_) {
+      _showStoreSettingsMessage(AppTranslations.of(context).get('genericOperationFailed'));
+    }
+  }
+
+  Future<void> _refreshWeather([MoroccanCity? city]) async {
+    final repository = _weatherRepository;
+    if (repository == null || _weatherLoading) return;
+    setState(() => _weatherLoading = true);
+    try {
+      if (city != null) await repository.selectCity(city);
+      final snapshot = await repository.refresh(city);
+      if (!mounted) return;
+      setState(() { _weatherSnapshot = snapshot; _weatherRefreshFailed = false; });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _weatherRefreshFailed = true);
+      _showStoreSettingsMessage(AppTranslations.of(context).get('weatherOffline'));
+    } finally {
+      if (mounted) setState(() => _weatherLoading = false);
+    }
   }
 
   Future<void> _loadStoreSettings() async {
@@ -511,6 +572,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 items: result.items,
                 baseDirectory: baseDirectory,
                 storeSettings: _storeSettings,
+                weatherSnapshot: _weatherSnapshot,
+                showWeather: _weatherEnabled,
               ),
             ),
           );
@@ -640,6 +703,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
             ),
+          ),
+          WeatherCard(
+            snapshot: _weatherSnapshot,
+            city: _weatherRepository?.selectedCity ?? MoroccanCity.cities.first,
+            enabled: _weatherEnabled,
+            loading: _weatherLoading,
+            onEnabledChanged: _setWeatherEnabled,
+            onRefresh: _refreshWeather,
+            onCityChanged: (city) => _refreshWeather(city),
           ),
           Card(
             child: Padding(
