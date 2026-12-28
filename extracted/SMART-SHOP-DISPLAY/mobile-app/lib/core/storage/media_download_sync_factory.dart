@@ -2,6 +2,7 @@ import 'media_download_manifest_client.dart';
 import 'media_download_manifest_parser.dart';
 import 'media_download_service.dart';
 import 'media_download_sync_coordinator.dart';
+import 'media_sync_activation_coordinator.dart';
 import 'media_download_sync_service.dart';
 import 'media_http_transport.dart';
 import 'media_storage_download_adapter.dart';
@@ -62,5 +63,34 @@ MediaDownloadSyncService createMediaDownloadSyncService({
   return MediaDownloadSyncService(
     fetchComplete: manifestClient.fetchComplete,
     synchronizeManifest: coordinator.synchronize,
+  );
+}
+
+/// Builds a synchronization-and-activation coordinator using the same
+/// manifest fetching and media-download composition as
+/// [createMediaDownloadSyncService]. Creating the coordinator performs no
+/// synchronization or playlist activation.
+MediaSyncActivationCoordinator createMediaSyncActivationCoordinator({
+  required MediaStorageService storageService,
+  required MediaManifestRequestProvider requestProvider,
+  MediaHttpTransport? transport,
+  DateTime Function()? clock,
+  Future<void> Function(Duration delay)? retryDelay,
+  MediaDownloadAssetLookup? findExisting,
+  MediaDownloadStorage? downloadStorage,
+}) {
+  final syncService = createMediaDownloadSyncService(
+    storageService: storageService,
+    requestProvider: requestProvider,
+    transport: transport,
+    clock: clock,
+    retryDelay: retryDelay,
+    findExisting: findExisting,
+    downloadStorage: downloadStorage,
+  );
+
+  return MediaSyncActivationCoordinator(
+    synchronize: syncService.synchronize,
+    activate: storageService.createAndActivatePlaylist,
   );
 }
