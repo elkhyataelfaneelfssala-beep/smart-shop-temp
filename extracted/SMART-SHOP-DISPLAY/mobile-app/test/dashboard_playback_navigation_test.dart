@@ -521,4 +521,42 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+
+  testWidgets('editing a product then adding another uses fresh controllers',
+      (tester) async {
+    await tester.pumpWidget(_dashboard(
+      loadPlayback: (_) async =>
+          _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
+    await _scrollUntilVisible(tester, find.text('قميص رجالي'),
+        sectionKey: 'products-section');
+
+    await tester.tap(find.text('قميص رجالي'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_editProductFields().at(0), 'اسم بعد التعديل');
+    await tester.enterText(_editProductFields().at(1), '210');
+    await tester.tap(find.text('حفظ'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('إضافة منتج'));
+    await tester.pumpAndSettle();
+    final fields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(fields.at(0)).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(fields.at(1)).controller!.text, isEmpty);
+    await tester.enterText(fields.at(0), 'منتج مستقل');
+    await tester.enterText(fields.at(1), '55');
+    await tester.tap(find.text('إضافة منتج').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('اسم بعد التعديل'), findsOneWidget);
+    expect(find.text('منتج مستقل'), findsOneWidget);
+    expect(find.text('قميص رجالي'), findsNothing);
+  });
+
 }
