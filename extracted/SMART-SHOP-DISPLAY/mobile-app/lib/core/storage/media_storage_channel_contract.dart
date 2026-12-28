@@ -89,7 +89,6 @@ abstract final class MediaStorageChannelContract {
   static const String verifiedAtKey = 'verifiedAt';
   static const String lastAccessedAtKey = 'lastAccessedAt';
   static const String relativePathKey = 'relativePath';
-  static const String filePathKey = 'filePath';
   static const String assetDeletedKey = 'assetDeleted';
   static const String blobDeletedKey = 'blobDeleted';
   static const String blobStillReferencedKey = 'blobStillReferenced';
