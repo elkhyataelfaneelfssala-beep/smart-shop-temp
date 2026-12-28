@@ -21,7 +21,7 @@ void main() {
         GlobalCupertinoLocalizations.delegate,
       ],
       home: Scaffold(body: WeatherCard(
-        snapshot: const WeatherSnapshot(cityId:'rabat',cityName:'rabat',temperatureC:18,symbolCode:'cloudy',updatedAt:DateTime(2026,12,28,10)),
+        snapshot: WeatherSnapshot(cityId:'rabat',cityName:'rabat',temperatureC:18,symbolCode:'cloudy',updatedAt:DateTime(2026,12,28,10)),
         city: MoroccanCity.byId('rabat')!, enabled:true, loading:false,
         onEnabledChanged:(value)=>enabled=value,
         onRefresh:()=>refreshes++,
