@@ -84,7 +84,7 @@ Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-Finder Finder _editProductFields() => find.descendant(
+Finder _editProductFields() => find.descendant(
   of: find.byType(AlertDialog),
   matching: find.byType(TextField),
 );
