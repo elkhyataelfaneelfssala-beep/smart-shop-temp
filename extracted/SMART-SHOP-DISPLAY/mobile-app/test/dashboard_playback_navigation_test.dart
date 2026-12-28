@@ -84,6 +84,11 @@ Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+Finder Finder _editProductFields() => find.descendant(
+  of: find.byType(AlertDialog),
+  matching: find.byType(TextField),
+);
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -242,15 +247,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('تعديل المنتج'), findsOneWidget);
-    final fields = tester.widgetList<TextField>(find.byType(TextField)).toList();
+    final fields = tester.widgetList<TextField>(_editProductFields()).toList();
     expect(fields, hasLength(3));
     expect(fields[0].controller!.text, 'قميص رجالي');
     expect(fields[1].controller!.text, '180.0');
     expect(fields[2].controller!.text, '149.0');
 
-    await tester.enterText(find.byType(TextField).at(0), 'قميص جديد');
-    await tester.enterText(find.byType(TextField).at(1), '200');
-    await tester.enterText(find.byType(TextField).at(2), '175');
+    await tester.enterText(_editProductFields().at(0), 'قميص جديد');
+    await tester.enterText(_editProductFields().at(1), '200');
+    await tester.enterText(_editProductFields().at(2), '175');
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
 
@@ -272,9 +277,9 @@ void main() {
     await _scrollUntilVisible(tester, find.text('قميص رجالي'));
     await tester.tap(find.text('قميص رجالي'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(0), 'منتج محفوظ');
-    await tester.enterText(find.byType(TextField).at(1), '250');
-    await tester.enterText(find.byType(TextField).at(2), '');
+    await tester.enterText(_editProductFields().at(0), 'منتج محفوظ');
+    await tester.enterText(_editProductFields().at(1), '250');
+    await tester.enterText(_editProductFields().at(2), '');
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
     expect(find.text('تعديل المنتج'), findsNothing);
@@ -311,8 +316,8 @@ void main() {
       of: find.byType(ListTile),
       matching: find.text('قميص رجالي'),
     );
-    await tester.enterText(find.byType(TextField).at(1), '180');
-    await tester.enterText(find.byType(TextField).at(2), '180');
+    await tester.enterText(_editProductFields().at(1), '180');
+    await tester.enterText(_editProductFields().at(2), '180');
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
 
@@ -321,17 +326,17 @@ void main() {
     expect(find.text('تعديل المنتج'), findsOneWidget);
     expect(catalogProductName, findsOneWidget);
     expect(find.textContaining('149.00 MAD'), findsOneWidget);
-    expect(tester.widgetList<TextField>(find.byType(TextField)).elementAt(1)
+    expect(tester.widgetList<TextField>(_editProductFields()).elementAt(1)
         .controller!.text, '180');
 
-    await tester.enterText(find.byType(TextField).at(2), '200');
+    await tester.enterText(_editProductFields().at(2), '200');
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
     expect(find.text('السعر بعد التخفيض يجب أن يكون أقل من السعر قبل التخفيض'),
         findsOneWidget);
     expect(catalogProductName, findsOneWidget);
     expect(find.textContaining('149.00 MAD'), findsOneWidget);
-    expect(tester.widgetList<TextField>(find.byType(TextField)).elementAt(2)
+    expect(tester.widgetList<TextField>(_editProductFields()).elementAt(2)
         .controller!.text, '200');
   });
 
@@ -347,7 +352,7 @@ void main() {
     await _scrollUntilVisible(tester, find.text('قميص رجالي'));
     await tester.tap(find.text('قميص رجالي'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(0), 'تغيير ملغى');
+    await tester.enterText(_editProductFields().at(0), 'تغيير ملغى');
     await tester.tap(find.text('إلغاء'));
     await tester.pumpAndSettle();
     expect(find.text('تعديل المنتج'), findsNothing);
