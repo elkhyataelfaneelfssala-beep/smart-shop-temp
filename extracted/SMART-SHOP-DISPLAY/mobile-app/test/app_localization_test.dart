@@ -13,7 +13,7 @@ Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
   final dashboardList = find.descendant(
     of: find.byType(ListView),
     matching: find.byType(Scrollable),
-  );
+  ).first;
   expect(dashboardList, findsOneWidget);
   await tester.scrollUntilVisible(
     finder,
