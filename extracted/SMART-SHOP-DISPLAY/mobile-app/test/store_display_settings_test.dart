@@ -166,7 +166,25 @@ void main() {
     await tester.pump();
 
     expect(find.text('متجر النور'), findsOneWidget);
-    expect(find.textContaining(RegExp(r'^\d{2}:\d{2}), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^\d{2}:\d{2}
+    await tester.tap(find.text('متجر النور'));
+    await tester.pump();
+    expect(find.text('خروج'), findsOneWidget);
+  });
+}
+
+Widget _fakeMedia(PlaybackPlanItem item, VoidCallback onFinished) =>
+    const ColoredBox(color: Colors.black);
+)), findsOneWidget);
+    await tester.tap(find.text('متجر النور'));
+    await tester.pump();
+    expect(find.text('خروج'), findsOneWidget);
+  });
+}
+
+Widget _fakeMedia(PlaybackPlanItem item, VoidCallback onFinished) =>
+    const ColoredBox(color: Colors.black);
+)), findsOneWidget);
     await tester.tap(find.text('متجر النور'));
     await tester.pump();
     expect(find.text('خروج'), findsOneWidget);
