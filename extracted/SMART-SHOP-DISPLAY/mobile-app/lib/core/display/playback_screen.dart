@@ -33,6 +33,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   late final PlaybackController _playbackController;
   Timer? _itemTimer;
   VideoPlayerController? _videoController;
+  VoidCallback? _videoListener;
   PlaybackPlanItem? _activeItem;
   int _itemGeneration = 0;
   bool _transitionStarted = false;
@@ -84,10 +85,12 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   ) async {
     final videoController = VideoPlayerController.file(_fileFor(item));
     _videoController = videoController;
-    videoController.addListener(() => _handleVideoUpdate(
+    final listener = () => _handleVideoUpdate(
           videoController,
           generation,
-        ));
+        );
+    _videoListener = listener;
+    videoController.addListener(listener);
 
     try {
       await videoController.initialize();
@@ -145,9 +148,13 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
 
   void _disposeVideoController() {
     final controller = _videoController;
+    final listener = _videoListener;
     _videoController = null;
+    _videoListener = null;
     if (controller != null) {
-      controller.removeListener(() {});
+      if (listener != null) {
+        controller.removeListener(listener);
+      }
       unawaited(controller.dispose());
     }
   }
@@ -157,11 +164,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     _itemGeneration++;
     _itemTimer?.cancel();
     _itemTimer = null;
-    final controller = _videoController;
-    _videoController = null;
-    if (controller != null) {
-      unawaited(controller.dispose());
-    }
+    _disposeVideoController();
     super.dispose();
   }
 
