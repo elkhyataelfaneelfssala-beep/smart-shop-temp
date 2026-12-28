@@ -24,6 +24,7 @@ abstract final class MediaStorageChannelContract {
   static const String closeAsset = 'closeAsset';
   static const String runRecovery = 'runRecovery';
   static const String createAndActivatePlaylist = 'createAndActivatePlaylist';
+  static const String getActivePlaylist = 'getActivePlaylist';
 
   static const String protocolVersionKey = 'protocolVersion';
   static const String ownerNamespaceKey = 'ownerNamespace';
@@ -49,6 +50,7 @@ abstract final class MediaStorageChannelContract {
   static const String isRequiredKey = 'isRequired';
   static const String durationOverrideMsKey = 'durationOverrideMs';
   static const String activatedAtKey = 'activatedAt';
+  static const String filePathKey = 'filePath';
 
 
   // Recovery response keys.
@@ -149,6 +151,7 @@ abstract final class MediaStorageChannelContract {
     commitAsset: {protocolVersionKey, writeHandleKey, assetKey},
     removeStaging: {protocolVersionKey, writeHandleKey},
     listAssets: {protocolVersionKey, ownerIdKey},
+    getActivePlaylist: {protocolVersionKey, ownerIdKey, screenIdKey},
     resolveAsset: {protocolVersionKey, ownerIdKey, assetIdKey},
     deleteAsset: {protocolVersionKey, ownerIdKey, assetIdKey},
     openAsset: {protocolVersionKey, ownerIdKey, assetIdKey},
@@ -165,6 +168,18 @@ abstract final class MediaStorageChannelContract {
       expiresAtKey,
       itemsKey,
     },
+  };
+
+  /// Exact fields returned when reading the active playlist.
+  static const Set<String> getActivePlaylistResponseKeys = {
+    ownerIdKey, screenIdKey, playlistIdKey, revisionKey, manifestSha256Key,
+    stateKey, generatedAtKey, expiresAtKey, createdAtKey, activatedAtKey, itemsKey,
+  };
+
+  /// Exact fields returned for each resolved active playlist item.
+  static const Set<String> activePlaylistItemResponseKeys = {
+    assetIdKey, positionKey, isRequiredKey, durationOverrideMsKey,
+    mimeTypeKey, filePathKey, stateKey,
   };
 
   /// Exact fields returned after the playlist has been atomically activated.
