@@ -398,4 +398,127 @@ void main() {
     expect(find.textContaining('149.00 MAD'), findsOneWidget);
   });
 
+
+  testWidgets('deletes one product and preserves the remaining catalog after recreation',
+      (tester) async {
+    await tester.pumpWidget(_dashboard(
+      loadPlayback: (_) async =>
+          _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
+    await _scrollUntilVisible(tester, find.text('قميص رجالي'),
+        sectionKey: 'products-section');
+
+    await tester.tap(find.byTooltip('حذف المنتج').first);
+    await tester.pumpAndSettle();
+    expect(find.text('حذف المنتج'), findsOneWidget);
+    expect(find.textContaining('قميص رجالي'), findsOneWidget);
+    await tester.tap(find.text('حذف المنتج').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('قميص رجالي'), findsNothing);
+    expect(find.text('سروال كلاسيكي'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.pumpWidget(_dashboard(
+      loadPlayback: (_) async =>
+          _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('قميص رجالي'), findsNothing);
+    expect(find.text('سروال كلاسيكي'), findsOneWidget);
+  });
+
+  testWidgets('cancelling product deletion leaves the product unchanged',
+      (tester) async {
+    await tester.pumpWidget(_dashboard(
+      loadPlayback: (_) async =>
+          _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
+    await _scrollUntilVisible(tester, find.text('قميص رجالي'),
+        sectionKey: 'products-section');
+
+    await tester.tap(find.byTooltip('حذف المنتج').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('قميص رجالي'), findsOneWidget);
+    expect(find.text('سروال كلاسيكي'), findsOneWidget);
+  });
+
+  testWidgets('adds two products consecutively with fresh empty fields',
+      (tester) async {
+    await tester.pumpWidget(_dashboard(
+      loadPlayback: (_) async =>
+          _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
+
+    Future<void> add(String name, String price) async {
+      await tester.tap(find.text('إضافة منتج'));
+      await tester.pumpAndSettle();
+      final fields = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      expect(tester.widget<TextField>(fields.at(0)).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(fields.at(1)).controller!.text, isEmpty);
+      await tester.enterText(fields.at(0), name);
+      await tester.enterText(fields.at(1), price);
+      await tester.tap(find.text('إضافة منتج').last);
+      await tester.pumpAndSettle();
+    }
+
+    await add('منتج أول', '31');
+    await add('منتج ثان', '42');
+
+    expect(find.text('منتج أول'), findsOneWidget);
+    expect(find.text('منتج ثان'), findsOneWidget);
+  });
+
+  testWidgets('cancelling product addition then reopening starts with empty fields',
+      (tester) async {
+    await tester.pumpWidget(_dashboard(
+      loadPlayback: (_) async =>
+          _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('إضافة منتج'));
+    await tester.pumpAndSettle();
+    final fields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.at(0), 'قيمة مؤقتة');
+    await tester.enterText(fields.at(1), '77');
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('إضافة منتج'));
+    await tester.pumpAndSettle();
+    final reopened = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(reopened.at(0)).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(reopened.at(1)).controller!.text, isEmpty);
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
+  });
+
 }
