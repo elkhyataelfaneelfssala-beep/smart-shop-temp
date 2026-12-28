@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/core/display/active_playlist_playback_loader.dart';
 import '../lib/core/display/playback_plan.dart';
@@ -66,6 +67,9 @@ MediaActivatedPlaylist _activatedPlaylist() {
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
   testWidgets('imports images and shows the activation success message',
       (tester) async {
     var importCalls = 0;
@@ -198,4 +202,113 @@ void main() {
     expect(find.textContaining('private file path'), findsNothing);
     expect(find.byType(PlaybackScreen), findsNothing);
   });
+
+  testWidgets('edits a product with its current values and updates the catalog',
+      (tester) async {
+    await tester.pumpWidget(
+      _dashboard(
+        loadPlayback: (_) async =>
+            _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('قميص رجالي'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تعديل المنتج'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'قميص رجالي'), findsNothing);
+    final fields = tester.widgetList<TextField>(find.byType(TextField)).toList();
+    expect(fields, hasLength(3));
+    expect(fields[0].controller!.text, 'قميص رجالي');
+    expect(fields[1].controller!.text, '180.0');
+    expect(fields[2].controller!.text, '149.0');
+
+    await tester.enterText(find.byType(TextField).at(0), 'قميص جديد');
+    await tester.enterText(find.byType(TextField).at(1), '200');
+    await tester.enterText(find.byType(TextField).at(2), '175');
+    await tester.tap(find.text('حفظ'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('قميص جديد'), findsOneWidget);
+    expect(find.textContaining('175.00 MAD'), findsOneWidget);
+    expect(find.textContaining('قبل التخفيض 200.00'), findsOneWidget);
+  });
+
+  testWidgets('restores edited products from SharedPreferences after recreation',
+      (tester) async {
+    await tester.pumpWidget(
+      _dashboard(
+        loadPlayback: (_) async =>
+            _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('قميص رجالي'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'منتج محفوظ');
+    await tester.enterText(find.byType(TextField).at(1), '250');
+    await tester.enterText(find.byType(TextField).at(2), '');
+    await tester.tap(find.text('حفظ'));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.pumpWidget(
+      _dashboard(
+        loadPlayback: (_) async =>
+            _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('منتج محفوظ'), findsOneWidget);
+    expect(find.textContaining('250.00 MAD'), findsOneWidget);
+    expect(find.text('قميص رجالي'), findsNothing);
+  });
+
+  testWidgets('rejects a discount equal to or above the original price',
+      (tester) async {
+    await tester.pumpWidget(
+      _dashboard(
+        loadPlayback: (_) async =>
+            _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('قميص رجالي'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), '180');
+    await tester.enterText(find.byType(TextField).at(2), '180');
+    await tester.tap(find.text('حفظ'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('السعر بعد التخفيض يجب أن يكون أقل من السعر قبل التخفيض'),
+        findsOneWidget);
+    expect(find.text('تعديل المنتج'), findsOneWidget);
+    expect(find.text('قميص رجالي'), findsOneWidget);
+    expect(tester.widgetList<TextField>(find.byType(TextField)).elementAt(1)
+        .controller!.text, '180');
+  });
+
+  testWidgets('cancelling product edit leaves the catalog unchanged',
+      (tester) async {
+    await tester.pumpWidget(
+      _dashboard(
+        loadPlayback: (_) async =>
+            _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('قميص رجالي'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'تغيير ملغى');
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('قميص رجالي'), findsOneWidget);
+    expect(find.text('تغيير ملغى'), findsNothing);
+    expect(find.textContaining('149.00 MAD'), findsOneWidget);
+  });
+
 }
