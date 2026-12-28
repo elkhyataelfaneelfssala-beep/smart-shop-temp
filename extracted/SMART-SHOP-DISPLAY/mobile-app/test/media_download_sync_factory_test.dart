@@ -10,6 +10,7 @@ import 'package:smart_shop_display/core/storage/media_download_sync_service.dart
 import 'package:smart_shop_display/core/storage/media_http_transport.dart';
 import 'package:smart_shop_display/core/storage/media_storage_port.dart';
 import 'package:smart_shop_display/core/storage/media_storage_service.dart';
+import 'package:smart_shop_display/core/storage/media_sync_activation_coordinator.dart';
 import 'package:smart_shop_display/core/storage/storage_models.dart';
 
 const _manifestUrl = 'https://manifest.example.test/feed?token=manifest-secret';
@@ -155,6 +156,100 @@ void main() {
       expect(transport.requestHeaders.last, isEmpty);
     });
 
+    test(
+        'activation factory fetches, skips, downloads, and activates the complete manifest',
+        () async {
+      final transport = _FakeTransport(
+        manifestBody: jsonEncode({
+          'screenId': 'screen-factory',
+          'playlistId': 'playlist-factory',
+          'revision': 7,
+          'generatedAt': _now.toIso8601String(),
+          'expiresAt': DateTime.utc(2027, 1, 1).toIso8601String(),
+          'items': [
+            {
+              ..._item('already-present'),
+              'isRequired': false,
+              'displayDurationMs': 4500,
+            },
+            {
+              ..._item('missing-item'),
+              'isRequired': true,
+              'displayDurationMs': 7000,
+            },
+          ],
+        }),
+        assetBody: _bytes,
+      );
+      final storagePort = _UnusedMediaStoragePort();
+      final downloadStorage = _FakeDownloadStorage();
+      final lookedUp = <String>[];
+      final coordinator = createMediaSyncActivationCoordinator(
+        storageService: MediaStorageService(storagePort),
+        requestProvider: () async => MediaManifestRequest(
+          manifestUri: Uri.parse(_manifestUrl),
+          headers: const {'Authorization': _authorization},
+        ),
+        transport: transport,
+        clock: () => _now,
+        retryDelay: (_) async {},
+        downloadStorage: downloadStorage,
+        findExisting: (ownerId, assetId) async {
+          expect(ownerId, 'owner-1');
+          lookedUp.add(assetId);
+          return assetId == 'already-present'
+              ? MediaDownloadExistingAsset(
+                  sha256: _sha256,
+                  byteSize: _bytes.length,
+                )
+              : null;
+        },
+      );
+
+      final result = await coordinator.run();
+
+      expect(result.status, MediaSyncActivationStatus.activated);
+      expect(result.synchronizationResult.status,
+          MediaDownloadSyncServiceStatus.completed);
+      expect(result.synchronizationResult.manifest, isNotNull);
+      expect(result.synchronizationResult.syncResult?.downloadedCount, 1);
+      expect(result.synchronizationResult.syncResult?.skippedCount, 1);
+      expect(result.synchronizationResult.syncResult?.failedCount, 0);
+      expect(lookedUp, ['already-present', 'missing-item']);
+      expect(downloadStorage.storedAssetIds, ['missing-item']);
+      expect(transport.requestedUris.map((uri) => uri.host),
+          ['manifest.example.test', 'cdn.example.test']);
+      expect(transport.requestedUris, hasLength(2));
+      expect(transport.requestHeaders.first['Authorization'], _authorization);
+      expect(transport.requestHeaders.last, isEmpty);
+      expect(result.activatedPlaylist, isNotNull);
+      final activated = result.activatedPlaylist!;
+      expect(activated.ownerId, 'owner-1');
+      expect(activated.screenId, 'screen-factory');
+      expect(activated.playlistId, 'playlist-factory');
+      expect(activated.revision, 7);
+      expect(activated.manifestSha256,
+          result.synchronizationResult.manifest!.manifestSha256);
+      expect(activated.generatedAt, _now);
+      expect(activated.expiresAt, DateTime.utc(2027, 1, 1));
+      expect(storagePort.activationCalls, 1);
+      expect(storagePort.activatedItems, hasLength(2));
+      expect(
+        storagePort.activatedItems
+            .map((item) => [
+                  item.assetId,
+                  item.position,
+                  item.isRequired,
+                  item.durationOverrideMs,
+                ])
+            .toList(),
+        [
+          ['already-present', 0, false, 4500],
+          ['missing-item', 1, true, 7000],
+        ],
+      );
+    });
+
     test('manifest fetch failure does not download any item', () async {
       final transport = _FakeTransport(
         manifestBody: null,
@@ -217,6 +312,8 @@ void main() {
 /// The production factory receives this required dependency, but tests inject
 /// download storage and the lookup so no native channel is reached.
 class _UnusedMediaStoragePort implements MediaStoragePort {
+  int activationCalls = 0;
+  List<MediaPlaylistItem> activatedItems = const [];
   @override
   Future<MediaStorageInfo> resolveStorageInfo() => throw UnimplementedError();
   @override
@@ -252,6 +349,8 @@ class _UnusedMediaStoragePort implements MediaStoragePort {
     DateTime? expiresAt,
     required List<MediaPlaylistItem> items,
   }) async {
+    activationCalls++;
+    activatedItems = List<MediaPlaylistItem>.unmodifiable(items);
     final now = DateTime.now().toUtc();
     return MediaActivatedPlaylist(
       ownerId: ownerId,
