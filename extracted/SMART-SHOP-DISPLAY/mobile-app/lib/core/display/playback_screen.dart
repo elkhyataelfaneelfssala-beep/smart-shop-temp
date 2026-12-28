@@ -267,10 +267,59 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                           mainAxisSize: MainAxisSize.min,
                           textDirection: TextDirection.ltr,
                           children: [
-                      const Expanded(
+                            if (showLogo)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(end: 10),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Image.file(
+                                    File(logoPath),
+                                    width: 40,
+                                    height: 40,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) =>
+                                        const SizedBox.shrink(),
+                                  ),
+                                ),
+                              ),
+                            Flexible(
+                              child: Text(
+                                settings.storeName.trim(),
+                                textAlign: TextAlign.left,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (weather != null || showClock || showPrayer)
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 12,
+            child: SafeArea(
+              top: false,
+              child: IgnorePointer(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
                         child: Align(
                           alignment: Alignment.centerLeft,
-                          child: SizedBox.shrink(),
+                          child: const SizedBox.shrink(),
                         ),
                       ),
                       Expanded(
@@ -362,6 +411,27 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                                                     fontWeight: FontWeight.w600,
                                                   ),
                                                 ),
+                                                if (showClock)
+                                                  const Text(
+                                                    ' · ',
+                                                    style: TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 14,
+                                                      fontWeight: FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                if (showClock)
+                                                  Text(
+                                                    StoreDisplaySettings.formatClock(_now),
+                                                    textDirection: TextDirection.ltr,
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 14,
+                                                      fontWeight: FontWeight.w600,
+                                                    ),
+                                                  ),
                                               ],
                                             ),
                                           ),
@@ -375,33 +445,16 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                                               fontSize: 11,
                                             ),
                                           ),
-                                        if (showClock)
-                                          Directionality(
+                                        if (weather == null && showClock)
+                                          Text(
+                                            StoreDisplaySettings.formatClock(_now),
                                             textDirection: TextDirection.ltr,
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                if (weather != null)
-                                                  const Text(
-                                                    ' · ',
-                                                    style: TextStyle(
-                                                      color: Colors.white,
-                                                      fontSize: 14,
-                                                      fontWeight: FontWeight.w600,
-                                                    ),
-                                                  ),
-                                                Text(
-                                                  StoreDisplaySettings.formatClock(_now),
-                                                  textDirection: TextDirection.ltr,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ],
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600,
                                             ),
                                           ),
                                       ],
