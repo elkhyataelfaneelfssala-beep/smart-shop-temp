@@ -9,7 +9,11 @@ import '../lib/main.dart';
 
 Widget _app() => const SmartShopDisplayApp();
 
-Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
+Future<void> _scrollUntilVisible(
+  WidgetTester tester,
+  Finder finder, {
+  double scrollDelta = 300,
+}) async {
   final dashboardList = find.descendant(
     of: find.byType(ListView),
     matching: find.byType(Scrollable),
@@ -17,7 +21,7 @@ Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
   expect(dashboardList, findsOneWidget);
   await tester.scrollUntilVisible(
     finder,
-    300,
+    scrollDelta,
     scrollable: dashboardList,
   );
   await tester.pumpAndSettle();
@@ -60,7 +64,11 @@ void main() {
     expect(find.textContaining('149.00 MAD'), findsOneWidget);
     expect(find.textContaining('Avant remise 180.00'), findsOneWidget);
 
-    await _scrollUntilVisible(tester, find.text('English'));
+    await _scrollUntilVisible(
+      tester,
+      find.text('English'),
+      scrollDelta: -300,
+    );
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
     expect(find.text('App language'), findsOneWidget);
