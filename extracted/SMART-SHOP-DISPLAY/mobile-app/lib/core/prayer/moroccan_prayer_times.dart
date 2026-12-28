@@ -60,10 +60,49 @@ class MoroccanPrayerTimes {
   static bool _initialized = false;
   static timezone.Location? _location;
 
+  /// Morocco's legal change effective 20 September 2026 removed the seasonal
+  /// UTC+01:00 period. The bundled timezone package currently ships IANA
+  /// 2025c, whose future rules predate that change. Preserve historical IANA
+  /// transitions, then replace all later predictions with the currently
+  /// enacted GMT+00:00 rule. When the bundled IANA database is refreshed to a
+  /// release containing this change, this compatibility transition can be
+  /// removed and the unmodified IANA location used again.
+  static timezone.Location _withCurrentMoroccoLaw(
+    timezone.Location databaseLocation,
+  ) {
+    final effectiveAt =
+        DateTime.utc(2026, 9, 20).millisecondsSinceEpoch;
+    final zones = [...databaseLocation.zones];
+    final utcZoneIndex = zones.length;
+    zones.add(const timezone.TimeZone(
+      Duration.zero,
+      isDst: false,
+      abbreviation: 'GMT',
+    ));
+
+    final transitions = <int>[];
+    final transitionZones = <int>[];
+    for (var i = 0; i < databaseLocation.transitionAt.length; i++) {
+      final instant = databaseLocation.transitionAt[i];
+      if (instant >= effectiveAt) break;
+      transitions.add(instant);
+      transitionZones.add(databaseLocation.transitionZone[i]);
+    }
+    transitions.add(effectiveAt);
+    transitionZones.add(utcZoneIndex);
+
+    return timezone.Location(
+      timezoneId,
+      transitions,
+      transitionZones,
+      zones,
+    );
+  }
+
   static timezone.Location get _casablanca {
     if (!_initialized) {
       timezone_data.initializeTimeZones();
-      _location = timezone.getLocation(timezoneId);
+      _location = _withCurrentMoroccoLaw(timezone.getLocation(timezoneId));
       _initialized = true;
     }
     return _location!;
