@@ -115,6 +115,8 @@ void main() {
       ),
     );
 
+    await tester.tap(find.text('العرض'));
+    await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('استيراد صور للعرض'));
     expect(find.text('استيراد صور للعرض'), findsOneWidget);
     await tester.tap(find.text('استيراد صور للعرض'));
@@ -147,6 +149,8 @@ void main() {
       ),
     );
 
+    await tester.tap(find.text('العرض'));
+    await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('استيراد صور للعرض'));
     await tester.tap(find.text('استيراد صور للعرض'));
     await tester.pump();
@@ -165,6 +169,8 @@ void main() {
       ),
     );
 
+    await tester.tap(find.text('العرض'));
+    await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('تشغيل قائمة العرض النشطة'));
     expect(find.text('تشغيل قائمة العرض النشطة'), findsOneWidget);
   });
@@ -189,6 +195,8 @@ void main() {
       ),
     );
 
+    await tester.tap(find.text('العرض'));
+    await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('تشغيل قائمة العرض النشطة'));
     await tester.tap(find.text('تشغيل قائمة العرض النشطة'));
     await tester.pumpAndSettle();
@@ -205,6 +213,8 @@ void main() {
       ),
     );
 
+    await tester.tap(find.text('العرض'));
+    await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('تشغيل قائمة العرض النشطة'));
     await tester.tap(find.text('تشغيل قائمة العرض النشطة'));
     await tester.pump();
@@ -222,6 +232,8 @@ void main() {
       ),
     );
 
+    await tester.tap(find.text('العرض'));
+    await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('تشغيل قائمة العرض النشطة'));
     await tester.tap(find.text('تشغيل قائمة العرض النشطة'));
     await tester.pump();
@@ -242,6 +254,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('قميص رجالي'));
     await tester.tap(find.text('قميص رجالي'));
     await tester.pumpAndSettle();
@@ -273,6 +287,8 @@ void main() {
             _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنتجات'));
     await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('قميص رجالي'));
     await tester.tap(find.text('قميص رجالي'));
@@ -309,6 +325,8 @@ void main() {
             _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنتجات'));
     await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('قميص رجالي'));
     await tester.tap(find.text('قميص رجالي'));
@@ -349,6 +367,8 @@ void main() {
             _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنتجات'));
     await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('قميص رجالي'));
     await tester.tap(find.text('قميص رجالي'));
