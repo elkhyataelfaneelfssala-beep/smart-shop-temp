@@ -95,6 +95,8 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_dashboard());
     await tester.pumpAndSettle();
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('إعدادات عرض المحل'),
       300,
@@ -111,6 +113,8 @@ void main() {
     await tester.pump();
     await tester.pumpWidget(_dashboard());
     await tester.pumpAndSettle();
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('إعدادات عرض المحل'),
       300,
@@ -125,6 +129,8 @@ void main() {
   testWidgets('dashboard persists independent hide switches',
       (tester) async {
     await tester.pumpWidget(_dashboard());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('إعدادات عرض المحل'),
