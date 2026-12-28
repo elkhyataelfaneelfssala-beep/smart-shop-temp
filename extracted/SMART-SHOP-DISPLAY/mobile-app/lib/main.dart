@@ -757,15 +757,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
       key: const PageStorageKey('home-section'),
       padding: const EdgeInsets.all(16),
       children: [
-        _sectionCard(Row(
-          children: [
-            if (_storeSettings.showStoreLogo && _storeSettings.storeLogoPath != null && _storeSettings.storeLogoPath!.isNotEmpty)
-              Padding(padding: const EdgeInsetsDirectional.only(end: 12), child: _logoPreview(size: 68)),
-            Expanded(child: Text(
-              _storeSettings.showStoreName && _storeSettings.storeName.trim().isNotEmpty ? _storeSettings.storeName : t.get('store'),
-              style: Theme.of(context).textTheme.headlineSmall,
-            )),
-          ],
+        if ((_storeSettings.showStoreLogo && (_storeSettings.storeLogoPath?.isNotEmpty ?? false)) ||
+            (_storeSettings.showStoreName && _storeSettings.storeName.trim().isNotEmpty))
+          _sectionCard(Row(
+            children: [
+              if (_storeSettings.showStoreLogo && (_storeSettings.storeLogoPath?.isNotEmpty ?? false))
+                Padding(padding: const EdgeInsetsDirectional.only(end: 12), child: _logoPreview(size: 68)),
+              if (_storeSettings.showStoreName && _storeSettings.storeName.trim().isNotEmpty)
+                Expanded(child: Text(
+                  _storeSettings.storeName,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                )),
+            ],
+          )),
+        _sectionCard(ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.storefront),
+          title: Text(t.get('store')),
+          subtitle: Text(t.get('localDemo')),
+        )),
+        _sectionCard(ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.tv),
+          title: Text(t.get('screens')),
+          subtitle: Text(t.get('noPairedScreen')),
         )),
         _sectionCard(Row(
           children: [
@@ -946,7 +961,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Text(t.get('storeLogo'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
           Row(children: [
-            if (_storeSettings.showStoreLogo && _storeSettings.storeLogoPath != null) _logoPreview(size: 84),
+            if (_storeSettings.storeLogoPath != null && _storeSettings.storeLogoPath!.isNotEmpty) _logoPreview(size: 84),
             const SizedBox(width: 12),
             Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
