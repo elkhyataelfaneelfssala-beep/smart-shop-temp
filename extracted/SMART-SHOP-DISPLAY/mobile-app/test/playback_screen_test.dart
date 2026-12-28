@@ -259,6 +259,75 @@ void main() {
       );
     });
 
+    testWidgets('groups clock with weather city and respects visibility settings',
+        (tester) async {
+      final weather = WeatherSnapshot(
+        cityId: 'rabat',
+        cityName: 'rabat',
+        temperatureC: 13,
+        symbolCode: 'cloudy',
+        updatedAt: DateTime(2026, 12, 28, 10),
+      );
+
+      Future<void> pumpDisplay({
+        required bool showClock,
+        required bool showWeather,
+      }) async {
+        await tester.pumpWidget(MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: PlaybackScreen(
+            items: [_item('clock-weather', durationMs: null)],
+            baseDirectory: '/unused',
+            storeSettings: StoreDisplaySettings(
+              showStoreName: false,
+              showClock: showClock,
+              showPrayerTimes: false,
+            ),
+            weatherSnapshot: weather,
+            showWeather: showWeather,
+            itemBuilder: (item, onFinished) =>
+                const ColoredBox(color: Colors.black),
+          ),
+        ));
+        await tester.pump();
+      }
+
+      await pumpDisplay(showClock: true, showWeather: true);
+      final city = find.text('الرباط');
+      final temperature = find.text('13°C');
+      final clock = find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            RegExp(r'^\\d{2}:\\d{2}$').hasMatch(widget.data ?? ''),
+      );
+      expect(city, findsOneWidget);
+      expect(temperature, findsOneWidget);
+      expect(clock, findsOneWidget);
+      final weatherClockRow = find.ancestor(
+        of: city,
+        matching: find.byType(Row),
+      ).first;
+      expect(find.descendant(of: weatherClockRow, matching: temperature),
+          findsOneWidget);
+      expect(find.descendant(of: weatherClockRow, matching: clock),
+          findsOneWidget);
+      expect(find.textContaining('MET Norway'), findsOneWidget);
+
+      await pumpDisplay(showClock: false, showWeather: true);
+      expect(find.text('الرباط'), findsOneWidget);
+      expect(find.text('13°C'), findsOneWidget);
+      expect(clock, findsNothing);
+      expect(find.text(' · '), findsNothing);
+
+      await pumpDisplay(showClock: true, showWeather: false);
+      expect(clock, findsOneWidget);
+      expect(find.text('الرباط'), findsNothing);
+      expect(find.text('13°C'), findsNothing);
+      expect(find.textContaining('MET Norway'), findsNothing);
+    });
+
     testWidgets('exit button starts hidden, appears on tap, and pops playback',
         (tester) async {
       await tester.pumpWidget(
