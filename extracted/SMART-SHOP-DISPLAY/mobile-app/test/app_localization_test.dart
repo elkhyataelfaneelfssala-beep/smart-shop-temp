@@ -10,10 +10,15 @@ import '../lib/main.dart';
 Widget _app() => const SmartShopDisplayApp();
 
 Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
+  final dashboardList = find.descendant(
+    of: find.byType(ListView),
+    matching: find.byType(Scrollable),
+  );
+  expect(dashboardList, findsOneWidget);
   await tester.scrollUntilVisible(
     finder,
     300,
-    scrollable: find.byType(Scrollable).first,
+    scrollable: dashboardList,
   );
   await tester.pumpAndSettle();
 }
