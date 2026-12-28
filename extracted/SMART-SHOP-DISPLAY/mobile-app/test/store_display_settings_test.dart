@@ -48,6 +48,38 @@ void main() {
     expect(restored.showPrayerTimes, isTrue);
   });
 
+  test('persists and restores logo path and independent visibility', () async {
+    final preferences = await SharedPreferences.getInstance();
+    const saved = StoreDisplaySettings(
+      storeName: 'متجر النور',
+      storeLogoPath: '/private/store_logo/logo.image',
+      showStoreLogo: false,
+    );
+
+    expect(await saved.save(preferences), isTrue);
+    final restored = await StoreDisplaySettings.load(preferences);
+
+    expect(restored.storeLogoPath, '/private/store_logo/logo.image');
+    expect(restored.showStoreLogo, isFalse);
+    expect(restored.storeName, 'متجر النور');
+  });
+
+  test('clearing logo removes its persisted path without changing visibility', () async {
+    final preferences = await SharedPreferences.getInstance();
+    const original = StoreDisplaySettings(
+      storeLogoPath: '/private/store_logo/logo.image',
+      showStoreLogo: false,
+    );
+    expect(await original.save(preferences), isTrue);
+
+    final cleared = original.copyWith(clearStoreLogo: true);
+    expect(await cleared.save(preferences), isTrue);
+    final restored = await StoreDisplaySettings.load(preferences);
+
+    expect(restored.storeLogoPath, isNull);
+    expect(restored.showStoreLogo, isFalse);
+  });
+
   test('formats local device time as 24-hour HH:mm', () {
     expect(
       StoreDisplaySettings.formatClock(DateTime(2026, 12, 28, 7, 5)),
