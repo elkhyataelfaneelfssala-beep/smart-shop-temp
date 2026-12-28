@@ -1078,7 +1078,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         selectedIndex: _selectedSection,
         onDestinationSelected: (index) => setState(() => _selectedSection = index),
         destinations: List.generate(4, (index) => NavigationDestination(
-          key: ValueKey(['navigation-home', 'navigation-display', 'navigation-products', 'navigation-settings'][index]),
           icon: Icon(icons[index]),
           selectedIcon: Icon([Icons.home, Icons.tv, Icons.inventory_2, Icons.settings][index]),
           label: labels[index],
