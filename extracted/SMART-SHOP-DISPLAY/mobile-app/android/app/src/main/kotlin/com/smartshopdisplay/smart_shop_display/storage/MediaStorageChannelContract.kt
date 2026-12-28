@@ -24,6 +24,7 @@ object MediaStorageChannelContract {
     const val METHOD_CLOSE_ASSET = "closeAsset"
     const val METHOD_RUN_RECOVERY = "runRecovery"
     const val METHOD_CREATE_AND_ACTIVATE_PLAYLIST = "createAndActivatePlaylist"
+    const val METHOD_GET_ACTIVE_PLAYLIST = "getActivePlaylist"
 
     const val KEY_PROTOCOL_VERSION = "protocolVersion"
     const val KEY_OWNER_NAMESPACE = "ownerNamespace"
@@ -94,6 +95,7 @@ object MediaStorageChannelContract {
         METHOD_COMMIT_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_WRITE_HANDLE, KEY_ASSET),
         METHOD_REMOVE_STAGING to setOf(KEY_PROTOCOL_VERSION, KEY_WRITE_HANDLE),
         METHOD_LIST_ASSETS to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID),
+        METHOD_GET_ACTIVE_PLAYLIST to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID, KEY_SCREEN_ID),
         METHOD_RESOLVE_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID, KEY_ASSET_ID),
         METHOD_DELETE_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID, KEY_ASSET_ID),
         METHOD_OPEN_ASSET to setOf(KEY_PROTOCOL_VERSION, KEY_OWNER_ID, KEY_ASSET_ID),
@@ -106,6 +108,19 @@ object MediaStorageChannelContract {
         ),
     )
 
+
+    /** Exact top-level result fields returned when reading the active playlist. */
+    val GET_ACTIVE_PLAYLIST_RESULT_KEYS: Set<String> = setOf(
+        KEY_OWNER_ID, KEY_SCREEN_ID, KEY_PLAYLIST_ID, KEY_REVISION,
+        KEY_MANIFEST_SHA256, KEY_PLAYLIST_STATE, KEY_GENERATED_AT, KEY_EXPIRES_AT,
+        "createdAt", KEY_ACTIVATED_AT, KEY_PLAYLIST_ITEMS
+    )
+
+    /** Exact fields returned for each active playlist item with its resolved asset. */
+    val ACTIVE_PLAYLIST_ITEM_RESULT_KEYS: Set<String> = setOf(
+        KEY_ASSET_ID, KEY_POSITION, KEY_IS_REQUIRED, KEY_DURATION_OVERRIDE_MS,
+        KEY_MIME_TYPE, "filePath", KEY_PLAYLIST_STATE
+    )
 
     /** Exact top-level result fields returned after atomic playlist activation. */
     val CREATE_AND_ACTIVATE_PLAYLIST_RESULT_KEYS: Set<String> = setOf(
