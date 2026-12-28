@@ -36,6 +36,7 @@ void main() {
       storeName: 'متجر النور',
       showStoreName: false,
       showClock: true,
+      showPrayerTimes: true,
     );
 
     expect(await saved.save(preferences), isTrue);
@@ -44,6 +45,7 @@ void main() {
     expect(restored.storeName, 'متجر النور');
     expect(restored.showStoreName, isFalse);
     expect(restored.showClock, isTrue);
+    expect(restored.showPrayerTimes, isTrue);
   });
 
   test('formats local device time as 24-hour HH:mm', () {
