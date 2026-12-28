@@ -71,11 +71,11 @@ class MoroccanPrayerTimes {
     timezone.Location databaseLocation,
   ) {
     final effectiveAt =
-        DateTime.utc(2026, 9, 20).millisecondsSinceEpoch;
+        DateTime.utc(2026, 9, 20).millisecondsSinceEpoch ~/ 1000;
     final zones = [...databaseLocation.zones];
     final utcZoneIndex = zones.length;
     zones.add(const timezone.TimeZone(
-      Duration.zero,
+      0,
       isDst: false,
       abbreviation: 'GMT',
     ));
@@ -128,7 +128,7 @@ class MoroccanPrayerTimes {
       localDate.day,
     );
     final parameters = adhan.CalculationMethodParameters.morocco()
-      ..madhab = adhan.Madhab.shafi;
+      ..madhab = adhan.Madhab.maliki;
     final calculated = adhan.PrayerTimes(
       coordinates: adhan.Coordinates(city.latitude, city.longitude),
       date: civilDate,
