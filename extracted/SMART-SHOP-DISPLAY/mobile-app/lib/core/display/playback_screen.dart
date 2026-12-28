@@ -9,6 +9,7 @@ import 'store_display_settings.dart';
 import '../localization/app_translations.dart';
 import 'playback_plan.dart';
 import '../weather/weather_models.dart';
+import '../prayer/moroccan_prayer_times.dart';
 
 /// Renders a cyclic, full-screen image/video playback plan.
 class PlaybackScreen extends StatefulWidget {
@@ -20,6 +21,7 @@ class PlaybackScreen extends StatefulWidget {
     this.storeSettings = const StoreDisplaySettings(),
     this.weatherSnapshot,
     this.showWeather = true,
+    this.prayerCity,
   });
 
   final Iterable<PlaybackPlanItem> items;
@@ -33,6 +35,7 @@ class PlaybackScreen extends StatefulWidget {
   final StoreDisplaySettings storeSettings;
   final WeatherSnapshot? weatherSnapshot;
   final bool showWeather;
+  final MoroccanCity? prayerCity;
 
   @override
   State<PlaybackScreen> createState() => _PlaybackScreenState();
@@ -56,7 +59,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     super.initState();
     _playbackController = PlaybackController(widget.items);
     _activateCurrentItem();
-    if (widget.storeSettings.showClock) {
+    if (widget.storeSettings.showClock || widget.storeSettings.showPrayerTimes) {
       _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
         if (mounted) setState(() => _now = DateTime.now());
       });
@@ -209,13 +212,27 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     return 'weatherClear';
   }
 
+  String _prayerTranslationKey(MoroccanPrayer prayer) => switch (prayer) {
+        MoroccanPrayer.fajr => 'prayerFajr',
+        MoroccanPrayer.sunrise => 'prayerSunrise',
+        MoroccanPrayer.dhuhr => 'prayerDhuhr',
+        MoroccanPrayer.asr => 'prayerAsr',
+        MoroccanPrayer.maghrib => 'prayerMaghrib',
+        MoroccanPrayer.isha => 'prayerIsha',
+      };
+
   Widget _storeOverlay() {
     final settings = widget.storeSettings;
     final showName =
         settings.showStoreName && settings.storeName.trim().isNotEmpty;
     final showClock = settings.showClock;
     final weather = widget.showWeather ? widget.weatherSnapshot : null;
-    if (!showName && !showClock && weather == null) {
+    final showPrayer = settings.showPrayerTimes && widget.prayerCity != null;
+    final prayerCity = widget.prayerCity;
+    final nextPrayer = showPrayer
+        ? MoroccanPrayerTimes.nextPrayer(prayerCity!, _now)
+        : null;
+    if (!showName && !showClock && weather == null && !showPrayer) {
       return const SizedBox.shrink();
     }
 
@@ -224,14 +241,14 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         if (showName)
           Positioned(
             top: 0,
-            left: 0,
-            right: 0,
+            left: 12,
+            right: 104,
             child: SafeArea(
               child: IgnorePointer(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(76, 12, 76, 0),
+                  padding: const EdgeInsets.only(top: 12),
                   child: Align(
-                    alignment: Alignment.topCenter,
+                    alignment: Alignment.topLeft,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.42),
@@ -258,7 +275,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
               ),
             ),
           ),
-        if (weather != null || showClock)
+        if (weather != null || showClock || showPrayer)
           Positioned(
             left: 12,
             right: 12,
@@ -272,83 +289,126 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      if (weather != null)
-                        Flexible(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.48),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Wrap(
-                                    spacing: 6,
-                                    children: [
-                                      Text(
-                                        AppTranslations.of(context).get(
-                                          MoroccanCity.byId(weather.cityId)
-                                                  ?.nameKey ??
-                                              'weatherCityCasablanca',
+                      Expanded(
+                        flex: 3,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: weather == null
+                              ? const SizedBox.shrink()
+                              : DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.48),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 8,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Wrap(
+                                          spacing: 6,
+                                          children: [
+                                            Text(
+                                              AppTranslations.of(context).get(
+                                                MoroccanCity.byId(weather.cityId)
+                                                        ?.nameKey ??
+                                                    'weatherCityCasablanca',
+                                              ),
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            Directionality(
+                                              textDirection: TextDirection.ltr,
+                                              child: Text(
+                                                '${weather.temperatureC.round()}°C',
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      Directionality(
-                                        textDirection: TextDirection.ltr,
-                                        child: Text(
-                                          '${weather.temperatureC.round()}°C',
+                                        Text(
+                                          '${AppTranslations.of(context).get(_weatherDescriptionKey(weather.symbolCode))}  ·  MET Norway',
                                           style: const TextStyle(
                                             color: Colors.white,
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
+                                            fontSize: 11,
                                           ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                  Text(
-                                    '${AppTranslations.of(context).get(_weatherDescriptionKey(weather.symbolCode))}  ·  MET Norway',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
+                                      ],
                                     ),
                                   ),
-                                ],
+                                ),
+                        ),
+                      ),
+                      if (showPrayer)
+                        Expanded(
+                          flex: 4,
+                          child: Center(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.58),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
+                                child: Text(
+                                  '${AppTranslations.of(context).get('nextPrayer')}: '
+                                  '${AppTranslations.of(context).get(_prayerTranslationKey(nextPrayer!.prayer))} · '
+                                  '${nextPrayer.formattedTime}',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
+                        )
+                      else
+                        const Spacer(flex: 4),
+                      Expanded(
+                        flex: 2,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: showClock
+                              ? DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.48),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 8,
+                                    ),
+                                    child: Text(
+                                      StoreDisplaySettings.formatClock(_now),
+                                      textDirection: TextDirection.ltr,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
                         ),
-                      if (showClock)
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.48),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            child: Text(
-                              StoreDisplaySettings.formatClock(_now),
-                              textDirection: TextDirection.ltr,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ),
-                        ),
+                      ),
                     ],
                   ),
                 ),
