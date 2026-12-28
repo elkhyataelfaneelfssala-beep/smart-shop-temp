@@ -14,10 +14,12 @@ Future<void> _scrollUntilVisible(
   Finder finder, {
   double scrollDelta = 300,
 }) async {
+  final productsSection = find.byKey(const PageStorageKey('products-section'));
   final dashboardList = find.descendant(
-    of: find.byType(ListView),
+    of: productsSection,
     matching: find.byType(Scrollable),
   ).first;
+  expect(productsSection, findsOneWidget);
   expect(dashboardList, findsOneWidget);
   await tester.scrollUntilVisible(
     finder,
