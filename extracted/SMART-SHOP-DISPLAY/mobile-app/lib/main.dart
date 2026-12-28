@@ -695,11 +695,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
         await _logoStorage.deleteLogo(newPath);
         rethrow;
       }
+      if (oldPath != null && oldPath != newPath) {
+        try {
+          await _logoStorage.deleteLogo(oldPath);
+        } catch (_) {
+          final rollback = updated.copyWith(storeLogoPath: oldPath);
+          final preferences = await SharedPreferences.getInstance();
+          await rollback.save(preferences);
+          await _logoStorage.deleteLogo(newPath);
+          throw StateError('Previous logo cleanup failed');
+        }
+      }
       if (!mounted) return;
       setState(() => _storeSettings = updated);
-      if (oldPath != null && oldPath != newPath) {
-        try { await _logoStorage.deleteLogo(oldPath); } catch (_) {}
-      }
     } catch (_) {
       if (mounted) {
         _showStoreSettingsMessage(AppTranslations.of(context).get('logoOperationFailed'));
@@ -713,9 +721,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     try {
       final preferences = await SharedPreferences.getInstance();
       if (!await updated.save(preferences)) throw StateError('Logo preference save failed');
+      try {
+        await _logoStorage.deleteLogo(oldPath);
+      } catch (_) {
+        await _storeSettings.save(preferences);
+        throw StateError('Logo deletion failed');
+      }
       if (!mounted) return;
       setState(() => _storeSettings = updated);
-      try { await _logoStorage.deleteLogo(oldPath); } catch (_) {}
     } catch (_) {
       if (mounted) {
         _showStoreSettingsMessage(AppTranslations.of(context).get('logoOperationFailed'));
