@@ -24,6 +24,7 @@ void main() {
         'commitAsset',
         'removeStaging',
         'listAssets',
+        'getActivePlaylist',
         'resolveAsset',
         'deleteAsset',
         'openAsset',
@@ -63,6 +64,10 @@ void main() {
       },
     );
     expect(MediaStorageChannelContract.methodArguments['listAssets'], {'protocolVersion', 'ownerId'});
+    expect(
+      MediaStorageChannelContract.methodArguments['getActivePlaylist'],
+      {'protocolVersion', 'ownerId', 'screenId'},
+    );
     expect(MediaStorageChannelContract.methodArguments['resolveAsset'], {'protocolVersion', 'ownerId', 'assetId'});
     expect(MediaStorageChannelContract.methodArguments['deleteAsset'], {'protocolVersion', 'ownerId', 'assetId'});
     expect(MediaStorageChannelContract.methodArguments['openAsset'], {'protocolVersion', 'ownerId', 'assetId'});
