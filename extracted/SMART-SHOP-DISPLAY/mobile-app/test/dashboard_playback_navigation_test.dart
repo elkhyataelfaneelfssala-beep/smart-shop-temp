@@ -294,6 +294,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _scrollUntilVisible(tester, find.text('منتج محفوظ'));
 
     expect(find.text('منتج محفوظ'), findsOneWidget);
     expect(find.textContaining('250.00 MAD'), findsOneWidget);
