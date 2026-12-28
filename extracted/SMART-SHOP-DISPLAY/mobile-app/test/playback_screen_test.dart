@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_shop_display/core/display/playback_plan.dart';
 import 'package:smart_shop_display/core/display/playback_screen.dart';
@@ -21,6 +22,9 @@ Widget _screen(
   Map<String, VoidCallback>? finishCallbacks,
 }) {
   return MaterialApp(
+    locale: const Locale('ar'),
+    supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     home: PlaybackScreen(
       items: items,
       baseDirectory: '/unused/injected/base',
