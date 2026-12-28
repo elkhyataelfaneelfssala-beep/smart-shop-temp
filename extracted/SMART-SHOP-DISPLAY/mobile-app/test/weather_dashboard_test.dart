@@ -29,7 +29,7 @@ void main() {
       )),
     ));
     expect(find.text('Météo'), findsOneWidget);
-    expect(find.textContaining('Rabat', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Rabat', findRichText: true), findsNWidgets(2));
     expect(find.textContaining('18°C', findRichText: true), findsOneWidget);
     await tester.tap(find.text('Actualiser la météo'));
     expect(refreshes, 1);
