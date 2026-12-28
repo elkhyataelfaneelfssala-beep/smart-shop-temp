@@ -136,17 +136,17 @@ class _EditProductDialogState extends State<_EditProductDialog> {
       children: [
         TextField(
           controller: _nameController,
-          decoration: const InputDecoration(labelText: t.get('productName')),
+          decoration: InputDecoration(labelText: t.get('productName')),
         ),
         TextField(
           controller: _priceController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: t.get('priceBefore')),
+          decoration: InputDecoration(labelText: t.get('priceBefore')),
         ),
         TextField(
           controller: _promoPriceController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: t.get('priceAfterOptional'),
           ),
         ),
@@ -639,5 +639,4 @@ class _DashboardScreenState extends State<DashboardScreen> {
       onSelected: isSelected ? null : (_) => widget.onLocaleChanged?.call(choice),
     );
   }
-}
 }
