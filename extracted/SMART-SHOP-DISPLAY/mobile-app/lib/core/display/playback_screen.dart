@@ -32,11 +32,13 @@ class PlaybackScreen extends StatefulWidget {
 class _PlaybackScreenState extends State<PlaybackScreen> {
   late final PlaybackController _playbackController;
   Timer? _itemTimer;
+  Timer? _exitControlsTimer;
   VideoPlayerController? _videoController;
   VoidCallback? _videoListener;
   PlaybackPlanItem? _activeItem;
   int _itemGeneration = 0;
   bool _transitionStarted = false;
+  bool _showExitButton = false;
 
   @override
   void initState() {
@@ -159,11 +161,74 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     }
   }
 
+  void _toggleExitButton() {
+    _exitControlsTimer?.cancel();
+    _exitControlsTimer = null;
+
+    if (_showExitButton) {
+      setState(() => _showExitButton = false);
+      return;
+    }
+
+    setState(() => _showExitButton = true);
+    _exitControlsTimer = Timer(const Duration(seconds: 3), () {
+      if (!mounted) return;
+      setState(() => _showExitButton = false);
+      _exitControlsTimer = null;
+    });
+  }
+
+  void _exitPlayback() {
+    _exitControlsTimer?.cancel();
+    _exitControlsTimer = null;
+    Navigator.pop(context);
+  }
+
+  Widget _scaffoldWithExitControls(Widget content) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _toggleExitButton,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            content,
+            if (_showExitButton)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: TextButton.icon(
+                      onPressed: _exitPlayback,
+                      icon: const Icon(Icons.close, color: Colors.white),
+                      label: const Text(
+                        'خروج',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                      style: TextButton.styleFrom(
+                        backgroundColor: Colors.black87,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _itemGeneration++;
     _itemTimer?.cancel();
     _itemTimer = null;
+    _exitControlsTimer?.cancel();
+    _exitControlsTimer = null;
     _disposeVideoController();
     super.dispose();
   }
@@ -186,21 +251,19 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
 
     final builder = widget.itemBuilder;
     if (builder != null) {
-      return Scaffold(
-        backgroundColor: Colors.black,
-        body: SizedBox.expand(
+      return _scaffoldWithExitControls(
+        SizedBox.expand(
           child: builder(item, () => _finishCurrentItem(_itemGeneration)),
         ),
       );
     }
 
     if (item.mediaType == PlaybackMediaType.image) {
-      return Scaffold(
-        backgroundColor: Colors.black,
-        body: SizedBox.expand(
+      return _scaffoldWithExitControls(
+        SizedBox.expand(
           child: Image.file(
             _fileFor(item),
-            fit: BoxFit.cover,
+            fit: BoxFit.contain,
             errorBuilder: (context, error, stackTrace) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 _finishCurrentItem(_itemGeneration);
@@ -216,9 +279,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     final isReady = videoController != null &&
         videoController.value.isInitialized &&
         !videoController.value.hasError;
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: SizedBox.expand(
+    return _scaffoldWithExitControls(
+      SizedBox.expand(
         child: isReady
             ? Center(
                 child: AspectRatio(
