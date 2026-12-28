@@ -225,6 +225,19 @@ class MediaStorageService {
   Future<ResolvedMediaAsset> resolveAsset(String ownerId, String assetId) =>
       _port.resolveAsset(ownerId, assetId);
 
+  Future<MediaActivePlaylist?> getActivePlaylist({
+    required String ownerId,
+    required String screenId,
+  }) {
+    if (ownerId.trim().isEmpty) {
+      throw ArgumentError.value(ownerId, 'ownerId', 'Must not be empty.');
+    }
+    if (screenId.trim().isEmpty) {
+      throw ArgumentError.value(screenId, 'screenId', 'Must not be empty.');
+    }
+    return _port.getActivePlaylist(ownerId: ownerId, screenId: screenId);
+  }
+
   Future<MediaReadHandle> openAsset(String ownerId, String assetId) =>
       _port.openAsset(ownerId, assetId);
 
