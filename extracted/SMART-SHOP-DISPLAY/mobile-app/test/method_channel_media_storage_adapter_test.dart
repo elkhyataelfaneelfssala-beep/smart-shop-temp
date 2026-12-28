@@ -1064,4 +1064,90 @@ void main() {
     });
   });
 
+
+  group('createAndActivatePlaylist', () {
+    const ownerId = 'owner-1';
+    const screenId = 'screen-1';
+    const playlistId = 'playlist-1';
+    const revision = 7;
+    const manifestSha256 =
+        'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+    const generatedAt = '2026-12-26T08:00:00Z';
+    const createdAt = '2026-12-26T08:01:00Z';
+    const activatedAt = '2026-12-26T08:02:00Z';
+
+    Map<String, Object?> responseWithDuration(Object? duration) {
+      return <String, Object?>{
+        MediaStorageChannelContract.ownerIdKey: ownerId,
+        MediaStorageChannelContract.screenIdKey: screenId,
+        MediaStorageChannelContract.playlistIdKey: playlistId,
+        MediaStorageChannelContract.revisionKey: revision,
+        MediaStorageChannelContract.manifestSha256Key: manifestSha256,
+        MediaStorageChannelContract.stateKey: 'ACTIVE',
+        MediaStorageChannelContract.generatedAtKey: generatedAt,
+        MediaStorageChannelContract.expiresAtKey: null,
+        MediaStorageChannelContract.createdAtKey: createdAt,
+        MediaStorageChannelContract.activatedAtKey: activatedAt,
+        MediaStorageChannelContract.itemsKey: <Map<String, Object?>>[
+          <String, Object?>{
+            MediaStorageChannelContract.assetIdKey: 'asset-image',
+            MediaStorageChannelContract.positionKey: 0,
+            MediaStorageChannelContract.isRequiredKey: true,
+            MediaStorageChannelContract.durationOverrideMsKey: duration,
+          },
+        ],
+      };
+    }
+
+    Future<MediaActivatedPlaylist> activate() {
+      return adapter.createAndActivatePlaylist(
+        ownerId: ownerId,
+        screenId: screenId,
+        playlistId: playlistId,
+        revision: revision,
+        manifestSha256: manifestSha256,
+        generatedAt: DateTime.utc(2026, 12, 26, 8),
+        items: const <MediaPlaylistItem>[
+          MediaPlaylistItem(
+            assetId: 'asset-image',
+            position: 0,
+            isRequired: true,
+          ),
+        ],
+      );
+    }
+
+    test('accepts null duration in the successful activation response', () async {
+      setResponse((call) async {
+        expect(call.method,
+            MediaStorageChannelContract.createAndActivatePlaylist);
+        return responseWithDuration(null);
+      });
+
+      final result = await activate();
+
+      expect(result.state, 'ACTIVE');
+      expect(result.items, hasLength(1));
+      expect(result.items.single.assetId, 'asset-image');
+      expect(result.items.single.durationOverrideMs, isNull);
+    });
+
+    test('still rejects non-numeric and non-positive response durations',
+        () async {
+      for (final invalidDuration in <Object?>['10000', 0, -1]) {
+        setResponse((_) async => responseWithDuration(invalidDuration));
+
+        await expectLater(
+          activate(),
+          throwsA(isA<MediaStorageException>().having(
+            (error) => error.code,
+            'code',
+            MediaStorageErrorCode.protocolViolation,
+          )),
+          reason: 'durationOverrideMs=$invalidDuration must be rejected',
+        );
+      }
+    });
+  });
+
 }
