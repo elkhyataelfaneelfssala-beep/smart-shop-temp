@@ -415,7 +415,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('حذف المنتج'), findsOneWidget);
     expect(find.textContaining('قميص رجالي'), findsOneWidget);
-    await tester.tap(find.text('حذف المنتج').last);
+    await tester.tap(find.widgetWithText(FilledButton, 'حذف فقط'));
     await tester.pumpAndSettle();
 
     expect(find.text('قميص رجالي'), findsNothing);
