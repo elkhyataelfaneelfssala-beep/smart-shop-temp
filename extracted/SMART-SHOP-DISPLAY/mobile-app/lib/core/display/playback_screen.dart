@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import 'playback_controller.dart';
+import '../localization/app_translations.dart';
 import 'playback_plan.dart';
 
 /// Renders a cyclic, full-screen image/video playback plan.
@@ -204,9 +205,9 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                     child: TextButton.icon(
                       onPressed: _exitPlayback,
                       icon: const Icon(Icons.close, color: Colors.white),
-                      label: const Text(
-                        'خروج',
-                        style: TextStyle(color: Colors.white),
+                      label: Text(
+                        AppTranslations.of(context).get('exit'),
+                        style: const TextStyle(color: Colors.white),
                       ),
                       style: TextButton.styleFrom(
                         backgroundColor: Colors.black87,
@@ -237,13 +238,13 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   Widget build(BuildContext context) {
     final item = _activeItem;
     if (item == null) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: Colors.black,
         body: Center(
           child: Text(
-            'لا توجد قائمة عرض نشطة',
+            AppTranslations.of(context).get('noActivePlaylist'),
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white, fontSize: 22),
+            style: const TextStyle(color: Colors.white, fontSize: 22),
           ),
         ),
       );
