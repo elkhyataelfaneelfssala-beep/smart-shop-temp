@@ -21,6 +21,7 @@ Widget _dashboard() => MaterialApp(
       home: DashboardScreen(
         loadPlayback: (_) async => ActivePlaylistPlaybackResult(
           status: ActivePlaylistPlaybackStatus.noActivePlaylist,
+          items: [],
         ),
       ),
     );
