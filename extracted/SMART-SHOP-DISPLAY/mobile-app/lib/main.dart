@@ -1074,6 +1074,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       appBar: AppBar(title: Text(t.get('appTitle'))),
       body: IndexedStack(index: _selectedSection, children: sections),
       bottomNavigationBar: NavigationBar(
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         selectedIndex: _selectedSection,
         onDestinationSelected: (index) => setState(() => _selectedSection = index),
         destinations: List.generate(4, (index) => NavigationDestination(
