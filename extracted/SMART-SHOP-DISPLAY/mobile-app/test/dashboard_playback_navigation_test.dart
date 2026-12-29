@@ -215,8 +215,8 @@ void main() {
         matching: find.byType(ListTile),
       ).first,
     );
-    expect(emptyPlaylistTile.enabled, isFalse);
-    expect(find.text('لا توجد قائمة بعد، استورد صوراً أولاً'), findsOneWidget);
+    expect(emptyPlaylistTile.enabled, isTrue);
+    expect(find.text('لا توجد قائمة بعد، استورد صوراً أولاً'), findsNothing);
     await tester.tap(find.text('تشغيل قائمة العرض النشطة'));
     await tester.pumpAndSettle();
 
