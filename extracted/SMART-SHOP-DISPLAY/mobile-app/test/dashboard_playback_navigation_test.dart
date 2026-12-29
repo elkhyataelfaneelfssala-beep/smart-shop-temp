@@ -588,4 +588,69 @@ void main() {
     expect(find.text('قميص رجالي'), findsNothing);
   });
 
+
+  Future<void> openCatalogDisplay(WidgetTester tester) async {
+    await tester.pumpWidget(_dashboard(
+      loadPlayback: (_) async =>
+          _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العرض'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عرض منتجاتي'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('catalog display renders a product with its image and price',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      DashboardScreen.productsStorageKey:
+          '[{"name":"حذاء العرض","price":320,"currency":"MAD","promoPrice":275,"imagePaths":["/catalog/shoe.jpg"]}]',
+    });
+    await openCatalogDisplay(tester);
+
+    expect(find.text('حذاء العرض'), findsOneWidget);
+    expect(find.text('275.00 MAD'), findsOneWidget);
+    expect(find.text('قبل التخفيض 320.00 MAD'), findsOneWidget);
+    expect(find.byKey(const ValueKey('/catalog/shoe.jpg')), findsOneWidget);
+  });
+
+  testWidgets('catalog display rotates through all images of a product',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      DashboardScreen.productsStorageKey:
+          '[{"name":"حقيبة متعددة الصور","price":190,"currency":"MAD","imagePaths":["/catalog/bag-front.jpg","/catalog/bag-side.jpg","/catalog/bag-back.jpg"]}]',
+    });
+    await openCatalogDisplay(tester);
+
+    expect(find.byKey(const ValueKey('/catalog/bag-front.jpg')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.byKey(const ValueKey('/catalog/bag-side.jpg')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.byKey(const ValueKey('/catalog/bag-back.jpg')), findsOneWidget);
+  });
+
+  testWidgets('catalog display keeps products without images visible',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      DashboardScreen.productsStorageKey:
+          '[{"name":"منتج بلا صورة","price":85,"currency":"MAD","imagePaths":[]}]',
+    });
+    await openCatalogDisplay(tester);
+
+    expect(find.text('منتج بلا صورة'), findsOneWidget);
+    expect(find.text('85.00 MAD'), findsOneWidget);
+    expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
+  });
+
+  testWidgets('empty product catalog asks the user to add a product',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      DashboardScreen.productsStorageKey: '[]',
+    });
+    await openCatalogDisplay(tester);
+
+    expect(find.text('أضف منتجاً أولاً من قسم المنتجات'), findsOneWidget);
+  });
+
 }
