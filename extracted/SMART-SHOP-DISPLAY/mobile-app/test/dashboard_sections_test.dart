@@ -33,16 +33,14 @@ void main() {
 
     expect(find.text('الرئيسية'), findsOneWidget);
     expect(find.text('العرض'), findsOneWidget);
-    expect(find.text('المنتجات'), findsOneWidget);
     expect(find.text('الإعدادات'), findsOneWidget);
+    expect(find.text('المنتجات'), findsNothing);
 
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    expect(find.text('استيراد صور للعرض'), findsOneWidget);
-
-    await tester.tap(find.text('المنتجات'));
-    await tester.pumpAndSettle();
-    expect(find.text('كتالوج المنتجات'), findsOneWidget);
+    expect(find.text('محتوى العرض'), findsOneWidget);
+    expect(find.text('استيراد صور'), findsOneWidget);
+    expect(find.text('إضافة منتج'), findsOneWidget);
 
     await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
@@ -53,7 +51,7 @@ void main() {
     expect(find.text('تشغيل العرض'), findsOneWidget);
   });
 
-  testWidgets('add product action is only available in products section',
+  testWidgets('add product action is available in the display content section',
       (tester) async {
     await tester.pumpWidget(buildDashboard());
     await tester.pumpAndSettle();
@@ -61,11 +59,9 @@ void main() {
     expect(find.byType(FloatingActionButton), findsNothing);
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    expect(find.byType(FloatingActionButton), findsNothing);
-
-    await tester.tap(find.text('المنتجات'));
-    await tester.pumpAndSettle();
     expect(find.text('إضافة منتج'), findsOneWidget);
+    expect(find.text('استيراد صور'), findsOneWidget);
+    expect(find.text('المنتجات'), findsNothing);
   });
 
   testWidgets('store name field keeps its entered value when changing sections',
