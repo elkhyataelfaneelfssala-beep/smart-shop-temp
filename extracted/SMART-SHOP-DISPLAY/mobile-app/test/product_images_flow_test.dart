@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -188,4 +189,172 @@ void main() {
     }
     expect(await File(otherProductImage).exists(), isTrue);
   });
+
+  const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
+  const imagePickerChannel = MethodChannel('plugins.flutter.io/image_picker');
+
+  Future<Directory> configureImageTestStorage(WidgetTester tester) async {
+    final directory = await Directory.systemTemp.createTemp('product-flow-');
+    addTearDown(() async {
+      pathProviderChannel.setMockMethodCallHandler(null);
+      imagePickerChannel.setMockMethodCallHandler(null);
+      if (await directory.exists()) await directory.delete(recursive: true);
+    });
+    pathProviderChannel.setMockMethodCallHandler((call) async {
+      if (call.method == 'getApplicationDocumentsDirectory') {
+        return directory.path;
+      }
+      return null;
+    });
+    return directory;
+  }
+
+  Future<File> createPickedImage({required bool valid}) async {
+    final directory = await Directory.systemTemp.createTemp('picked-image-');
+    final file = File('${directory.path}/picked.png');
+    final bytes = valid
+        ? <int>[
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+            0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+            0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+            0x89, 0x00, 0x00, 0x00, 0x0b, 0x49, 0x44, 0x41,
+            0x54, 0x78, 0x9c, 0x63, 0x60, 0x00, 0x02, 0x00,
+            0x00, 0x05, 0x00, 0x01, 0xa5, 0xf6, 0x45, 0x40,
+            0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44,
+            0xae, 0x42, 0x60, 0x82,
+          ]
+        : <int>[0x01, 0x02, 0x03, 0x04];
+    await file.writeAsBytes(bytes);
+    addTearDown(() async {
+      if (await directory.exists()) await directory.delete(recursive: true);
+    });
+    return file;
+  }
+
+  Future<void> configurePicker(File source) async {
+    imagePickerChannel.setMockMethodCallHandler((call) async {
+      if (call.method == 'pickImage') return <String, Object?>{'path': source.path};
+      return null;
+    });
+  }
+
+  Widget buildProductDashboard() => MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: AppTranslations.supportedLocales,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: DashboardScreen(
+          loadPlayback: (_) async => ActivePlaylistPlaybackResult(
+            status: ActivePlaylistPlaybackStatus.noActivePlaylist,
+            items: const [],
+          ),
+        ),
+      );
+
+  testWidgets('cancelling add after choosing an image removes staged copy and saves no product',
+      (tester) async {
+    final documents = await configureImageTestStorage(tester);
+    final source = await createPickedImage(valid: true);
+    await configurePicker(source);
+    await tester.pumpWidget(buildProductDashboard());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إضافة منتج'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إضافة صورة'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(Image), findsOneWidget);
+
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Jacket'), findsNothing);
+    final imageDirectory = Directory('${documents.path}/product_images');
+    expect(await imageDirectory.exists(), isFalse);
+    expect(SharedPreferences.getMockInitialValues(), isEmpty);
+  });
+
+  testWidgets('cancelling edit after replacing images preserves previous image',
+      (tester) async {
+    final documents = await configureImageTestStorage(tester);
+    final source = await createPickedImage(valid: true);
+    await configurePicker(source);
+    final storage = ProductImageStorage(documentsDirectory: () async => documents);
+    final previousPath = await storage.saveImage(Uint8List.fromList(await source.readAsBytes()));
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1': jsonEncode([
+        Product(
+          name: 'Jacket',
+          price: 240,
+          currency: 'MAD',
+          imagePaths: [previousPath],
+        ).toJson(),
+      ]),
+    });
+    await tester.pumpWidget(buildProductDashboard());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jacket'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إضافة صورة'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(Image), findsNWidgets(2));
+
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(await File(previousPath).exists(), isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    final saved = jsonDecode(prefs.getString('smart_shop_display_products_v1')!) as List;
+    expect((saved.single as Map<String, dynamic>)['imagePaths'], [previousPath]);
+    expect(Directory('${documents.path}/product_images').listSync(), hasLength(1));
+  });
+
+  testWidgets('failed image copy keeps prior references and shows translated safe error',
+      (tester) async {
+    final documents = await configureImageTestStorage(tester);
+    final source = await createPickedImage(valid: false);
+    await configurePicker(source);
+    final storage = ProductImageStorage(documentsDirectory: () async => documents);
+    final previousPath = await storage.saveImage(Uint8List.fromList(
+      await createPickedImage(valid: true).then((file) => file.readAsBytes()),
+    ));
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1': jsonEncode([
+        Product(
+          name: 'Jacket',
+          price: 240,
+          currency: 'MAD',
+          imagePaths: [previousPath],
+        ).toJson(),
+      ]),
+    });
+    await tester.pumpWidget(buildProductDashboard());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المنتجات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jacket'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إضافة صورة'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('تعذر تنفيذ عملية الصورة. حاول مرة أخرى.'), findsOneWidget);
+    expect(await File(previousPath).exists(), isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    final saved = jsonDecode(prefs.getString('smart_shop_display_products_v1')!) as List;
+    expect((saved.single as Map<String, dynamic>)['imagePaths'], [previousPath]);
+    expect(Directory('${documents.path}/product_images').listSync(), hasLength(1));
+  });
+
 }
