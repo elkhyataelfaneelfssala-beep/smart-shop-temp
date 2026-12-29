@@ -619,6 +619,18 @@ class MediaMetadataRepository(private val database: MediaCacheDatabase) {
                 throw MediaStorageException(MediaStorageException.Reason.ASSET_IN_USE)
             }
 
+            // Retired playlists are historical metadata, not active references.
+            // Remove their item rows before deleting the asset to satisfy the
+            // playlist_items foreign key while preserving all active/ready guards.
+            db.delete(
+                "playlist_items",
+                """owner_id = ? AND asset_id = ? AND playlist_id IN (
+                    SELECT playlist_id FROM playlists
+                    WHERE owner_id = ? AND state = ?
+                )""",
+                arrayOf(ownerId, assetId, ownerId, PLAYLIST_RETIRED),
+            )
+
             val removedAssetCount = db.delete(
                 "media_assets",
                 "owner_id = ? AND asset_id = ?",
