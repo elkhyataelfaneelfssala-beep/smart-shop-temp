@@ -234,10 +234,17 @@ void main() {
           baseDirectory: '/unused',
           storeSettings: const StoreDisplaySettings(
             showStoreName: false,
-            showClock: false,
+            showClock: true,
             showPrayerTimes: true,
           ),
           prayerCity: city,
+          weatherSnapshot: WeatherSnapshot(
+            cityId: 'rabat',
+            cityName: 'rabat',
+            temperatureC: 12,
+            symbolCode: 'cloudy',
+            updatedAt: DateTime(2026, 12, 28, 10),
+          ),
           now: () => now,
           itemBuilder: (item, onFinished) =>
               const ColoredBox(color: Colors.black),
@@ -248,12 +255,14 @@ void main() {
       final nextPrayerOverlay = find.textContaining(next.formattedTime);
       expect(nextPrayerOverlay, findsOneWidget);
       final overlayCenter = tester.getCenter(nextPrayerOverlay);
+      final weatherCenter = tester.getCenter(find.text('12°C'));
+      final screenCenterX = tester.view.physicalSize.width /
+          tester.view.devicePixelRatio / 2;
       expect(
-        (overlayCenter.dx - tester.view.physicalSize.width /
-                tester.view.devicePixelRatio / 2)
-            .abs(),
-        greaterThan(tester.view.physicalSize.width /
-            tester.view.devicePixelRatio / 2),
+        (overlayCenter.dx - screenCenterX) *
+            (weatherCenter.dx - screenCenterX),
+        lessThan(0),
+        reason: 'Prayer and weather/clock overlays must occupy opposite sides.',
       );
       expect(
         overlayCenter.dy,
