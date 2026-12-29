@@ -1548,7 +1548,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.inventory_2_outlined, color: Theme.of(context).colorScheme.primary),
                     IconButton(
                       tooltip: t.get('deleteProduct'),
                       icon: const Icon(Icons.delete_outline),
