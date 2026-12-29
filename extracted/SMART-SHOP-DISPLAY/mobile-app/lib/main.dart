@@ -1413,6 +1413,97 @@ class _DashboardScreenState extends State<DashboardScreen> {
     child: Padding(padding: const EdgeInsets.all(16), child: child),
   );
 
+  Widget _homeStoreIdentity({required double logoSize}) {
+    final hasLogo = _storeSettings.showStoreLogo &&
+        (_storeSettings.storeLogoPath?.isNotEmpty ?? false);
+    final storeName = _storeSettings.showStoreName
+        ? _storeSettings.storeName.trim()
+        : '';
+    if (!hasLogo && storeName.isEmpty) return const SizedBox.shrink();
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (hasLogo) _logoPreview(size: logoSize),
+        if (hasLogo && storeName.isNotEmpty)
+          const SizedBox(width: 14),
+        if (storeName.isNotEmpty)
+          Flexible(
+            child: Text(
+              storeName,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _homeDisplayPreview(AppTranslations t) {
+    final firstProduct = products.isEmpty ? null : products.first;
+    final imagePath = firstProduct?.mainImagePath;
+    return _sectionCard(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t.get('displayPreview'),
+              style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          Container(
+            constraints: const BoxConstraints(minHeight: 178),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.black,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _homeStoreIdentity(logoSize: 76),
+                if (firstProduct != null) ...[
+                  const SizedBox(height: 14),
+                  if (imagePath != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.file(
+                        File(imagePath),
+                        height: 76,
+                        width: double.infinity,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const SizedBox(height: 76),
+                      ),
+                    ),
+                  Text(
+                    firstProduct.name,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    '149 درهم',
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _homeSection(AppTranslations t) {
     final city = _weatherRepository?.selectedCity ?? MoroccanCity.cities.first;
     final next = MoroccanPrayerTimes.nextPrayer(city, _now);
@@ -1428,31 +1519,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
       key: const PageStorageKey('home-section'),
       padding: const EdgeInsets.all(16),
       children: [
-        if ((_storeSettings.showStoreLogo && (_storeSettings.storeLogoPath?.isNotEmpty ?? false)) ||
-            (_storeSettings.showStoreName && _storeSettings.storeName.trim().isNotEmpty))
-          _sectionCard(Row(
-            children: [
-              if (_storeSettings.showStoreLogo && (_storeSettings.storeLogoPath?.isNotEmpty ?? false))
-                Padding(padding: const EdgeInsetsDirectional.only(end: 12), child: _logoPreview(size: 68)),
-              if (_storeSettings.showStoreName && _storeSettings.storeName.trim().isNotEmpty)
-                Expanded(child: Text(
-                  _storeSettings.storeName,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                )),
-            ],
-          )),
-        _sectionCard(ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.storefront),
-          title: Text(t.get('store')),
-          subtitle: Text(t.get('localDemo')),
-        )),
-        _sectionCard(ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.tv),
-          title: Text(t.get('screens')),
-          subtitle: Text(t.get('noPairedScreen')),
-        )),
+        _sectionCard(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Center(child: _homeStoreIdentity(logoSize: 112)),
+          ),
+        ),
+        _homeDisplayPreview(t),
+        _sectionCard(
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.view_carousel_outlined),
+            title: Text(t.get('displayContent')),
+            subtitle: Text('${products.length}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => setState(() => _selectedSection = 1),
+          ),
+        ),
         if (_storeSettings.showClock)
           _sectionCard(Row(
             children: [
@@ -1489,11 +1572,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
         SizedBox(
           height: 62,
           child: FilledButton.icon(
-            onPressed: _isLoadingPlayback ? null : _startPlayback,
+            onPressed: _isLoadingPlayback ? null : _startUnifiedDisplay,
             icon: _isLoadingPlayback
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.play_arrow),
-            label: Text(t.get('playActivePlaylist'), style: const TextStyle(fontSize: 17)),
+            label: Text(t.get('startUnifiedDisplay'), style: const TextStyle(fontSize: 17)),
           ),
         ),
       ],
