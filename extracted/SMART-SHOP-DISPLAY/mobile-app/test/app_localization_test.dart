@@ -54,7 +54,7 @@ void main() {
         TextDirection.rtl);
     await _scrollUntilVisible(tester, find.text('Produit test'));
     expect(find.text('Produit test'), findsOneWidget);
-    expect(find.textContaining('149.00 MAD'), findsOneWidget);
+    expect(find.text('149 DH'), findsOneWidget);
     expect(find.textContaining('قبل التخفيض 180.00'), findsOneWidget);
   });
 
@@ -75,8 +75,8 @@ void main() {
     expect(find.text('Contenu de l’affichage'), findsOneWidget);
     expect(Directionality.of(tester.element(find.text('Contenu de l’affichage'))),
         TextDirection.ltr);
-    expect(find.textContaining('149.00 MAD'), findsOneWidget);
-    expect(find.textContaining('Avant remise 180.00'), findsOneWidget);
+    expect(find.text('149 DH'), findsOneWidget);
+    expect(find.text('Avant remise 180 DH'), findsOneWidget);
 
     await tester.tap(find.text('Paramètres'));
     await tester.pumpAndSettle();
@@ -90,8 +90,8 @@ void main() {
     expect(find.text('Display content'), findsOneWidget);
     expect(Directionality.of(tester.element(find.text('Display content'))),
         TextDirection.ltr);
-    expect(find.textContaining('149.00 MAD'), findsOneWidget);
-    expect(find.textContaining('Before discount 180.00'), findsOneWidget);
+    expect(find.text('149 DH'), findsOneWidget);
+    expect(find.text('Before discount 180 DH'), findsOneWidget);
   });
 
   testWidgets('returns to Arabic and restores RTL direction',
