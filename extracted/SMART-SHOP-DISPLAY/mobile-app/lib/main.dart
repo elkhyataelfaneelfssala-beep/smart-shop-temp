@@ -903,6 +903,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     bool? showClock,
     bool? showPrayerTimes,
     bool? showStoreLogo,
+    String? storeType,
   }) async {
     final updated = _storeSettings.copyWith(
       storeName: storeName,
@@ -910,6 +911,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       showClock: showClock,
       showPrayerTimes: showPrayerTimes,
       showStoreLogo: showStoreLogo,
+      storeType: storeType,
     );
     try {
       final preferences = await SharedPreferences.getInstance();
