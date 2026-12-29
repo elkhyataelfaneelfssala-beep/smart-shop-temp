@@ -34,16 +34,19 @@ android {
         versionName = flutter.versionName
     }
 
-    testOptions {
-        unitTests {
-            isIncludeAndroidResources = true
+    // DEBUG ONLY - never use for release or Play Store
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
     }
 
-    buildTypes {
-        release {
-            // Debug signing is retained for local release-mode development.
-            signingConfig = signingConfigs.getByName("debug")
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
         }
     }
 }
