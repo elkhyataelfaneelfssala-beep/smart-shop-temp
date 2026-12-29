@@ -284,6 +284,26 @@ class MediaMetadataRepository(private val database: MediaCacheDatabase) {
         check(removed == 1) { "Playlist item not found for owner and screen" }
     }
 
+    /** Retires the active playlist for one owner and screen without deleting its assets. */
+    fun deactivateActivePlaylist(ownerId: String, screenId: String) {
+        requirePlaylistKeys(ownerId, screenId, "active-playlist")
+        val db = database.writableDatabase
+        db.beginTransaction()
+        try {
+            checkOwnerExists(db, ownerId)
+            val retired = ContentValues().apply { put("state", PLAYLIST_RETIRED) }
+            db.update(
+                "playlists",
+                retired,
+                "owner_id = ? AND screen_id = ? AND state = ?",
+                arrayOf(ownerId, screenId, PLAYLIST_ACTIVE),
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     /** Returns the single ACTIVE playlist for an owner and screen, if one exists. */
     fun getActivePlaylist(ownerId: String, screenId: String): PlaylistRecord? {
         requirePlaylistKeys(ownerId, screenId, "active-playlist")
