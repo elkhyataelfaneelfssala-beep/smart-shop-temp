@@ -48,16 +48,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('شعار المحل'), findsOneWidget);
 
-    await tester.tap(find.text('الرئيسية'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('تشغيل العرض'),
-      300,
-      scrollable: find.descendant(
-        of: find.byKey(const PageStorageKey('home-section')),
-        matching: find.byType(Scrollable),
-      ).first,
-    );
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
     expect(find.text('تشغيل العرض'), findsOneWidget);
   });
