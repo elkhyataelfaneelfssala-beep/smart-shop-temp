@@ -35,17 +35,47 @@ void main() {
 }
 
 class Product {
-  Product({required this.name, required this.price, required this.currency, this.promoPrice});
+  Product({
+    required this.name,
+    required this.price,
+    required this.currency,
+    this.promoPrice,
+    List<String> imagePaths = const [],
+  }) : imagePaths = List.unmodifiable(imagePaths) {
+    if (imagePaths.length > 4 ||
+        imagePaths.any((path) => path.trim().isEmpty)) {
+      throw ArgumentError('A product can contain at most four valid images.');
+    }
+  }
+
   final String name;
   final double price;
   final String currency;
   final double? promoPrice;
+  final List<String> imagePaths;
+
+  String? get mainImagePath => imagePaths.isEmpty ? null : imagePaths.first;
+
+  Product copyWith({
+    String? name,
+    double? price,
+    String? currency,
+    double? promoPrice,
+    List<String>? imagePaths,
+  }) => Product(
+    name: name ?? this.name,
+    price: price ?? this.price,
+    currency: currency ?? this.currency,
+    promoPrice: promoPrice ?? this.promoPrice,
+    imagePaths: imagePaths ?? this.imagePaths,
+  );
 
   Map<String, Object?> toJson() => {
     'name': name,
     'price': price,
     'currency': currency,
     'promoPrice': promoPrice,
+    'imagePaths': imagePaths,
   };
 
   factory Product.fromJson(Map<String, dynamic> json) {
@@ -53,8 +83,11 @@ class Product {
     final price = json['price'];
     final currency = json['currency'];
     final promoPrice = json['promoPrice'];
+    final rawImages = json['imagePaths'] ?? const <dynamic>[];
     if (name is! String || price is! num || currency is! String ||
-        (promoPrice != null && promoPrice is! num)) {
+        (promoPrice != null && promoPrice is! num) ||
+        rawImages is! List || rawImages.length > 4 ||
+        rawImages.any((path) => path is! String || path.trim().isEmpty)) {
       throw const FormatException('Invalid saved product');
     }
     return Product(
@@ -62,6 +95,7 @@ class Product {
       price: price.toDouble(),
       currency: currency,
       promoPrice: (promoPrice as num?)?.toDouble(),
+      imagePaths: rawImages.cast<String>(),
     );
   }
 }
