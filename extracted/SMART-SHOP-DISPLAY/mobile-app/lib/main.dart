@@ -918,6 +918,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     bool? showPrayerTimes,
     bool? showStoreLogo,
     String? storeType,
+    StoreDisplayTemplate? displayTemplate,
   }) async {
     final updated = _storeSettings.copyWith(
       storeName: storeName,
@@ -926,6 +927,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       showPrayerTimes: showPrayerTimes,
       showStoreLogo: showStoreLogo,
       storeType: storeType,
+      displayTemplate: displayTemplate,
     );
     try {
       final preferences = await SharedPreferences.getInstance();
@@ -1698,6 +1700,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
             : null,
       )),
       _sectionCard(Column(children: [
+        DropdownButtonFormField<StoreDisplayTemplate>(
+          key: const ValueKey('display-template-selector'),
+          value: _storeSettings.displayTemplate,
+          decoration: InputDecoration(labelText: t.get('displayTemplate')),
+          items: StoreDisplayTemplate.values.map((template) =>
+            DropdownMenuItem<StoreDisplayTemplate>(
+              value: template,
+              child: Text(t.get(switch (template) {
+                StoreDisplayTemplate.fullScreen => 'templateFullScreen',
+                StoreDisplayTemplate.blurredBackground => 'templateBlurredBackground',
+                StoreDisplayTemplate.infoBar => 'templateInfoBar',
+              })),
+            ),
+          ).toList(),
+          onChanged: (value) {
+            if (value != null) _saveStoreSettings(displayTemplate: value);
+          },
+        ),
+        const SizedBox(height: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(t.get('showStoreName')),
