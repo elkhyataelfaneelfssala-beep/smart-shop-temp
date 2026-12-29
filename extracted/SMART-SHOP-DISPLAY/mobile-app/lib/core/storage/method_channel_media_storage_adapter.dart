@@ -78,6 +78,21 @@ class MethodChannelMediaStorageAdapter implements MediaStoragePort {
   }
 
   @override
+  Future<void> deactivateActivePlaylist({
+    required String ownerId,
+    required String screenId,
+  }) async {
+    await _invoke(
+      MediaStorageChannelContract.deactivateActivePlaylist,
+      <String, Object?>{
+        MediaStorageChannelContract.protocolVersionKey: MediaStorageChannelContract.protocolVersion,
+        MediaStorageChannelContract.ownerIdKey: ownerId,
+        MediaStorageChannelContract.screenIdKey: screenId,
+      },
+    );
+  }
+
+  @override
   Future<MediaActivePlaylist?> getActivePlaylist({
     required String ownerId,
     required String screenId,
