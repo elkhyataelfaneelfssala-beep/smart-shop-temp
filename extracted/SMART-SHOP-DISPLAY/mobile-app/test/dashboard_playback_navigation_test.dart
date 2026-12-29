@@ -748,7 +748,7 @@ void main() {
 
     final preferences = await SharedPreferences.getInstance();
     final products = jsonDecode(
-      preferences.getString(DashboardScreen.productsStorageKey)!,
+      preferences.getString('smart_shop_display_products_v1')!,
     ) as List<dynamic>;
     final savedImages = (products.single as Map<String, dynamic>)['imagePaths']
         as List<dynamic>;
@@ -767,7 +767,7 @@ void main() {
     const productName = 'منتج بصورتين';
     const existingImages = ['/existing/first.png', '/existing/second.png'];
     SharedPreferences.setMockInitialValues({
-      DashboardScreen.productsStorageKey: jsonEncode([
+      'smart_shop_display_products_v1': jsonEncode([
         {
           'name': productName,
           'price': 100,
@@ -806,7 +806,7 @@ void main() {
 
     final preferences = await SharedPreferences.getInstance();
     final products = jsonDecode(
-      preferences.getString(DashboardScreen.productsStorageKey)!,
+      preferences.getString('smart_shop_display_products_v1')!,
     ) as List<dynamic>;
     final savedImages = (products.single as Map<String, dynamic>)['imagePaths']
         as List<dynamic>;
@@ -831,7 +831,7 @@ void main() {
       },
     ];
     SharedPreferences.setMockInitialValues({
-      DashboardScreen.productsStorageKey: jsonEncode(originalProducts),
+      'smart_shop_display_products_v1': jsonEncode(originalProducts),
     });
     _mockMultiImagePicker(const []);
     final storage = _FakeProductImageStorage();
@@ -858,7 +858,7 @@ void main() {
 
     final preferences = await SharedPreferences.getInstance();
     expect(
-      jsonDecode(preferences.getString(DashboardScreen.productsStorageKey)!),
+      jsonDecode(preferences.getString('smart_shop_display_products_v1')!),
       originalProducts,
     );
     expect(storage.deletedPaths, isEmpty);
