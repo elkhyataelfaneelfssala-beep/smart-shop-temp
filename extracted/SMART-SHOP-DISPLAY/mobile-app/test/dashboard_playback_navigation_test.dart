@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -121,6 +122,15 @@ Finder _editProductFields() => find.descendant(
   of: find.byType(AlertDialog),
   matching: find.byType(TextField),
 );
+
+void _mockMultiImagePicker(List<Object?> images) {
+  const channel = MethodChannel('plugins.flutter.io/image_picker');
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(channel, (call) async {
+    if (call.method == 'pickMultiImage') return images;
+    return null;
+  });
+}
 
 void main() {
   setUp(() {
