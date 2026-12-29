@@ -118,6 +118,43 @@ void main() {
     expect(find.text('3'), findsOneWidget);
   });
 
+  testWidgets('products without images keep the existing box icon', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1': '''
+        [
+          {
+            "name": "Classic shirt",
+            "price": 180,
+            "currency": "MAD",
+            "promoPrice": null
+          }
+        ]
+      ''',
+    });
+
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      supportedLocales: AppTranslations.supportedLocales,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: DashboardScreen(
+        loadPlayback: (_) async => ActivePlaylistPlaybackResult(
+          status: ActivePlaylistPlaybackStatus.noActivePlaylist,
+          items: const [],
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Products'));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+  });
+
   test('deleting all images for one product preserves another product images',
       () async {
     final directory = await Directory.systemTemp.createTemp('product-delete-');
