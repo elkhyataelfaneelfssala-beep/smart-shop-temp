@@ -135,7 +135,7 @@ void _mockMultiImagePicker(List<Object?> images) {
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({
-      'smart_shop_display_products_v1': '[{"name":"قميص رجالي","price":180,"currency":"MAD","promoPrice":149},{"name":"سروال كلاسيكي","price":220,"currency":"MAD"}]',
+      'smart_shop_display_products_v1': '[{"name":"منتج تجريبي","price":180,"currency":"MAD","promoPrice":149},{"name":"منتج ثان","price":220,"currency":"MAD"}]',
     });
   });
   testWidgets('imports images and shows the activation success message',
@@ -266,8 +266,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    expect(find.text('قميص رجالي'), findsNothing);
-    expect(find.text('سروال كلاسيكي'), findsNothing);
+    expect(find.text('منتج تجريبي'), findsNothing);
+    expect(find.text('منتج ثان'), findsNothing);
     await tester.tap(find.text('إضافة منتج'));
     await tester.pumpAndSettle();
     final nameField = tester.widget<TextField>(
@@ -297,7 +297,7 @@ void main() {
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
     expect(find.text('محتوى العرض'), findsOneWidget);
-    expect(find.text('قميص رجالي'), findsOneWidget);
+    expect(find.text('منتج تجريبي'), findsOneWidget);
     expect(find.text('صورة إعلانية'), findsOneWidget);
     expect(find.byKey(const ValueKey('display-product-0')), findsOneWidget);
     expect(find.byKey(const ValueKey('display-ad-ad-one')), findsOneWidget);
@@ -321,7 +321,7 @@ void main() {
     await tester.tap(find.text('تشغيل العرض'));
     await tester.pumpAndSettle();
     expect(find.byType(PlaybackScreen), findsOneWidget);
-    expect(find.text('قميص رجالي'), findsOneWidget);
+    expect(find.text('منتج تجريبي'), findsOneWidget);
   });
 
   testWidgets('shows the generic error message without navigation',
@@ -356,25 +356,25 @@ void main() {
 
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('قميص رجالي'), sectionKey: 'display-section');
-    await tester.tap(find.text('قميص رجالي'));
+    await _scrollUntilVisible(tester, find.text('منتج تجريبي'), sectionKey: 'display-section');
+    await tester.tap(find.text('منتج تجريبي'));
     await tester.pumpAndSettle();
 
     expect(find.text('تعديل المنتج'), findsOneWidget);
     final fields = tester.widgetList<TextField>(_editProductFields()).toList();
     expect(fields, hasLength(3));
-    expect(fields[0].controller!.text, 'قميص رجالي');
+    expect(fields[0].controller!.text, 'منتج تجريبي');
     expect(fields[1].controller!.text, '180.0');
     expect(fields[2].controller!.text, '149.0');
 
-    await tester.enterText(_editProductFields().at(0), 'قميص جديد');
+    await tester.enterText(_editProductFields().at(0), 'منتج معدل');
     await tester.enterText(_editProductFields().at(1), '200');
     await tester.enterText(_editProductFields().at(2), '175');
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
 
-    expect(find.text('قميص جديد'), findsOneWidget);
-    expect(find.text('قميص رجالي'), findsNothing);
+    expect(find.text('منتج معدل'), findsOneWidget);
+    expect(find.text('منتج تجريبي'), findsNothing);
     expect(find.textContaining('175.00 MAD'), findsOneWidget);
     expect(find.textContaining('قبل التخفيض 200.00'), findsOneWidget);
   });
@@ -390,8 +390,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('قميص رجالي'), sectionKey: 'display-section');
-    await tester.tap(find.text('قميص رجالي'));
+    await _scrollUntilVisible(tester, find.text('منتج تجريبي'), sectionKey: 'display-section');
+    await tester.tap(find.text('منتج تجريبي'));
     await tester.pumpAndSettle();
     await tester.enterText(_editProductFields().at(0), 'منتج محفوظ');
     await tester.enterText(_editProductFields().at(1), '250');
@@ -416,7 +416,7 @@ void main() {
 
     expect(find.text('منتج محفوظ'), findsOneWidget);
     expect(find.textContaining('250.00 MAD'), findsOneWidget);
-    expect(find.text('قميص رجالي'), findsNothing);
+    expect(find.text('منتج تجريبي'), findsNothing);
   });
 
   testWidgets('rejects a discount equal to or above the original price',
@@ -430,12 +430,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('قميص رجالي'), sectionKey: 'display-section');
-    await tester.tap(find.text('قميص رجالي'));
+    await _scrollUntilVisible(tester, find.text('منتج تجريبي'), sectionKey: 'display-section');
+    await tester.tap(find.text('منتج تجريبي'));
     await tester.pumpAndSettle();
     final catalogProductName = find.descendant(
       of: find.byType(ListTile),
-      matching: find.text('قميص رجالي'),
+      matching: find.text('منتج تجريبي'),
     );
     await tester.enterText(_editProductFields().at(1), '180');
     await tester.enterText(_editProductFields().at(2), '180');
@@ -472,8 +472,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('قميص رجالي'), sectionKey: 'display-section');
-    await tester.tap(find.text('قميص رجالي'));
+    await _scrollUntilVisible(tester, find.text('منتج تجريبي'), sectionKey: 'display-section');
+    await tester.tap(find.text('منتج تجريبي'));
     await tester.pumpAndSettle();
     await tester.enterText(_editProductFields().at(0), 'تغيير ملغى');
     await tester.tap(find.text('إلغاء'));
@@ -481,8 +481,8 @@ void main() {
     expect(find.text('تعديل المنتج'), findsNothing);
     await tester.pump();
 
-    await _scrollUntilVisible(tester, find.text('قميص رجالي'), sectionKey: 'display-section');
-    expect(find.text('قميص رجالي'), findsOneWidget);
+    await _scrollUntilVisible(tester, find.text('منتج تجريبي'), sectionKey: 'display-section');
+    expect(find.text('منتج تجريبي'), findsOneWidget);
     expect(find.text('تغيير ملغى'), findsNothing);
     expect(find.textContaining('149.00 MAD'), findsOneWidget);
   });
@@ -497,7 +497,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('قميص رجالي'),
+    await _scrollUntilVisible(tester, find.text('منتج تجريبي'),
         sectionKey: 'display-section');
 
     await tester.tap(find.byTooltip('حذف المنتج').first);
@@ -507,17 +507,17 @@ void main() {
     expect(
       find.descendant(
         of: confirmationDialog,
-        matching: find.textContaining('قميص رجالي'),
+        matching: find.textContaining('منتج تجريبي'),
       ),
       findsOneWidget,
     );
     final remainingCatalog = find.descendant(
       of: find.byKey(const PageStorageKey('display-section')),
-      matching: find.text('سروال كلاسيكي'),
+      matching: find.text('منتج ثان'),
     );
     final deletedCatalogProduct = find.descendant(
       of: find.byKey(const PageStorageKey('display-section')),
-      matching: find.text('قميص رجالي'),
+      matching: find.text('منتج تجريبي'),
     );
     expect(deletedCatalogProduct, findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'حذف'));
@@ -540,14 +540,14 @@ void main() {
     expect(
       find.descendant(
         of: recreatedCatalog,
-        matching: find.text('قميص رجالي'),
+        matching: find.text('منتج تجريبي'),
       ),
       findsNothing,
     );
     expect(
       find.descendant(
         of: recreatedCatalog,
-        matching: find.text('سروال كلاسيكي'),
+        matching: find.text('منتج ثان'),
       ),
       findsOneWidget,
     );
@@ -562,7 +562,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('قميص رجالي'),
+    await _scrollUntilVisible(tester, find.text('منتج تجريبي'),
         sectionKey: 'display-section');
 
     await tester.tap(find.byTooltip('حذف المنتج').first);
@@ -570,8 +570,8 @@ void main() {
     await tester.tap(find.text('إلغاء'));
     await tester.pumpAndSettle();
 
-    expect(find.text('قميص رجالي'), findsOneWidget);
-    expect(find.text('سروال كلاسيكي'), findsOneWidget);
+    expect(find.text('منتج تجريبي'), findsOneWidget);
+    expect(find.text('منتج ثان'), findsOneWidget);
   });
 
   testWidgets('adds two products consecutively with fresh empty fields',
@@ -649,10 +649,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('قميص رجالي'),
+    await _scrollUntilVisible(tester, find.text('منتج تجريبي'),
         sectionKey: 'display-section');
 
-    await tester.tap(find.text('قميص رجالي'));
+    await tester.tap(find.text('منتج تجريبي'));
     await tester.pumpAndSettle();
     await tester.enterText(_editProductFields().at(0), 'اسم بعد التعديل');
     await tester.enterText(_editProductFields().at(1), '210');
@@ -674,7 +674,7 @@ void main() {
 
     expect(find.text('اسم بعد التعديل'), findsOneWidget);
     expect(find.text('منتج مستقل'), findsOneWidget);
-    expect(find.text('قميص رجالي'), findsNothing);
+    expect(find.text('منتج تجريبي'), findsNothing);
   });
 
 
