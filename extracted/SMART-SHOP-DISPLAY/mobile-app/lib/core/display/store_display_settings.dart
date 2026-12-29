@@ -9,6 +9,7 @@ class StoreDisplaySettings {
     this.showPrayerTimes = false,
     this.storeLogoPath,
     this.showStoreLogo = true,
+    this.storeType = 'other',
   });
 
   static const storeNameKey = 'smart_shop_display_store_name_v1';
@@ -17,6 +18,7 @@ class StoreDisplaySettings {
   static const showPrayerTimesKey = 'smart_shop_display_show_prayer_times_v1';
   static const storeLogoPathKey = 'smart_shop_display_store_logo_path_v1';
   static const showStoreLogoKey = 'smart_shop_display_show_store_logo_v1';
+  static const storeTypeKey = 'smart_shop_display_store_type_v1';
 
   final String storeName;
   final bool showStoreName;
@@ -24,6 +26,7 @@ class StoreDisplaySettings {
   final bool showPrayerTimes;
   final String? storeLogoPath;
   final bool showStoreLogo;
+  final String storeType;
 
   StoreDisplaySettings copyWith({
     String? storeName,
@@ -33,6 +36,7 @@ class StoreDisplaySettings {
     String? storeLogoPath,
     bool clearStoreLogo = false,
     bool? showStoreLogo,
+    String? storeType,
   }) =>
       StoreDisplaySettings(
         storeName: storeName ?? this.storeName,
@@ -41,6 +45,7 @@ class StoreDisplaySettings {
         showPrayerTimes: showPrayerTimes ?? this.showPrayerTimes,
         storeLogoPath: clearStoreLogo ? null : storeLogoPath ?? this.storeLogoPath,
         showStoreLogo: showStoreLogo ?? this.showStoreLogo,
+        storeType: storeType ?? this.storeType,
       );
 
   static Future<StoreDisplaySettings> load(
@@ -53,6 +58,7 @@ class StoreDisplaySettings {
       showPrayerTimes: preferences.getBool(showPrayerTimesKey) ?? false,
       storeLogoPath: preferences.getString(storeLogoPathKey),
       showStoreLogo: preferences.getBool(showStoreLogoKey) ?? true,
+      storeType: preferences.getString(storeTypeKey) ?? 'other',
     );
   }
 
@@ -69,12 +75,14 @@ class StoreDisplaySettings {
         : await preferences.setString(storeLogoPathKey, storeLogoPath!);
     final logoVisibilitySaved =
         await preferences.setBool(showStoreLogoKey, showStoreLogo);
+    final storeTypeSaved = await preferences.setString(storeTypeKey, storeType);
     return nameSaved &&
         nameVisibilitySaved &&
         clockVisibilitySaved &&
         prayerVisibilitySaved &&
         logoPathSaved &&
-        logoVisibilitySaved;
+        logoVisibilitySaved &&
+        storeTypeSaved;
   }
 
   static String formatClock(DateTime value) =>
