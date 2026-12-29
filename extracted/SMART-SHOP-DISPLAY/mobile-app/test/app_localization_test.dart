@@ -14,7 +14,7 @@ Future<void> _scrollUntilVisible(
   Finder finder, {
   double scrollDelta = 300,
 }) async {
-  final productsSection = find.byKey(const PageStorageKey('products-section'));
+  final productsSection = find.byKey(const PageStorageKey('display-section'));
   final dashboardList = find.descendant(
     of: productsSection,
     matching: find.byType(Scrollable),
@@ -32,7 +32,9 @@ Future<void> _scrollUntilVisible(
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1': '[{"name":"Produit test","price":180,"currency":"MAD","promoPrice":149}]',
+    });
   });
 
   testWidgets('defaults to Arabic and applies RTL to the dashboard',
@@ -44,14 +46,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('لغة التطبيق'), findsOneWidget);
 
-    await tester.tap(find.text('المنتجات'));
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('كتالوج المنتجات'));
-    expect(find.text('كتالوج المنتجات'), findsOneWidget);
-    expect(Directionality.of(tester.element(find.text('كتالوج المنتجات'))),
+    await _scrollUntilVisible(tester, find.text('محتوى العرض'));
+    expect(find.text('محتوى العرض'), findsOneWidget);
+    expect(Directionality.of(tester.element(find.text('محتوى العرض'))),
         TextDirection.rtl);
-    await _scrollUntilVisible(tester, find.text('قميص رجالي'));
-    expect(find.text('قميص رجالي'), findsOneWidget);
+    await _scrollUntilVisible(tester, find.text('Produit test'));
+    expect(find.text('Produit test'), findsOneWidget);
     expect(find.textContaining('149.00 MAD'), findsOneWidget);
     expect(find.textContaining('قبل التخفيض 180.00'), findsOneWidget);
   });
@@ -67,11 +69,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Langue de l’application'), findsOneWidget);
 
-    await tester.tap(find.text('Produits'));
+    await tester.tap(find.text('Affichage'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('Catalogue des produits'));
-    expect(find.text('Catalogue des produits'), findsOneWidget);
-    expect(Directionality.of(tester.element(find.text('Catalogue des produits'))),
+    await _scrollUntilVisible(tester, find.text('Contenu de l’affichage'));
+    expect(find.text('Contenu de l’affichage'), findsOneWidget);
+    expect(Directionality.of(tester.element(find.text('Contenu de l’affichage'))),
         TextDirection.ltr);
     expect(find.textContaining('149.00 MAD'), findsOneWidget);
     expect(find.textContaining('Avant remise 180.00'), findsOneWidget);
@@ -82,14 +84,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('App language'), findsOneWidget);
 
-    await tester.tap(find.text('Products'));
+    await tester.tap(find.text('Display'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('Product catalog'));
-    expect(find.text('Product catalog'), findsOneWidget);
-    expect(Directionality.of(tester.element(find.text('Product catalog'))),
+    await _scrollUntilVisible(tester, find.text('Display content'));
+    expect(find.text('Display content'), findsOneWidget);
+    expect(Directionality.of(tester.element(find.text('Display content'))),
         TextDirection.ltr);
     expect(find.textContaining('149.00 MAD'), findsOneWidget);
-    expect(find.textContaining('Before discount 180.00'), findsOneWidget);
+    expect(find.textContaining('Avant remise 180.00'), findsOneWidget);
   });
 
   testWidgets('returns to Arabic and restores RTL direction',
@@ -103,11 +105,11 @@ void main() {
     await tester.tap(find.text('العربية'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('المنتجات'));
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('كتالوج المنتجات'));
-    expect(find.text('كتالوج المنتجات'), findsOneWidget);
-    expect(Directionality.of(tester.element(find.text('كتالوج المنتجات'))),
+    await _scrollUntilVisible(tester, find.text('محتوى العرض'));
+    expect(find.text('محتوى العرض'), findsOneWidget);
+    expect(Directionality.of(tester.element(find.text('محتوى العرض'))),
         TextDirection.rtl);
   });
 
@@ -127,11 +129,11 @@ void main() {
 
     await tester.tap(find.text('Paramètres'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Produits'));
+    await tester.tap(find.text('Affichage'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('Catalogue des produits'));
-    expect(find.text('Catalogue des produits'), findsOneWidget);
-    expect(Directionality.of(tester.element(find.text('Catalogue des produits'))),
+    await _scrollUntilVisible(tester, find.text('Contenu de l’affichage'));
+    expect(find.text('Contenu de l’affichage'), findsOneWidget);
+    expect(Directionality.of(tester.element(find.text('Contenu de l’affichage'))),
         TextDirection.ltr);
   });
 
@@ -144,10 +146,10 @@ void main() {
     await tester.tap(find.text('Français'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Produits'));
+    await tester.tap(find.text('Affichage'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('قميص رجالي'));
-    await tester.tap(find.text('قميص رجالي'));
+    await _scrollUntilVisible(tester, find.text('Produit test'));
+    await tester.tap(find.text('Produit test'));
     await tester.pumpAndSettle();
 
     expect(find.text('Modifier le produit'), findsOneWidget);
