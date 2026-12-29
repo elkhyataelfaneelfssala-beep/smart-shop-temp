@@ -356,7 +356,7 @@ class _AddProductDialogState extends State<_AddProductDialog> {
       price: value,
       currency: 'MAD',
       oldPrice: oldPrice,
-add badge save      unit: _unitController.text.trim().isEmpty ? null : _unitController.text.trim(),
+      unit: _unitController.text.trim().isEmpty ? null : _unitController.text.trim(),
       description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
       imagePaths: _imagePaths,
     ));
@@ -391,7 +391,7 @@ add badge save      unit: _unitController.text.trim().isEmpty ? null : _unitCont
             decoration: InputDecoration(labelText: t.get('productPrice')),
           ),
           TextField(controller: _oldPriceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: t.get('oldPriceOptional'))),
-add badge field          TextField(controller: _unitController, decoration: InputDecoration(labelText: t.get('unitOptional'))),
+          TextField(controller: _unitController, decoration: InputDecoration(labelText: t.get('unitOptional'))),
           TextField(controller: _descriptionController, maxLines: 2, decoration: InputDecoration(labelText: t.get('descriptionOptional'))),
         ],
       ),
@@ -436,16 +436,16 @@ class _EditProductDialogState extends State<_EditProductDialog> {
     _nameController = TextEditingController(text: widget.product.name);
     _priceController =
         TextEditingController(text: widget.product.price.toString());
-edit promo init    _oldPriceController = TextEditingController(text: widget.product.oldPrice?.toString() ?? '');
+    _oldPriceController = TextEditingController(text: widget.product.oldPrice?.toString() ?? '');
     _unitController = TextEditingController(text: widget.product.unit ?? '');
     _descriptionController = TextEditingController(text: widget.product.description ?? '');
-edit badge init  }
+  }
 
   @override
   void dispose() {
     _nameController.dispose();
     _priceController.dispose();
-edit promo dispose    _oldPriceController.dispose();
+    _oldPriceController.dispose();
     _unitController.dispose();
     _descriptionController.dispose();
     super.dispose();
@@ -455,7 +455,7 @@ edit promo dispose    _oldPriceController.dispose();
     final original = double.tryParse(
       _priceController.text.trim().replaceAll(',', '.'),
     );
-edit promo parse    final oldText = _oldPriceController.text.trim();
+    final oldText = _oldPriceController.text.trim();
     final oldPrice = oldText.isEmpty ? null : double.tryParse(oldText.replaceAll(',', '.'));
     String? error;
     if (_nameController.text.trim().isEmpty) {
@@ -511,9 +511,9 @@ edit promo parse    final oldText = _oldPriceController.text.trim();
           decoration: InputDecoration(labelText: t.get('productPrice')),
         ),
         TextField(controller: _oldPriceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: t.get('oldPriceOptional'))),
-edit badge field        TextField(controller: _unitController, decoration: InputDecoration(labelText: t.get('unitOptional'))),
+        TextField(controller: _unitController, decoration: InputDecoration(labelText: t.get('unitOptional'))),
         TextField(controller: _descriptionController, maxLines: 2, decoration: InputDecoration(labelText: t.get('descriptionOptional'))),
-edit promo field        if (_validationMessage != null)
+        if (_validationMessage != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
