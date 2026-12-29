@@ -1699,6 +1699,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
+          title: Text(t.get('showClock')),
+          value: _storeSettings.showClock,
+          onChanged: (value) => _saveStoreSettings(showClock: value),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
           title: Text(t.get('weatherShow')),
           value: _weatherEnabled,
           onChanged: _setWeatherEnabled,
@@ -1844,12 +1850,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             )).toList(),
             onChanged: (city) { if (city != null) _refreshWeather(city); },
           ),
-          Builder(builder: (context) {
-            final city = _weatherRepository?.selectedCity ?? MoroccanCity.cities.first;
-            final next = MoroccanPrayerTimes.nextPrayer(city, _now);
-            final prayer = switch (next.prayer) { MoroccanPrayer.fajr => 'prayerFajr', MoroccanPrayer.sunrise => 'prayerSunrise', MoroccanPrayer.dhuhr => 'prayerDhuhr', MoroccanPrayer.asr => 'prayerAsr', MoroccanPrayer.maghrib => 'prayerMaghrib', MoroccanPrayer.isha => 'prayerIsha' };
-            return Padding(padding: const EdgeInsets.only(top: 12), child: Text('${t.get(city.nameKey)} · ${t.get(prayer)} · ${next.formattedTime}'));
-          }),
           Builder(builder: (context) {
             final city = _weatherRepository?.selectedCity ?? MoroccanCity.cities.first;
             final next = MoroccanPrayerTimes.nextPrayer(city, _now);
