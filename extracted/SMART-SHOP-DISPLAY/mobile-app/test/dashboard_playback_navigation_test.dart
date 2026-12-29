@@ -204,7 +204,7 @@ void main() {
   });
 
 
-  testWidgets('shows the active display playback card', (tester) async {
+  testWidgets('shows the unified display action', (tester) async {
     await tester.pumpWidget(
       _dashboard(
         loadPlayback: (_) async =>
@@ -214,11 +214,11 @@ void main() {
 
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('تشغيل قائمة العرض النشطة'), sectionKey: 'display-section');
+    await _scrollUntilVisible(tester, find.text('تشغيل العرض'), sectionKey: 'display-section');
     expect(find.text('تشغيل قائمة العرض النشطة'), findsOneWidget);
   });
 
-  testWidgets('opens PlaybackScreen when the active playlist is ready',
+  testWidgets('opens unified playback when imported images are ready',
       (tester) async {
     await tester.pumpWidget(
       _dashboard(
@@ -255,7 +255,7 @@ void main() {
     expect(find.byType(PlaybackScreen), findsOneWidget);
   });
 
-  testWidgets('shows the no-active-playlist message without navigation',
+  testWidgets('plays catalog products when there is no imported playlist',
       (tester) async {
     await tester.pumpWidget(
       _dashboard(
@@ -267,7 +267,8 @@ void main() {
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('تشغيل قائمة العرض النشطة'), sectionKey: 'display-section');
-    expect(find.byType(PlaybackScreen), findsNothing);
+    expect(find.byType(PlaybackScreen), findsOneWidget);
+    expect(find.text('قميص رجالي'), findsOneWidget);
   });
 
   testWidgets('shows the generic error message without navigation',
@@ -624,25 +625,28 @@ void main() {
   });
 
 
-  Future<void> openCatalogDisplay(WidgetTester tester) async {
+  Future<void> openUnifiedDisplay(
+    WidgetTester tester, {
+    Future<ActivePlaylistPlaybackResult> Function(DisplayIdentity)? loadPlayback,
+  }) async {
     await tester.pumpWidget(_dashboard(
-      loadPlayback: (_) async =>
-          _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
+      loadPlayback: loadPlayback ??
+          (_) async => _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
     ));
     await tester.pumpAndSettle();
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('عرض منتجاتي'));
+    await tester.tap(find.text('تشغيل العرض'));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('catalog display renders a product with its image and price',
+  testWidgets('unified display renders a product with its image and price',
       (tester) async {
     SharedPreferences.setMockInitialValues({
       'smart_shop_display_products_v1':
           '[{"name":"حذاء العرض","price":320,"currency":"MAD","promoPrice":275,"imagePaths":["/catalog/shoe.jpg"]}]',
     });
-    await openCatalogDisplay(tester);
+    await openUnifiedDisplay(tester);
 
     expect(find.text('حذاء العرض'), findsOneWidget);
     expect(find.text('275.00 MAD'), findsOneWidget);
@@ -650,13 +654,13 @@ void main() {
     expect(find.byKey(const ValueKey('/catalog/shoe.jpg')), findsOneWidget);
   });
 
-  testWidgets('catalog display rotates through all images of a product',
+  testWidgets('unified display rotates through catalog product images',
       (tester) async {
     SharedPreferences.setMockInitialValues({
       'smart_shop_display_products_v1':
           '[{"name":"حقيبة متعددة الصور","price":190,"currency":"MAD","imagePaths":["/catalog/bag-front.jpg","/catalog/bag-side.jpg","/catalog/bag-back.jpg"]}]',
     });
-    await openCatalogDisplay(tester);
+    await openUnifiedDisplay(tester);
 
     expect(find.byKey(const ValueKey('/catalog/bag-front.jpg')), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
@@ -665,29 +669,97 @@ void main() {
     expect(find.byKey(const ValueKey('/catalog/bag-back.jpg')), findsOneWidget);
   });
 
-  testWidgets('catalog display keeps products without images visible',
+  testWidgets('unified display keeps products without images visible',
       (tester) async {
     SharedPreferences.setMockInitialValues({
       'smart_shop_display_products_v1':
           '[{"name":"منتج بلا صورة","price":85,"currency":"MAD","imagePaths":[]}]',
     });
-    await openCatalogDisplay(tester);
+    await openUnifiedDisplay(tester);
 
     expect(find.text('منتج بلا صورة'), findsOneWidget);
     expect(find.text('85.00 MAD'), findsOneWidget);
     expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
   });
 
-  testWidgets('empty product catalog asks the user to add a product',
+  testWidgets('empty unified display button is disabled with guidance',
       (tester) async {
     SharedPreferences.setMockInitialValues({
       'smart_shop_display_products_v1': '[]',
     });
-    await openCatalogDisplay(tester);
+    await openUnifiedDisplay(tester);
 
-    expect(find.text('أضف منتجاً أولاً من قسم المنتجات'), findsOneWidget);
+    final startButton = tester.widget<ListTile>(
+      find.ancestor(
+        of: find.text('تشغيل العرض'),
+        matching: find.byType(ListTile),
+      ).first,
+    );
+    expect(startButton.enabled, isFalse);
+    expect(
+      find.text('أضف منتجاً أو استورد صوراً أولاً لتشغيل العرض'),
+      findsOneWidget,
+    );
   });
 
+
+
+  testWidgets('unified display plays imported images when there are no products',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1': '[]',
+    });
+    await openUnifiedDisplay(
+      tester,
+      loadPlayback: (_) async => _result(
+        ActivePlaylistPlaybackStatus.ready,
+        baseDirectory: '/temporary/display-files',
+        items: const [
+          PlaybackPlanItem(
+            assetId: 'imported-ad',
+            position: 0,
+            mediaType: PlaybackMediaType.image,
+            filePath: 'ads/ad-one.jpg',
+            durationMs: null,
+          ),
+        ],
+      ),
+    );
+
+    expect(find.byType(PlaybackScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unified display includes products and imported images in sequence',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1':
+          '[{"name":"منتج موحد","price":90,"currency":"MAD","imagePaths":["/catalog/item.jpg"]}]',
+    });
+    await openUnifiedDisplay(
+      tester,
+      loadPlayback: (_) async => _result(
+        ActivePlaylistPlaybackStatus.ready,
+        baseDirectory: '/temporary/display-files',
+        items: const [
+          PlaybackPlanItem(
+            assetId: 'imported-ad',
+            position: 0,
+            mediaType: PlaybackMediaType.image,
+            filePath: 'ads/ad-one.jpg',
+            durationMs: null,
+          ),
+        ],
+      ),
+    );
+
+    expect(find.text('منتج موحد'), findsOneWidget);
+    expect(find.text('90.00 MAD'), findsOneWidget);
+    expect(find.byKey(const ValueKey('/catalog/item.jpg')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.byType(PlaybackScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('cancelling image selection leaves the product images unchanged',
       (tester) async {
