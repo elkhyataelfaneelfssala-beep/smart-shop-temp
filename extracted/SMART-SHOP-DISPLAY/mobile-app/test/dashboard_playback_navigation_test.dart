@@ -619,9 +619,9 @@ void main() {
       await tester.enterText(fields.at(0), name);
       await tester.enterText(fields.at(1), price);
       await tester.tap(find.descendant(
-      of: addProductDialog,
-      matching: find.text('إضافة منتج'),
-    ).last);
+        of: find.byType(AlertDialog),
+        matching: find.text('إضافة منتج'),
+      ).last);
       await tester.pumpAndSettle();
     }
 
