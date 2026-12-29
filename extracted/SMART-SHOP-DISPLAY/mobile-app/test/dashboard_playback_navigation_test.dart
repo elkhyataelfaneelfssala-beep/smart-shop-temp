@@ -215,7 +215,8 @@ void main() {
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('تشغيل العرض'), sectionKey: 'display-section');
-    expect(find.text('تشغيل قائمة العرض النشطة'), findsOneWidget);
+    expect(find.text('تشغيل العرض'), findsOneWidget);
+    expect(find.text('تشغيل قائمة العرض النشطة'), findsNothing);
   });
 
   testWidgets('opens unified playback when imported images are ready',
@@ -240,16 +241,16 @@ void main() {
 
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('تشغيل قائمة العرض النشطة'), sectionKey: 'display-section');
+    await _scrollUntilVisible(tester, find.text('تشغيل العرض'), sectionKey: 'display-section');
     final emptyPlaylistTile = tester.widget<ListTile>(
       find.ancestor(
-        of: find.text('تشغيل قائمة العرض النشطة'),
+        of: find.text('تشغيل العرض'),
         matching: find.byType(ListTile),
       ).first,
     );
     expect(emptyPlaylistTile.enabled, isTrue);
     expect(find.text('لا توجد قائمة بعد، استورد صوراً أولاً'), findsNothing);
-    await tester.tap(find.text('تشغيل قائمة العرض النشطة'));
+    await tester.tap(find.text('تشغيل العرض'));
     await tester.pumpAndSettle();
 
     expect(find.byType(PlaybackScreen), findsOneWidget);
@@ -266,7 +267,7 @@ void main() {
 
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('تشغيل قائمة العرض النشطة'), sectionKey: 'display-section');
+    await _scrollUntilVisible(tester, find.text('تشغيل العرض'), sectionKey: 'display-section');
     expect(find.byType(PlaybackScreen), findsOneWidget);
     expect(find.text('قميص رجالي'), findsOneWidget);
   });
@@ -281,8 +282,8 @@ void main() {
 
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('تشغيل قائمة العرض النشطة'), sectionKey: 'display-section');
-    await tester.tap(find.text('تشغيل قائمة العرض النشطة'));
+    await _scrollUntilVisible(tester, find.text('تشغيل العرض'), sectionKey: 'display-section');
+    await tester.tap(find.text('تشغيل العرض'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
