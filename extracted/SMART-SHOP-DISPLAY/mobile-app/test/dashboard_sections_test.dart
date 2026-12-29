@@ -101,6 +101,36 @@ void main() {
     expect(find.text('70 درهم'), findsOneWidget);
   });
 
+  testWidgets('changing display template updates the home preview immediately',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_template_v1': 'full_screen',
+      'smart_shop_display_products_v1':
+          '[{"name":"Preview item","price":75,"currency":"MAD","imagePaths":["/unused/preview.jpg"]}]',
+    });
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+
+    final image = find.byKey(const ValueKey('home-preview-image'));
+    expect(image, findsOneWidget);
+    expect(tester.widget<Image>(image).fit, BoxFit.cover);
+
+    await tester.tap(find.text('العرض'));
+    await tester.pumpAndSettle();
+    final selector = find.byKey(const ValueKey('display-template-selector'));
+    await tester.ensureVisible(selector);
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('خلفية ضبابية').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('الرئيسية'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Image>(image).fit, BoxFit.contain);
+    expect(find.byType(ImageFiltered), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('home preview with no products shows store identity only',
       (tester) async {
     SharedPreferences.setMockInitialValues({
