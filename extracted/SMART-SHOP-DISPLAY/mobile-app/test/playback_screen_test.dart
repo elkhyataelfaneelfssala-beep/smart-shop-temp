@@ -311,13 +311,13 @@ void main() {
       expect(city, findsOneWidget);
       expect(temperature, findsOneWidget);
       expect(clock, findsOneWidget);
-      final weatherClockRow = find.ancestor(
+      final weatherClockPanel = find.ancestor(
         of: city,
-        matching: find.byType(Row),
+        matching: find.byType(Column),
       ).first;
-      expect(find.descendant(of: weatherClockRow, matching: temperature),
+      expect(find.descendant(of: weatherClockPanel, matching: temperature),
           findsOneWidget);
-      expect(find.descendant(of: weatherClockRow, matching: clock),
+      expect(find.descendant(of: weatherClockPanel, matching: clock),
           findsOneWidget);
       expect(find.textContaining('MET Norway'), findsNothing);
       expect(
