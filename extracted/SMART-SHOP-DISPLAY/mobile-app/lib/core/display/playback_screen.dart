@@ -186,28 +186,20 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
             style: nameStyle,
           ),
           const SizedBox(height: 3),
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Text(
-              product.priceText,
-              textDirection: TextDirection.ltr,
-              textAlign: TextAlign.center,
-              style: priceStyle,
-            ),
+          Text(
+            product.priceText,
+            textAlign: TextAlign.center,
+            style: priceStyle,
           ),
           if (product.originalPriceText != null)
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text(
-                product.originalPriceText!,
-                textDirection: TextDirection.ltr,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: compact ? 19 : 22,
-                  decoration: TextDecoration.lineThrough,
-                  decorationColor: Colors.white70,
-                ),
+            Text(
+              product.originalPriceText!,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white70,
+                fontSize: compact ? 19 : 22,
+                decoration: TextDecoration.lineThrough,
+                decorationColor: Colors.white70,
               ),
             ),
         ],
