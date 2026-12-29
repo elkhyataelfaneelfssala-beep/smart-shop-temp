@@ -145,9 +145,12 @@ class _ProductImagesEditorState extends State<_ProductImagesEditor> {
     try {
       final picked = await _picker.pickMultiImage();
       if (picked.isEmpty || !mounted) return;
-      final accepted = picked.take(remaining).toList(growable: false);
+      final selection = selectProductImages(
+        currentImages: _paths,
+        selectedImages: picked,
+      );
       final imageBytes = <Uint8List>[];
-      for (final image in accepted) {
+      for (final image in selection.acceptedImages) {
         imageBytes.add(await image.readAsBytes());
       }
       if (!mounted) return;
@@ -157,7 +160,7 @@ class _ProductImagesEditorState extends State<_ProductImagesEditor> {
       if (!mounted) return;
       setState(() => _paths = _draft.paths);
       widget.onChanged(_paths);
-      if (picked.length > remaining) {
+      if (selection.rejectedCount > 0) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(AppTranslations.of(context).get('productImagesSelectionLimited')),
