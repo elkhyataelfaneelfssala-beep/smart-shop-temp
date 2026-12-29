@@ -951,6 +951,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final updated = [...products]..removeAt(index);
     if (await _persistProducts(updated) && mounted) {
       setState(() => products = updated);
+      await _deleteProductImages(product.imagePaths);
+    }
+  }
+
+  Future<void> _deleteProductImages(Iterable<String> paths) async {
+    final storage = ProductImageStorage();
+    for (final path in paths) {
+      try {
+        await storage.deleteImage(path);
+      } catch (_) {
+        // Keep product operations successful; an orphaned private image is safe.
+      }
     }
   }
 
@@ -964,6 +976,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     updated[index] = result;
     if (await _persistProducts(updated) && mounted) {
       setState(() => products = updated);
+      final retained = result.imagePaths.toSet();
+      await _deleteProductImages(
+        current.imagePaths.where((path) => !retained.contains(path)),
+      );
     }
   }
 
@@ -1234,6 +1250,46 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ],
   );
 
+  Widget _productThumbnail(Product product) {
+    final path = product.mainImagePath;
+    if (path == null) return const Icon(Icons.inventory_2_outlined);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(9),
+          child: Image.file(
+            File(path),
+            width: 52,
+            height: 52,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) =>
+                const Icon(Icons.inventory_2_outlined),
+          ),
+        ),
+        if (product.imagePaths.length > 1)
+          PositionedDirectional(
+            bottom: -5,
+            end: -7,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                product.imagePaths.length.toString(),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onPrimary,
+                  fontSize: 10,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _productsSection(AppTranslations t) => ListView(
     key: const PageStorageKey('products-section'),
     padding: const EdgeInsets.all(16),
@@ -1255,7 +1311,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ? '${product.price.toStringAsFixed(2)} ${product.currency}'
           : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}  •  ${t.get('beforeDiscountInline')} ${product.price.toStringAsFixed(2)}';
         return Card(child: ListTile(
-          leading: const Icon(Icons.inventory_2_outlined),
+          leading: _productThumbnail(product),
           title: Text(product.name),
           subtitle: Text(subtitle, textDirection: TextDirection.ltr),
           trailing: Row(
