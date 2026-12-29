@@ -29,6 +29,28 @@ Widget _dashboard() => MaterialApp(
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test('defaults to full screen and persists/restores selected display template', () async {
+    final preferences = await SharedPreferences.getInstance();
+
+    expect(
+      (await StoreDisplaySettings.load(preferences)).displayTemplate,
+      StoreDisplayTemplate.fullScreen,
+    );
+
+    const defaults = StoreDisplaySettings();
+    final selected = defaults.copyWith(
+      displayTemplate: StoreDisplayTemplate.blurredBackground,
+    );
+    expect(await selected.save(preferences), isTrue);
+
+    final restored = await StoreDisplaySettings.load(preferences);
+    expect(restored.displayTemplate, StoreDisplayTemplate.blurredBackground);
+    expect(
+      preferences.getString(StoreDisplaySettings.displayTemplateKey),
+      'blurred_background',
+    );
+  });
+
   test('persists and restores store name and independent visibility settings',
       () async {
     final preferences = await SharedPreferences.getInstance();
