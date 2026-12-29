@@ -604,7 +604,7 @@ void main() {
   testWidgets('catalog display renders a product with its image and price',
       (tester) async {
     SharedPreferences.setMockInitialValues({
-      DashboardScreen.productsStorageKey:
+      'smart_shop_display_products_v1':
           '[{"name":"حذاء العرض","price":320,"currency":"MAD","promoPrice":275,"imagePaths":["/catalog/shoe.jpg"]}]',
     });
     await openCatalogDisplay(tester);
@@ -618,7 +618,7 @@ void main() {
   testWidgets('catalog display rotates through all images of a product',
       (tester) async {
     SharedPreferences.setMockInitialValues({
-      DashboardScreen.productsStorageKey:
+      'smart_shop_display_products_v1':
           '[{"name":"حقيبة متعددة الصور","price":190,"currency":"MAD","imagePaths":["/catalog/bag-front.jpg","/catalog/bag-side.jpg","/catalog/bag-back.jpg"]}]',
     });
     await openCatalogDisplay(tester);
@@ -633,7 +633,7 @@ void main() {
   testWidgets('catalog display keeps products without images visible',
       (tester) async {
     SharedPreferences.setMockInitialValues({
-      DashboardScreen.productsStorageKey:
+      'smart_shop_display_products_v1':
           '[{"name":"منتج بلا صورة","price":85,"currency":"MAD","imagePaths":[]}]',
     });
     await openCatalogDisplay(tester);
@@ -646,7 +646,7 @@ void main() {
   testWidgets('empty product catalog asks the user to add a product',
       (tester) async {
     SharedPreferences.setMockInitialValues({
-      DashboardScreen.productsStorageKey: '[]',
+      'smart_shop_display_products_v1': '[]',
     });
     await openCatalogDisplay(tester);
 
