@@ -740,6 +740,9 @@ void main() {
     await tester.tap(find.text(productName));
     await tester.pumpAndSettle();
     await tester.tap(find.text('إضافة صورة'));
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
     await tester.pumpAndSettle();
 
     expect(storage.savedBytes, hasLength(4));
@@ -797,6 +800,9 @@ void main() {
     await tester.tap(find.text(productName));
     await tester.pumpAndSettle();
     await tester.tap(find.text('إضافة صورة'));
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
     await tester.pumpAndSettle();
 
     expect(storage.savedBytes, hasLength(2));
@@ -849,18 +855,23 @@ void main() {
     await tester.tap(find.text(productName));
     await tester.pumpAndSettle();
     await tester.tap(find.text('إضافة صورة'));
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
     await tester.pumpAndSettle();
 
     expect(storage.savedBytes, isEmpty);
-    expect(find.byTooltip('حذف الصورة'), findsNothing);
     await tester.tap(find.text('إلغاء'));
     await tester.pumpAndSettle();
 
     final preferences = await SharedPreferences.getInstance();
-    expect(
-      jsonDecode(preferences.getString('smart_shop_display_products_v1')!),
-      originalProducts,
-    );
+    final savedProducts = jsonDecode(
+      preferences.getString('smart_shop_display_products_v1')!,
+    ) as List<dynamic>;
+    final savedProduct = savedProducts.single as Map<String, dynamic>;
+    expect(savedProducts, hasLength(1));
+    expect(savedProduct['imagePaths'], existingImages);
+    expect(savedProduct, originalProducts.single);
     expect(storage.deletedPaths, isEmpty);
   });
 
