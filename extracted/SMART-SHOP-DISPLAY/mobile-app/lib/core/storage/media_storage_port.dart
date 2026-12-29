@@ -65,6 +65,12 @@ abstract interface class MediaStoragePort {
     required String screenId,
   });
 
+  /// Retires the current active playlist, leaving no active playlist for the screen.
+  Future<void> deactivateActivePlaylist({
+    required String ownerId,
+    required String screenId,
+  });
+
   /// Atomically creates and activates an owner-scoped display playlist.
   Future<MediaActivatedPlaylist> createAndActivatePlaylist({
     required String ownerId,
