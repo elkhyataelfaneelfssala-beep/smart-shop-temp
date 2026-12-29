@@ -209,6 +209,14 @@ void main() {
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('تشغيل قائمة العرض النشطة'), sectionKey: 'display-section');
+    final emptyPlaylistTile = tester.widget<ListTile>(
+      find.ancestor(
+        of: find.text('تشغيل قائمة العرض النشطة'),
+        matching: find.byType(ListTile),
+      ).first,
+    );
+    expect(emptyPlaylistTile.enabled, isFalse);
+    expect(find.text('لا توجد قائمة بعد، استورد صوراً أولاً'), findsOneWidget);
     await tester.tap(find.text('تشغيل قائمة العرض النشطة'));
     await tester.pumpAndSettle();
 
