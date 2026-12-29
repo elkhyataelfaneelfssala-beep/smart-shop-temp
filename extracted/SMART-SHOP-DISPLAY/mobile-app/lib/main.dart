@@ -1847,6 +1847,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Builder(builder: (context) {
             final city = _weatherRepository?.selectedCity ?? MoroccanCity.cities.first;
             final next = MoroccanPrayerTimes.nextPrayer(city, _now);
+            final prayer = switch (next.prayer) { MoroccanPrayer.fajr => 'prayerFajr', MoroccanPrayer.sunrise => 'prayerSunrise', MoroccanPrayer.dhuhr => 'prayerDhuhr', MoroccanPrayer.asr => 'prayerAsr', MoroccanPrayer.maghrib => 'prayerMaghrib', MoroccanPrayer.isha => 'prayerIsha' };
+            return Padding(padding: const EdgeInsets.only(top: 12), child: Text('${t.get(city.nameKey)} · ${t.get(prayer)} · ${next.formattedTime}'));
+          }),
+          Builder(builder: (context) {
+            final city = _weatherRepository?.selectedCity ?? MoroccanCity.cities.first;
+            final next = MoroccanPrayerTimes.nextPrayer(city, _now);
             final name = switch (next.prayer) { MoroccanPrayer.fajr => 'prayerFajr', MoroccanPrayer.sunrise => 'prayerSunrise', MoroccanPrayer.dhuhr => 'prayerDhuhr', MoroccanPrayer.asr => 'prayerAsr', MoroccanPrayer.maghrib => 'prayerMaghrib', MoroccanPrayer.isha => 'prayerIsha' };
             return Padding(padding: const EdgeInsets.only(top: 12), child: Text('${t.get(city.nameKey)} · ${t.get(name)} · ${next.formattedTime}'));
           }),
