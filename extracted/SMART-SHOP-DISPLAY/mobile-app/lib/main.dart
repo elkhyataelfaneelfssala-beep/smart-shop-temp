@@ -1062,7 +1062,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ];
       var playlistItems = const <PlaybackPlanItem>[];
       var baseDirectory = '';
-      if (_hasActivePlaylist) {
+      if (_hasActivePlaylist || _playlistAvailabilityFailed) {
         try {
           final identity = await _identityProvider.loadIdentity();
           if (!mounted) return;
@@ -1082,7 +1082,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               break;
           }
         } catch (_) {
-          if (!hasProducts) rethrow;
+          rethrow;
         }
       }
 
