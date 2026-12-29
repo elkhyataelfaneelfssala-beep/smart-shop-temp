@@ -268,6 +268,8 @@ void main() {
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('تشغيل العرض'), sectionKey: 'display-section');
+    await tester.tap(find.text('تشغيل العرض'));
+    await tester.pumpAndSettle();
     expect(find.byType(PlaybackScreen), findsOneWidget);
     expect(find.text('قميص رجالي'), findsOneWidget);
   });
