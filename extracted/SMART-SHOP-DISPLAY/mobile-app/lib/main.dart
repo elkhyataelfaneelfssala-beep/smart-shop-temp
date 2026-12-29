@@ -1476,45 +1476,61 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _homeDisplayPreview(AppTranslations t) {
     final firstProduct = products.isEmpty ? null : products.first;
     final imagePath = firstProduct?.mainImagePath;
-    final previewPrice = firstProduct?.price;
-    final formattedPrice = previewPrice == null ? null : formatMoroccanPrice(previewPrice, Localizations.localeOf(context), unit: firstProduct?.unit);
-    return _sectionCard(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(t.get('displayPreview'),
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
-          Container(
-            constraints: const BoxConstraints(minHeight: 190),
-            padding: EdgeInsets.zero,
-            decoration: BoxDecoration(
-              color: Colors.black,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-            ),
-            child: Stack(children: [
-              if (firstProduct != null && imagePath != null)
-                Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File(imagePath), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black))))
-              else
-                const Positioned.fill(child: ColoredBox(color: Color(0xFF20242B))),
-              if (firstProduct != null) Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: 0.1), Colors.black.withValues(alpha: 0.82)])))),
-              PositionedDirectional(top: 8, end: 8, child: DecoratedBox(decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(8)), child: Padding(padding: const EdgeInsets.all(5), child: _homeStoreIdentity(logoSize: 34)))),
-              if (firstProduct == null)
-                Center(child: Text(t.get('previewAddFirstProduct'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)))
-              else
-                Align(alignment: Alignment.bottomCenter, child: Padding(padding: const EdgeInsets.fromLTRB(8, 58, 8, 12), child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  if (firstProduct.badge != null) Chip(label: Text(t.get(_productBadgeKey(firstProduct.badge!)))),
-                  Text(firstProduct.name, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black, blurRadius: 8)])),
-                  if (formattedPrice != null) Text(formattedPrice, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black, blurRadius: 8)])),
-                  if (firstProduct.oldPrice != null) Text(formatMoroccanPrice(firstProduct.oldPrice!, Localizations.localeOf(context)), style: const TextStyle(color: Colors.white70, decoration: TextDecoration.lineThrough)),
-                  if (firstProduct.description?.isNotEmpty == true) Text(firstProduct.description!, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
-                ]))),
-            ]),
-          ),
-        ],
+    final template = _storeSettings.displayTemplate;
+    final priceText = firstProduct == null ? null :
+      formatMoroccanPrice(firstProduct.price, Localizations.localeOf(context), unit: firstProduct.unit);
+    final oldPriceText = firstProduct?.oldPrice == null ? null :
+      formatMoroccanPrice(firstProduct!.oldPrice!, Localizations.localeOf(context));
+    Widget productInfo({required bool compact}) => DecoratedBox(
+      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.76),
+        borderRadius: compact ? BorderRadius.zero : BorderRadius.circular(10)),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 10, vertical: compact ? 7 : 10),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (firstProduct!.badge != null)
+            Text(t.get(_productBadgeKey(firstProduct.badge!)), style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
+          Text(firstProduct.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white, fontSize: compact ? 14 : 18, fontWeight: FontWeight.bold)),
+          if (priceText != null) Text(priceText,
+            style: TextStyle(color: Colors.white, fontSize: compact ? 13 : 16, fontWeight: FontWeight.bold)),
+          if (oldPriceText != null) Text(oldPriceText,
+            style: const TextStyle(color: Colors.white70, decoration: TextDecoration.lineThrough)),
+        ]),
       ),
     );
+    return _sectionCard(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(t.get('displayPreview'), style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 12),
+      Container(
+        constraints: const BoxConstraints(minHeight: 190),
+        height: 190,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant)),
+        child: Stack(fit: StackFit.expand, children: [
+          if (imagePath != null)
+            StoreDisplayImage(imagePath: imagePath, template: template,
+              imageKey: const ValueKey('home-preview-image'))
+          else
+            const ColoredBox(color: Color(0xFF20242B)),
+          if (firstProduct != null && template != StoreDisplayTemplate.infoBar)
+            const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                colors: [Color(0x11000000), Color(0xCC000000)])))),
+          PositionedDirectional(top: 8, end: 8, child: DecoratedBox(
+            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(8)),
+            child: Padding(padding: const EdgeInsets.all(5), child: _homeStoreIdentity(logoSize: 34)))),
+          if (firstProduct == null)
+            Center(child: Text(t.get('previewAddFirstProduct'), textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)))
+          else if (template == StoreDisplayTemplate.infoBar)
+            Align(alignment: Alignment.bottomCenter, child: productInfo(compact: true))
+          else
+            Align(alignment: Alignment.bottomCenter, child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 48, 8, 8), child: productInfo(compact: false))),
+        ]),
+      ),
+    ]));
   }
 
   Widget _homeSection(AppTranslations t) {
