@@ -31,9 +31,23 @@ jobs:
         run: gradle -p android :app:testDebugUnitTest
       - name: Build debug APK
         run: flutter build apk --debug
-      - name: Print debug APK certificate SHA-256
+      - name: Verify debug APK certificate SHA-256
+        shell: bash
         run: |
-          keytool -printcert -jarfile build/app/outputs/flutter-apk/app-debug.apk | sed -n 's/^[[:space:]]*SHA256: //p'
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-debug.apk"
+          test -s "$APK"
+          ACTUAL="$(keytool -printcert -jarfile "$APK" | sed -nE 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -n 1 | tr -d '\r')"
+          EXPECTED="DA:53:40:AB:E0:13:26:42:98:FE:27:13:2D:C1:C3:B8:D1:02:CD:11:E4:CE:54:74:19:EC:1E:CC:31:FE:F8:D0"
+          if [[ -z "$ACTUAL" ]]; then
+            echo "::error::APK certificate SHA-256 extraction returned an empty value"
+            exit 1
+          fi
+          echo "APK certificate SHA-256: $ACTUAL"
+          if [[ "$ACTUAL" != "$EXPECTED" ]]; then
+            echo "::error::APK certificate SHA-256 mismatch. Expected $EXPECTED but got $ACTUAL"
+            exit 1
+          fi
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
