@@ -1026,14 +1026,82 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _startProductCatalogPlayback() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => _ProductCatalogPlaybackScreen(
-          products: List<Product>.unmodifiable(products),
+  Future<void> _startUnifiedDisplay() async {
+    if (_isLoadingPlayback) return;
+    final hasProducts = products.isNotEmpty;
+    if (!hasProducts && !_hasActivePlaylist) return;
+    setState(() => _isLoadingPlayback = true);
+
+    try {
+      final catalogItems = [
+        for (final product in products)
+          CatalogDisplayItem(
+            name: product.name,
+            priceText: product.promoPrice == null
+                ? '${product.price.toStringAsFixed(2)} ${product.currency}'
+                : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}',
+            originalPriceText: product.promoPrice == null
+                ? null
+                : '${AppTranslations.of(context).get('beforeDiscountInline')} ${product.price.toStringAsFixed(2)} ${product.currency}',
+            imagePath: product.mainImagePath,
+          ),
+      ];
+      var playlistItems = const <PlaybackPlanItem>[];
+      var baseDirectory = '';
+      if (_hasActivePlaylist || _playlistAvailabilityFailed) {
+        final identity = await _identityProvider.loadIdentity();
+        if (!mounted) return;
+        final result = await _loadPlayback(identity);
+        if (!mounted) return;
+        switch (result.status) {
+          case ActivePlaylistPlaybackStatus.ready:
+            final resolvedBaseDirectory = result.baseDirectory;
+            if (resolvedBaseDirectory == null) {
+              throw StateError('Ready playback result has no base directory.');
+            }
+            playlistItems = result.items;
+            baseDirectory = resolvedBaseDirectory;
+          case ActivePlaylistPlaybackStatus.noActivePlaylist:
+          case ActivePlaylistPlaybackStatus.emptyPlaylist:
+          case ActivePlaylistPlaybackStatus.noVisualItems:
+            if (!hasProducts) {
+              _showPlaybackMessage(
+                AppTranslations.of(context).get('displayNothingToPlay'),
+              );
+              return;
+            }
+        }
+      }
+
+      if (!hasProducts && playlistItems.isEmpty) {
+        _showPlaybackMessage(
+          AppTranslations.of(context).get('displayNothingToPlay'),
+        );
+        return;
+      }
+
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PlaybackScreen(
+            items: playlistItems,
+            baseDirectory: baseDirectory,
+            catalogItems: catalogItems,
+            storeSettings: _storeSettings,
+            weatherSnapshot: _weatherSnapshot,
+            showWeather: _weatherEnabled,
+            prayerCity: _weatherRepository?.selectedCity ??
+                MoroccanCity.cities.first,
+          ),
         ),
-      ),
-    );
+      );
+    } catch (_) {
+      if (!mounted) return;
+      _showPlaybackMessage(
+        AppTranslations.of(context).get('playbackLoadFailed'),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoadingPlayback = false);
+    }
   }
 
   Future<void> _startPlayback() async {
@@ -1354,29 +1422,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
     children: [
       _sectionCard(ListTile(
         contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.storefront),
-        title: Text(t.get('showMyProducts')),
-        subtitle: Text(t.get('showMyProductsDescription')),
-        trailing: const Icon(Icons.play_arrow),
-        onTap: _startProductCatalogPlayback,
-      )),
-      _sectionCard(ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.play_circle_outline),
-        title: Text(t.get('playActivePlaylist')),
-        subtitle: !_hasActivePlaylist && !_playlistAvailabilityFailed
-            ? Text(t.get('noActivePlaylistImportFirst'))
-            : null,
+        leading: const Icon(Icons.play_circle_fill),
+        title: Text(t.get('startUnifiedDisplay')),
+        subtitle: products.isEmpty && !_hasActivePlaylist
+            ? Text(t.get('displayAddProductOrImport'))
+            : Text(t.get('unifiedDisplayDescription')),
         trailing: _isLoadingPlayback
-          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-          : const Icon(Icons.play_arrow),
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.play_arrow),
         enabled: !_isLoadingPlayback &&
             !_isCheckingPlaylistAvailability &&
-            (_hasActivePlaylist || _playlistAvailabilityFailed),
+            (products.isNotEmpty || _hasActivePlaylist ||
+                _playlistAvailabilityFailed),
         onTap: !_isLoadingPlayback &&
                 !_isCheckingPlaylistAvailability &&
-                (_hasActivePlaylist || _playlistAvailabilityFailed)
-            ? _startPlayback
+                (products.isNotEmpty || _hasActivePlaylist ||
+                    _playlistAvailabilityFailed)
+            ? _startUnifiedDisplay
             : null,
       )),
       _sectionCard(ListTile(
