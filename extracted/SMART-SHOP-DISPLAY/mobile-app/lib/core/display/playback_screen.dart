@@ -22,6 +22,7 @@ class PlaybackScreen extends StatefulWidget {
     this.weatherSnapshot,
     this.showWeather = true,
     this.prayerCity,
+    this.now = DateTime.now,
   });
 
   final Iterable<PlaybackPlanItem> items;
@@ -36,6 +37,7 @@ class PlaybackScreen extends StatefulWidget {
   final WeatherSnapshot? weatherSnapshot;
   final bool showWeather;
   final MoroccanCity? prayerCity;
+  final DateTime Function() now;
 
   @override
   State<PlaybackScreen> createState() => _PlaybackScreenState();
@@ -46,7 +48,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   Timer? _itemTimer;
   Timer? _exitControlsTimer;
   Timer? _clockTimer;
-  DateTime _now = DateTime.now();
+  late DateTime _now;
   VideoPlayerController? _videoController;
   VoidCallback? _videoListener;
   PlaybackPlanItem? _activeItem;
@@ -57,11 +59,12 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   @override
   void initState() {
     super.initState();
+    _now = widget.now();
     _playbackController = PlaybackController(widget.items);
     _activateCurrentItem();
     if (widget.storeSettings.showClock || widget.storeSettings.showPrayerTimes) {
       _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
-        if (mounted) setState(() => _now = DateTime.now());
+        if (mounted) setState(() => _now = widget.now());
       });
     }
   }
