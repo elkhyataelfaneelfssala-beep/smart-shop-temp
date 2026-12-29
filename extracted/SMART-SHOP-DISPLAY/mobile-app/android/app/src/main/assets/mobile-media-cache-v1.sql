@@ -284,8 +284,8 @@ BEFORE DELETE ON playlist_items
 FOR EACH ROW
 WHEN (SELECT state FROM playlists
       WHERE owner_id=OLD.owner_id AND screen_id=OLD.screen_id
-        AND playlist_id=OLD.playlist_id) <> 'DRAFT'
+        AND playlist_id=OLD.playlist_id) NOT IN ('DRAFT','RETIRED')
 BEGIN
-    SELECT RAISE(ABORT, 'playlist items can only be removed from DRAFT playlists');
+    SELECT RAISE(ABORT, 'playlist items can only be removed from DRAFT or RETIRED playlists');
 END;
 
