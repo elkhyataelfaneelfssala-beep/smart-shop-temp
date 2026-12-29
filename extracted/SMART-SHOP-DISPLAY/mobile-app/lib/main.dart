@@ -74,12 +74,20 @@ class Product {
     double? price,
     String? currency,
     double? promoPrice,
+    double? oldPrice,
+    String? badge,
+    String? unit,
+    String? description,
     List<String>? imagePaths,
   }) => Product(
     name: name ?? this.name,
     price: price ?? this.price,
     currency: currency ?? this.currency,
     promoPrice: promoPrice ?? this.promoPrice,
+    oldPrice: oldPrice ?? this.oldPrice,
+    badge: badge ?? this.badge,
+    unit: unit ?? this.unit,
+    description: description ?? this.description,
     imagePaths: imagePaths ?? this.imagePaths,
   );
 
@@ -1476,8 +1484,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
           Container(
-            constraints: const BoxConstraints(minHeight: 178),
-            padding: const EdgeInsets.all(16),
+            constraints: const BoxConstraints(minHeight: 190),
+            padding: EdgeInsets.zero,
             decoration: BoxDecoration(
               color: Colors.black,
               borderRadius: BorderRadius.circular(16),
@@ -1489,7 +1497,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               else
                 const Positioned.fill(child: ColoredBox(color: Color(0xFF20242B))),
               if (firstProduct != null) Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: 0.1), Colors.black.withValues(alpha: 0.82)])))),
-              PositionedDirectional(top: 8, end: 8, child: _homeStoreIdentity(logoSize: 34)),
+              PositionedDirectional(top: 8, end: 8, child: DecoratedBox(decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(8)), child: Padding(padding: const EdgeInsets.all(5), child: _homeStoreIdentity(logoSize: 34)))),
               if (firstProduct == null)
                 Center(child: Text(t.get('previewAddFirstProduct'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)))
               else
@@ -1691,12 +1699,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(t.get('showClock')),
-          value: _storeSettings.showClock,
-          onChanged: (value) => _saveStoreSettings(showClock: value),
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
           title: Text(t.get('weatherShow')),
           value: _weatherEnabled,
           onChanged: _setWeatherEnabled,
@@ -1842,6 +1844,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
             )).toList(),
             onChanged: (city) { if (city != null) _refreshWeather(city); },
           ),
+          Builder(builder: (context) {
+            final city = _weatherRepository?.selectedCity ?? MoroccanCity.cities.first;
+            final next = MoroccanPrayerTimes.nextPrayer(city, _now);
+            final name = switch (next.prayer) { MoroccanPrayer.fajr => 'prayerFajr', MoroccanPrayer.sunrise => 'prayerSunrise', MoroccanPrayer.dhuhr => 'prayerDhuhr', MoroccanPrayer.asr => 'prayerAsr', MoroccanPrayer.maghrib => 'prayerMaghrib', MoroccanPrayer.isha => 'prayerIsha' };
+            return Padding(padding: const EdgeInsets.only(top: 12), child: Text('${t.get(city.nameKey)} · ${t.get(name)} · ${next.formattedTime}'));
+          }),
+
         ],
       )),
     ],
