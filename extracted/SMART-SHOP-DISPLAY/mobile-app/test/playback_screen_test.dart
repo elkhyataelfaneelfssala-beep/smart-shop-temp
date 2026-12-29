@@ -234,6 +234,7 @@ void main() {
             showPrayerTimes: true,
           ),
           prayerCity: city,
+          now: () => now,
           itemBuilder: (item, onFinished) =>
               const ColoredBox(color: Colors.black),
         ),
