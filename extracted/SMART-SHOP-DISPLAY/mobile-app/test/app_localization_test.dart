@@ -91,7 +91,7 @@ void main() {
     expect(Directionality.of(tester.element(find.text('Display content'))),
         TextDirection.ltr);
     expect(find.textContaining('149.00 MAD'), findsOneWidget);
-    expect(find.textContaining('Avant remise 180.00'), findsOneWidget);
+    expect(find.textContaining('Before discount 180.00'), findsOneWidget);
   });
 
   testWidgets('returns to Arabic and restores RTL direction',
