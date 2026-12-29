@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/core/display/active_playlist_playback_loader.dart';
 import '../lib/core/localization/app_translations.dart';
 import '../lib/core/products/product_images_draft.dart';
+import '../lib/core/storage/product_image_storage.dart';
 import '../lib/main.dart';
 
 
