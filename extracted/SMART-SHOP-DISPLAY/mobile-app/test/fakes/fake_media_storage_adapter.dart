@@ -162,6 +162,20 @@ class FakeMediaStorageAdapter implements MediaStoragePort {
   }
 
   @override
+  Future<void> deactivateActivePlaylist({
+    required String ownerId,
+    required String screenId,
+  }) async {
+    if (ownerId.trim().isEmpty || screenId.trim().isEmpty) {
+      throw ArgumentError('ownerId and screenId are required.');
+    }
+    final playlist = activePlaylistForTest;
+    if (playlist != null && playlist.ownerId == ownerId && playlist.screenId == screenId) {
+      activePlaylistForTest = null;
+    }
+  }
+
+  @override
   Future<MediaActivePlaylist?> getActivePlaylist({
     required String ownerId,
     required String screenId,
