@@ -1073,7 +1073,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         await bootstrap.service.createAndActivatePlaylist(
           ownerId: identity.ownerId,
           screenId: identity.screenId,
-          playlistId: 'local_${manifestSha256.substring(0, 24)}',
+          playlistId: 'local_${manifestSha256.substring(0, 16)}_${generatedAt.millisecondsSinceEpoch}',
           revision: active.revision + 1,
           manifestSha256: manifestSha256,
           generatedAt: generatedAt,
