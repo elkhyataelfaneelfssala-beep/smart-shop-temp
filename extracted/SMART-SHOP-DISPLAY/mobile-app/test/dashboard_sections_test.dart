@@ -51,7 +51,7 @@ void main() {
     await tester.tap(find.text('الرئيسية'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('تشغيل قائمة العرض النشطة'),
+      find.text('تشغيل العرض'),
       300,
       scrollable: find.descendant(
         of: find.byKey(const PageStorageKey('home-section')),
@@ -59,7 +59,7 @@ void main() {
       ).first,
     );
     await tester.pumpAndSettle();
-    expect(find.text('تشغيل قائمة العرض النشطة'), findsOneWidget);
+    expect(find.text('تشغيل العرض'), findsOneWidget);
   });
 
   testWidgets('add product action is only available in products section',
