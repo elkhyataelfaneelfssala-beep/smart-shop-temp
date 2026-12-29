@@ -347,7 +347,61 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       return const SizedBox.shrink();
     }
 
-    return Positioned(
+    return Stack(
+      children: [
+        if (showName)
+          Positioned(
+            top: 0,
+            left: 12,
+            right: showLogo ? 12 : 12,
+            child: SafeArea(
+              child: IgnorePointer(
+                child: Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.42),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (showLogo)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 10),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.file(
+                                  File(logoPath),
+                                  width: 40,
+                                  height: 40,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                ),
+                              ),
+                            ),
+                          Flexible(
+                            child: Text(
+                              settings.storeName.trim(),
+                              softWrap: false,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        Positioned(
       left: 12,
       right: 12,
       bottom: 12,
@@ -445,6 +499,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           ),
         ),
       ),
+        ),
+      ],
     );
   }
 
