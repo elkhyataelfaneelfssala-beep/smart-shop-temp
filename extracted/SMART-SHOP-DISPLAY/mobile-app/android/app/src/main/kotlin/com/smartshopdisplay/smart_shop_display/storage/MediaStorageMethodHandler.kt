@@ -83,6 +83,9 @@ class MediaStorageMethodHandler(
                     result.success(createAndActivatePlaylist(arguments))
                 MediaStorageChannelContract.METHOD_GET_ACTIVE_PLAYLIST ->
                     result.success(getActivePlaylist(arguments))
+                MediaStorageChannelContract.METHOD_DEACTIVATE_ACTIVE_PLAYLIST -> {
+                    deactivateActivePlaylist(arguments); result.success(null)
+                }
             }
         } catch (error: MediaStorageException) {
             val code = MediaStorageChannelContract.ERROR_MAPPING[error.reason] ?: "platformFailure"
@@ -92,6 +95,14 @@ class MediaStorageMethodHandler(
         }
     }
 
+
+    private fun deactivateActivePlaylist(args: Map<*, *>) {
+        validateMethodArguments(MediaStorageChannelContract.METHOD_DEACTIVATE_ACTIVE_PLAYLIST, args)
+        val ownerId = args[MediaStorageChannelContract.KEY_OWNER_ID] as String
+        val screenId = args[MediaStorageChannelContract.KEY_SCREEN_ID] as String
+        if (ownerId.isBlank() || screenId.isBlank()) invalidArguments()
+        metadataRepository.deactivateActivePlaylist(ownerId, screenId)
+    }
 
     private fun getActivePlaylist(args: Map<*, *>): Map<String, Any?>? {
         validateMethodArguments(MediaStorageChannelContract.METHOD_GET_ACTIVE_PLAYLIST, args)
