@@ -82,4 +82,52 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text,
         'متجر الاختبار');
   });
+  testWidgets('home removes Firebase and paired-screen cards and shows preview',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_store_name_v1': 'متجر الاختبار',
+      'smart_shop_display_products_v1':
+          '[{"name":"منتج حقيقي","price":320,"currency":"MAD","imagePaths":[]}]',
+    });
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Firebase'), findsNothing);
+    expect(find.text('الشاشات'), findsNothing);
+    expect(find.text('لا توجد شاشة مقترنة بعد'), findsNothing);
+    expect(find.text('معاينة شاشة العرض'), findsOneWidget);
+    expect(find.text('متجر الاختبار'), findsWidgets);
+    expect(find.text('منتج حقيقي'), findsOneWidget);
+    expect(find.text('149 درهم'), findsOneWidget);
+  });
+
+  testWidgets('home preview with no products shows store identity only',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_store_name_v1': 'متجر بلا منتجات',
+      'smart_shop_display_products_v1': '[]',
+    });
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+
+    expect(find.text('معاينة شاشة العرض'), findsOneWidget);
+    expect(find.text('متجر بلا منتجات'), findsWidgets);
+    expect(find.text('قميص رجالي'), findsNothing);
+    expect(find.text('سروال كلاسيكي'), findsNothing);
+    expect(find.text('149 درهم'), findsNothing);
+  });
+
+  testWidgets('home still exposes active display and display-content actions',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1':
+          '[{"name":"عنصر العرض","price":149,"currency":"MAD","imagePaths":[]}]',
+    });
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+
+    expect(find.text('تشغيل العرض'), findsOneWidget);
+    expect(find.text('محتوى العرض'), findsOneWidget);
+  });
+
 }
