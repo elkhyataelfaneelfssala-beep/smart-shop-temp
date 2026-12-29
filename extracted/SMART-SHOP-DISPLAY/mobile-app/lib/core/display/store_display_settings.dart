@@ -1,6 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The selected layout for the store display.
 enum StoreDisplayTemplate {
   fullScreen('full_screen'),
   blurredBackground('blurred_background'),
@@ -80,9 +79,7 @@ class StoreDisplaySettings {
       storeLogoPath: preferences.getString(storeLogoPathKey),
       showStoreLogo: preferences.getBool(showStoreLogoKey) ?? true,
       storeType: preferences.getString(storeTypeKey) ?? 'other',
-      displayTemplate: StoreDisplayTemplate.fromStorage(
-        preferences.getString(displayTemplateKey),
-      ),
+      displayTemplate: StoreDisplayTemplate.fromStorage(preferences.getString(displayTemplateKey)),
     );
   }
 
@@ -100,10 +97,7 @@ class StoreDisplaySettings {
     final logoVisibilitySaved =
         await preferences.setBool(showStoreLogoKey, showStoreLogo);
     final storeTypeSaved = await preferences.setString(storeTypeKey, storeType);
-    final displayTemplateSaved = await preferences.setString(
-      displayTemplateKey,
-      displayTemplate.storageValue,
-    );
+    final displayTemplateSaved = await preferences.setString(displayTemplateKey, displayTemplate.storageValue);
     return nameSaved &&
         nameVisibilitySaved &&
         clockVisibilitySaved &&
