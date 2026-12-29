@@ -47,6 +47,7 @@ class Product {
     this.oldPrice,
     this.unit,
     this.description,
+    this.badge,
     List<String> imagePaths = const [],
   }) : imagePaths = List.unmodifiable(imagePaths) {
     if (imagePaths.length > 4 ||
@@ -61,6 +62,7 @@ class Product {
   final double? oldPrice;
   final String? unit;
   final String? description;
+  final String? badge;
   final List<String> imagePaths;
 
   String? get mainImagePath => imagePaths.isEmpty ? null : imagePaths.first;
@@ -72,6 +74,7 @@ class Product {
     double? oldPrice,
     String? unit,
     String? description,
+    String? badge,
     List<String>? imagePaths,
   }) => Product(
     name: name ?? this.name,
@@ -80,6 +83,7 @@ class Product {
     oldPrice: oldPrice ?? this.oldPrice,
     unit: unit ?? this.unit,
     description: description ?? this.description,
+    badge: badge ?? this.badge,
     imagePaths: imagePaths ?? this.imagePaths,
   );
 
@@ -90,6 +94,7 @@ class Product {
     'oldPrice': oldPrice,
     'unit': unit,
     'description': description,
+    'badge': badge,
     'imagePaths': imagePaths,
   };
 
@@ -101,12 +106,14 @@ class Product {
     final oldPrice = json['oldPrice'];
     final unit = json['unit'];
     final description = json['description'];
+    final badge = json['badge'];
     final rawImages = json['imagePaths'] ?? const <dynamic>[];
     if (name is! String || price is! num || currency is! String ||
         (legacyPromoPrice != null && legacyPromoPrice is! num) ||
         (oldPrice != null && oldPrice is! num) ||
         (unit != null && unit is! String) ||
         (description != null && description is! String) ||
+        (badge != null && (badge is! String || !const {'offer', 'new', 'sold'}.contains(badge))) ||
         rawImages is! List || rawImages.length > 4 ||
         rawImages.any((path) => path is! String || path.trim().isEmpty)) {
       throw const FormatException('Invalid saved product');
@@ -121,6 +128,7 @@ class Product {
       oldPrice: migratedOldPrice,
       unit: unit as String?,
       description: description as String?,
+      badge: badge as String?,
       imagePaths: rawImages.cast<String>(),
     );
   }
@@ -316,6 +324,8 @@ class _AddProductDialogState extends State<_AddProductDialog> {
   late final TextEditingController _oldPriceController;
   late final TextEditingController _unitController;
   late final TextEditingController _descriptionController;
+  String? _badge;
+
   @override
   void initState() {
     super.initState();
@@ -358,6 +368,7 @@ class _AddProductDialogState extends State<_AddProductDialog> {
       oldPrice: oldPrice,
       unit: _unitController.text.trim().isEmpty ? null : _unitController.text.trim(),
       description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
+      badge: _badge,
       imagePaths: _imagePaths,
     ));
   }
@@ -393,6 +404,7 @@ class _AddProductDialogState extends State<_AddProductDialog> {
           TextField(controller: _oldPriceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: t.get('oldPriceOptional'))),
           TextField(controller: _unitController, decoration: InputDecoration(labelText: t.get('unitOptional'))),
           TextField(controller: _descriptionController, maxLines: 2, decoration: InputDecoration(labelText: t.get('descriptionOptional'))),
+          _ProductBadgeSelector(value: _badge, onChanged: (value) => setState(() => _badge = value)),
         ],
       ),
       actions: [
@@ -428,11 +440,13 @@ class _EditProductDialogState extends State<_EditProductDialog> {
   late final TextEditingController _unitController;
   late final TextEditingController _descriptionController;
   String? _validationMessage;
+  String? _badge;
 
   @override
   void initState() {
     super.initState();
     _imagePaths = [...widget.product.imagePaths];
+    _badge = widget.product.badge;
     _nameController = TextEditingController(text: widget.product.name);
     _priceController =
         TextEditingController(text: widget.product.price.toString());
@@ -480,6 +494,7 @@ class _EditProductDialogState extends State<_EditProductDialog> {
         oldPrice: oldPrice,
         unit: _unitController.text.trim().isEmpty ? null : _unitController.text.trim(),
         description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
+        badge: _badge,
         imagePaths: _imagePaths,
       ),
     );
@@ -513,6 +528,7 @@ class _EditProductDialogState extends State<_EditProductDialog> {
         TextField(controller: _oldPriceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: t.get('oldPriceOptional'))),
         TextField(controller: _unitController, decoration: InputDecoration(labelText: t.get('unitOptional'))),
         TextField(controller: _descriptionController, maxLines: 2, decoration: InputDecoration(labelText: t.get('descriptionOptional'))),
+        _ProductBadgeSelector(value: _badge, onChanged: (value) => setState(() => _badge = value)),
         if (_validationMessage != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -536,6 +552,35 @@ class _EditProductDialogState extends State<_EditProductDialog> {
   );
   }
 }
+
+class _ProductBadgeSelector extends StatelessWidget {
+  const _ProductBadgeSelector({required this.value, required this.onChanged});
+  final String? value;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTranslations.of(context);
+    return DropdownButtonFormField<String?>(
+      key: const ValueKey('product-badge-selector'),
+      value: value,
+      decoration: InputDecoration(labelText: t.get('productBadgeOptional')),
+      items: [
+        DropdownMenuItem<String?>(value: null, child: Text(t.get('badgeNone'))),
+        for (final badge in const ['offer', 'new', 'sold'])
+          DropdownMenuItem<String?>(value: badge, child: Text(t.get(_productBadgeKey(badge)))),
+      ],
+      onChanged: onChanged,
+    );
+  }
+}
+
+String _productBadgeKey(String badge) => switch (badge) {
+  'offer' => 'badgeOffer',
+  'new' => 'badgeNew',
+  'sold' => 'badgeSold',
+  _ => 'badgeNone',
+};
 
 class _ProductCatalogPlaybackScreen extends StatefulWidget {
   const _ProductCatalogPlaybackScreen({required this.products});
@@ -598,7 +643,7 @@ class _ProductCatalogPlaybackScreenState
         ? null
         : product.imagePaths[_imageIndex.clamp(0, product.imagePaths.length - 1).toInt()];
     final currentPrice = product.price;
-    final price = '${currentPrice == currentPrice.roundToDouble() ? currentPrice.toStringAsFixed(0) : currentPrice.toString()} ${AppTranslations.of(context).get('currencyDirham')}${product.unit == null ? '' : ' ${product.unit}'}';
+    final price = formatMoroccanPrice(currentPrice, Localizations.localeOf(context), unit: product.unit);
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
@@ -629,6 +674,7 @@ class _ProductCatalogPlaybackScreenState
                   ),
                 ),
                 const SizedBox(height: 22),
+                if (product.badge != null) Chip(label: Text(t.get(_productBadgeKey(product.badge!)))),
                 Text(
                   product.name,
                   textAlign: TextAlign.center,
@@ -643,7 +689,7 @@ class _ProductCatalogPlaybackScreenState
                     style: const TextStyle(color: Colors.white, fontSize: 27)),
                 if (product.oldPrice != null)
                   Text(
-                    '${t.get('beforeDiscountInline')} ${product.oldPrice == product.oldPrice!.roundToDouble() ? product.oldPrice!.toStringAsFixed(0) : product.oldPrice} ${t.get('currencyDirham')}',
+                    formatMoroccanPrice(product.oldPrice!, Localizations.localeOf(context)),
                     style: const TextStyle(
                       color: Colors.white70,
                       fontSize: 18,
@@ -1147,16 +1193,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (product.imagePaths.isEmpty)
             CatalogDisplayItem(
               name: product.name,
-              priceText: '${product.price == product.price.roundToDouble() ? product.price.toStringAsFixed(0) : product.price.toString()} ${AppTranslations.of(context).get('currencyDirham')}${product.unit == null ? '' : ' ${product.unit}'}',
-              originalPriceText: product.oldPrice == null ? null : '${AppTranslations.of(context).get('beforeDiscountInline')} ${product.oldPrice} ${AppTranslations.of(context).get('currencyDirham')}',
+              priceText: formatMoroccanPrice(product.price, Localizations.localeOf(context), unit: product.unit),
+              originalPriceText: product.oldPrice == null ? null : formatMoroccanPrice(product.oldPrice!, Localizations.localeOf(context)),
+              badgeText: product.badge == null ? null : AppTranslations.of(context).get(_productBadgeKey(product.badge!)),
               imagePath: null,
             )
           else
             for (final imagePath in product.imagePaths)
               CatalogDisplayItem(
                 name: product.name,
-                priceText: '${product.price == product.price.roundToDouble() ? product.price.toStringAsFixed(0) : product.price.toString()} ${AppTranslations.of(context).get('currencyDirham')}${product.unit == null ? '' : ' ${product.unit}'}',
-                originalPriceText: product.oldPrice == null ? null : '${AppTranslations.of(context).get('beforeDiscountInline')} ${product.oldPrice} ${AppTranslations.of(context).get('currencyDirham')}',
+                priceText: formatMoroccanPrice(product.price, Localizations.localeOf(context), unit: product.unit),
+                originalPriceText: product.oldPrice == null ? null : formatMoroccanPrice(product.oldPrice!, Localizations.localeOf(context)),
+                badgeText: product.badge == null ? null : AppTranslations.of(context).get(_productBadgeKey(product.badge!)),
                 imagePath: imagePath,
               ),
       ];
@@ -1427,11 +1475,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final firstProduct = products.isEmpty ? null : products.first;
     final imagePath = firstProduct?.mainImagePath;
     final previewPrice = firstProduct?.price;
-    final formattedPrice = previewPrice == null
-        ? null
-        : previewPrice == previewPrice.roundToDouble()
-            ? previewPrice.toStringAsFixed(0)
-            : previewPrice.toString();
+    final formattedPrice = previewPrice == null ? null : formatMoroccanPrice(previewPrice, Localizations.localeOf(context), unit: firstProduct?.unit);
     return _sectionCard(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1458,9 +1502,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Center(child: Text(t.get('previewAddFirstProduct'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)))
               else
                 Align(alignment: Alignment.bottomCenter, child: Padding(padding: const EdgeInsets.fromLTRB(8, 58, 8, 12), child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (firstProduct.badge != null) Chip(label: Text(t.get(_productBadgeKey(firstProduct.badge!)))),
                   Text(firstProduct.name, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black, blurRadius: 8)])),
-                  if (formattedPrice != null) Text('${formattedPrice} ${t.get('currencyDirham')}${firstProduct.unit == null ? '' : ' ${firstProduct.unit}'}', textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black, blurRadius: 8)])),
-                  if (firstProduct.oldPrice != null) Text('${firstProduct.oldPrice} ${t.get('currencyDirham')}', style: const TextStyle(color: Colors.white70, decoration: TextDecoration.lineThrough)),
+                  if (formattedPrice != null) Text(formattedPrice, textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black, blurRadius: 8)])),
+                  if (firstProduct.oldPrice != null) Text(formatMoroccanPrice(firstProduct.oldPrice!, Localizations.localeOf(context)), style: const TextStyle(color: Colors.white70, decoration: TextDecoration.lineThrough)),
                   if (firstProduct.description?.isNotEmpty == true) Text(firstProduct.description!, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
                 ]))),
             ]),
@@ -1570,14 +1615,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ...products.asMap().entries.map((entry) {
             final product = entry.value;
             String money(double value) => value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toString();
-            final subtitle = '${money(product.price)} ${t.get('currencyDirham')}${product.unit == null ? '' : ' ${product.unit}'}${product.oldPrice == null ? '' : '  •  ${t.get('oldPriceShort')} ${money(product.oldPrice!)}'}';
+            final priceText = formatMoroccanPrice(product.price, Localizations.localeOf(context), unit: product.unit);
+            final oldPriceText = product.oldPrice == null ? null : formatMoroccanPrice(product.oldPrice!, Localizations.localeOf(context));
             return Card(
               key: ValueKey('display-product-${entry.key}'),
               color: Theme.of(context).colorScheme.surfaceContainerLow,
               child: ListTile(
                 leading: _productThumbnail(product),
-                title: Text(product.name),
-                subtitle: Text(subtitle, textDirection: TextDirection.ltr),
+                title: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(product.name),
+                  if (product.badge != null) Chip(label: Text(t.get(_productBadgeKey(product.badge!)))),
+                ]),
+                subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(priceText, textDirection: TextDirection.ltr),
+                  if (oldPriceText != null) Text(oldPriceText, textDirection: TextDirection.ltr, style: const TextStyle(decoration: TextDecoration.lineThrough)),
+                ]),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
