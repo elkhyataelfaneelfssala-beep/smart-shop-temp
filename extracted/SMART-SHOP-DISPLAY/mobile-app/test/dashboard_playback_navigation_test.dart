@@ -62,7 +62,7 @@ Future<List<String>> _createPickerImageFiles(
 void _mockMultiImagePicker(List<String> paths) {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(_imagePickerChannel, (call) async {
-    expect(call.method, 'pickMultiImage');
+    expect(call.method, 'pickImages');
     return paths;
   });
 }
