@@ -576,6 +576,9 @@ void main() {
 
   testWidgets('adds two products consecutively with fresh empty fields',
       (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1': '[]',
+    });
     await tester.pumpWidget(_dashboard(
       loadPlayback: (_) async =>
           _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
@@ -616,7 +619,10 @@ void main() {
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('إضافة منتج'));
+    final addProductButton = find.text('إضافة منتج').first;
+    await tester.ensureVisible(addProductButton);
+    await tester.pumpAndSettle();
+    await tester.tap(addProductButton);
     await tester.pumpAndSettle();
     final fields = find.descendant(
       of: find.byType(AlertDialog),
