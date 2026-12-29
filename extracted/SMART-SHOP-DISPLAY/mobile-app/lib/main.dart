@@ -1061,7 +1061,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ownerId: identity.ownerId,
         screenId: identity.screenId,
         playlistId: 'local_${manifestSha256.substring(0, 24)}',
-        revision: generatedAt.millisecondsSinceEpoch ~/ Duration.millisecondsPerSecond,
+        revision: active.revision + 1,
         manifestSha256: manifestSha256,
         generatedAt: generatedAt,
         items: [
