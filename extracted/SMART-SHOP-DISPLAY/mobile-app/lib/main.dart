@@ -1504,7 +1504,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Align(alignment: Alignment.bottomCenter, child: Padding(padding: const EdgeInsets.fromLTRB(8, 58, 8, 12), child: Column(mainAxisSize: MainAxisSize.min, children: [
                   if (firstProduct.badge != null) Chip(label: Text(t.get(_productBadgeKey(firstProduct.badge!)))),
                   Text(firstProduct.name, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black, blurRadius: 8)])),
-                  if (formattedPrice != null) Text(formattedPrice, textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black, blurRadius: 8)])),
+                  if (formattedPrice != null) Text(formattedPrice, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black, blurRadius: 8)])),
                   if (firstProduct.oldPrice != null) Text(formatMoroccanPrice(firstProduct.oldPrice!, Localizations.localeOf(context)), style: const TextStyle(color: Colors.white70, decoration: TextDecoration.lineThrough)),
                   if (firstProduct.description?.isNotEmpty == true) Text(firstProduct.description!, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
                 ]))),
@@ -1627,7 +1627,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   if (product.badge != null) Chip(label: Text(t.get(_productBadgeKey(product.badge!)))),
                 ]),
                 subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(priceText, textDirection: TextDirection.ltr),
+                  Text(priceText),
                   if (oldPriceText != null) Text(oldPriceText, textDirection: TextDirection.ltr, style: const TextStyle(decoration: TextDecoration.lineThrough)),
                 ]),
                 trailing: Row(
