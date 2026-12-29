@@ -19,12 +19,14 @@ class CatalogDisplayItem {
     required this.priceText,
     required this.imagePath,
     this.originalPriceText,
+    this.badgeText,
   });
 
   final String name;
   final String priceText;
   final String? imagePath;
   final String? originalPriceText;
+  final String? badgeText;
 }
 
 /// Renders a cyclic, full-screen image/video playback plan.
@@ -136,6 +138,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            if (product.badgeText != null)
+              Chip(label: Text(product.badgeText!)),
             Text(
               product.name,
               maxLines: 2,
