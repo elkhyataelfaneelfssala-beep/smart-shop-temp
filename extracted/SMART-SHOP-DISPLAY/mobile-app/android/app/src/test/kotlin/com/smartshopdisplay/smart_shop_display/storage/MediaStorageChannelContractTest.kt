@@ -18,7 +18,7 @@ class MediaStorageChannelContractTest {
     @Test fun approvedMethodsAndArgumentSetsAreDeclaredIncludingRecovery() {
         assertEquals(
             setOf("resolveStorageInfo", "beginWrite", "appendChunk",
-                "verifyWrite", "commitAsset", "removeStaging", "listAssets", "getActivePlaylist", "resolveAsset",
+                "verifyWrite", "commitAsset", "removeStaging", "listAssets", "getActivePlaylist", "deactivateActivePlaylist", "resolveAsset",
                 "deleteAsset", "openAsset", "closeAsset", "runRecovery",
                 "createAndActivatePlaylist"),
             MediaStorageChannelContract.METHOD_ARGUMENTS.keys
