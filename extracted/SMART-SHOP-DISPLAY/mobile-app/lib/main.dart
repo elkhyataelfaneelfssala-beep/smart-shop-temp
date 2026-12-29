@@ -1614,7 +1614,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ...products.asMap().entries.map((entry) {
             final product = entry.value;
-            String money(double value) => value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toString();
             final priceText = formatMoroccanPrice(product.price, Localizations.localeOf(context), unit: product.unit);
             final oldPriceText = product.oldPrice == null ? null : formatMoroccanPrice(product.oldPrice!, Localizations.localeOf(context));
             return Card(
