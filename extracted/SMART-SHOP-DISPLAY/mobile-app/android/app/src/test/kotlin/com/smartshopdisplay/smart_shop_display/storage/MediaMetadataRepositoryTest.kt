@@ -309,6 +309,23 @@ class MediaMetadataRepositoryTest {
         assertEquals(6000L, playlist?.items?.last()?.durationOverrideMs)
     }
 
+    @Test fun deactivateActivePlaylistRetiresOnlyMatchingOwnerAndScreen() {
+        createVerifiedAsset("owner-a", "asset-a", SHA_A)
+        createVerifiedAsset("owner-b", "asset-b", SHA_B)
+        createDraft("owner-a", "screen-a", "playlist-a", 1)
+        repository.addPlaylistItem("owner-a", "screen-a", "playlist-a", PlaylistItemMetadata("asset-a", 0))
+        repository.activatePlaylist("owner-a", "screen-a", "playlist-a", TIME_2)
+        createDraft("owner-b", "screen-a", "playlist-b", 1)
+        repository.addPlaylistItem("owner-b", "screen-a", "playlist-b", PlaylistItemMetadata("asset-b", 0))
+        repository.activatePlaylist("owner-b", "screen-a", "playlist-b", TIME_2)
+
+        repository.deactivateActivePlaylist("owner-a", "screen-a")
+
+        assertNull(repository.getActivePlaylist("owner-a", "screen-a"))
+        assertEquals("RETIRED", repository.getPlaylist("owner-a", "screen-a", "playlist-a")?.state)
+        assertEquals("ACTIVE", repository.getPlaylist("owner-b", "screen-a", "playlist-b")?.state)
+    }
+
     @Test fun atomicPlaylistCreationReplacesPreviousActivePlaylist() {
         createVerifiedAsset("owner-a", "asset-old", SHA_A)
         createVerifiedAsset("owner-a", "asset-new", SHA_B)
