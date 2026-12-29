@@ -144,6 +144,105 @@ void main() {
       expect(image.fit, BoxFit.contain);
     });
 
+    testWidgets('catalog product builds with each display template', (tester) async {
+      for (final template in StoreDisplayTemplate.values) {
+        await tester.pumpWidget(MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: PlaybackScreen(
+            items: const <PlaybackPlanItem>[],
+            baseDirectory: '/unused',
+            catalogItems: const [
+              CatalogDisplayItem(
+                name: 'Test product',
+                priceText: '90 MAD',
+                originalPriceText: '120 MAD',
+                badgeText: 'Offer',
+                imagePath: '/unused/product.jpg',
+              ),
+            ],
+            storeSettings: StoreDisplaySettings(displayTemplate: template),
+          ),
+        ));
+        await tester.pump();
+        expect(find.text('Test product'), findsOneWidget);
+        expect(find.text('90 MAD'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('advertising image builds with each display template', (tester) async {
+      for (final template in StoreDisplayTemplate.values) {
+        await tester.pumpWidget(MaterialApp(
+          home: StoreDisplayImage(
+            imagePath: '/unused/ad.jpg',
+            template: template,
+            imageKey: const ValueKey('ad-foreground-image'),
+          ),
+        ));
+        await tester.pump();
+        expect(find.byKey(const ValueKey('ad-foreground-image')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('full-screen template uses cover and blurred template keeps image contained',
+        (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: StoreDisplayImage(
+          imagePath: '/unused/template.jpg',
+          template: StoreDisplayTemplate.fullScreen,
+        ),
+      ));
+      await tester.pump();
+      expect(tester.widget<Image>(find.byType(Image).first).fit, BoxFit.cover);
+
+      await tester.pumpWidget(const MaterialApp(
+        home: StoreDisplayImage(
+          imagePath: '/unused/template.jpg',
+          template: StoreDisplayTemplate.blurredBackground,
+          imageKey: ValueKey('blurred-foreground'),
+        ),
+      ));
+      await tester.pump();
+      expect(find.byType(ImageFiltered), findsOneWidget);
+      expect(
+        tester.widget<Image>(find.byKey(const ValueKey('blurred-foreground'))).fit,
+        BoxFit.contain,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('info bar shows product price only once', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: PlaybackScreen(
+          items: const <PlaybackPlanItem>[],
+          baseDirectory: '/unused',
+          catalogItems: const [
+            CatalogDisplayItem(
+              name: 'Info product',
+              priceText: '75 MAD',
+              originalPriceText: '100 MAD',
+              badgeText: 'Offer',
+              imagePath: '/unused/info.jpg',
+            ),
+          ],
+          storeSettings: const StoreDisplaySettings(
+            displayTemplate: StoreDisplayTemplate.infoBar,
+          ),
+        ),
+      ));
+      await tester.pump();
+      expect(find.text('75 MAD'), findsOneWidget);
+      expect(find.text('100 MAD'), findsOneWidget);
+      expect(find.text('Offer'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('shows weather overlay without hiding exit control', (tester) async {
       await tester.pumpWidget(MaterialApp(
         locale: const Locale('ar'),
