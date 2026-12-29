@@ -911,6 +911,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _isLoadingPlayback = false;
   bool _isImportingImages = false;
   bool _hasActivePlaylist = false;
+  bool _playlistAvailabilityFailed = false;
   bool _isCheckingPlaylistAvailability = true;
 
   Future<void> _refreshActivePlaylistAvailability() async {
@@ -921,12 +922,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() {
         _hasActivePlaylist =
             result.status != ActivePlaylistPlaybackStatus.noActivePlaylist;
+        _playlistAvailabilityFailed = false;
         _isCheckingPlaylistAvailability = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _hasActivePlaylist = false;
+        _playlistAvailabilityFailed = true;
         _isCheckingPlaylistAvailability = false;
       });
     }
@@ -1358,18 +1361,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.play_circle_outline),
         title: Text(t.get('playActivePlaylist')),
-        subtitle: _hasActivePlaylist
-            ? null
-            : Text(t.get('noActivePlaylistImportFirst')),
+        subtitle: !_hasActivePlaylist && !_playlistAvailabilityFailed
+            ? Text(t.get('noActivePlaylistImportFirst'))
+            : null,
         trailing: _isLoadingPlayback
           ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
           : const Icon(Icons.play_arrow),
         enabled: !_isLoadingPlayback &&
             !_isCheckingPlaylistAvailability &&
-            _hasActivePlaylist,
+            (_hasActivePlaylist || _playlistAvailabilityFailed),
         onTap: !_isLoadingPlayback &&
                 !_isCheckingPlaylistAvailability &&
-                _hasActivePlaylist
+                (_hasActivePlaylist || _playlistAvailabilityFailed)
             ? _startPlayback
             : null,
       )),
