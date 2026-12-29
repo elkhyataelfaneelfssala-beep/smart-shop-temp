@@ -135,25 +135,35 @@ class _ProductImagesEditorState extends State<_ProductImagesEditor> {
   Future<void> cleanupStaged() => _draft.cancel(_storage.deleteImage);
 
   Future<void> _addImage() async {
-    if (_paths.length >= 4) {
+    final remaining = 4 - _paths.length;
+    if (remaining <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppTranslations.of(context).get('productImagesLimitReached'))),
       );
       return;
     }
     try {
-      final picked = await _picker.pickImage(source: ImageSource.gallery);
-      if (picked == null || !mounted) return;
-      final bytes = await picked.readAsBytes();
-      if (!mounted) return;
-      final path = await _draft.addImage(() => _storage.saveImage(bytes));
-      if (path == null) return;
-      if (!mounted) {
-        await _draft.removeImage(path, _storage.deleteImage);
-        return;
+      final picked = await _picker.pickMultiImage();
+      if (picked.isEmpty || !mounted) return;
+      final accepted = picked.take(remaining).toList(growable: false);
+      final imageBytes = <Uint8List>[];
+      for (final image in accepted) {
+        imageBytes.add(await image.readAsBytes());
       }
+      if (!mounted) return;
+      for (final bytes in imageBytes) {
+        await _draft.addImage(() => _storage.saveImage(bytes));
+      }
+      if (!mounted) return;
       setState(() => _paths = _draft.paths);
       widget.onChanged(_paths);
+      if (picked.length > remaining) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppTranslations.of(context).get('productImagesSelectionLimited')),
+          ),
+        );
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -741,6 +751,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _loadSavedProducts();
     _loadStoreSettings();
     _loadWeather();
+    unawaited(_refreshActivePlaylistAvailability());
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
@@ -899,6 +910,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   bool _isLoadingPlayback = false;
   bool _isImportingImages = false;
+  bool _hasActivePlaylist = false;
+  bool _isCheckingPlaylistAvailability = true;
+
+  Future<void> _refreshActivePlaylistAvailability() async {
+    try {
+      final identity = await _identityProvider.loadIdentity();
+      final result = await _loadPlayback(identity);
+      if (!mounted) return;
+      setState(() {
+        _hasActivePlaylist =
+            result.status != ActivePlaylistPlaybackStatus.noActivePlaylist;
+        _isCheckingPlaylistAvailability = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _hasActivePlaylist = false;
+        _isCheckingPlaylistAvailability = false;
+      });
+    }
+  }
 
   Future<ActivePlaylistPlaybackResult> _loadPlayback(
     DisplayIdentity identity,
@@ -963,6 +995,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
       if (!mounted) return;
 
+      if (result != null) {
+        setState(() => _hasActivePlaylist = true);
+      }
       _showImportMessage(
         result == null
             ? AppTranslations.of(context).get('importCancelled')
@@ -1323,10 +1358,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.play_circle_outline),
         title: Text(t.get('playActivePlaylist')),
+        subtitle: _hasActivePlaylist
+            ? null
+            : Text(t.get('noActivePlaylistImportFirst')),
         trailing: _isLoadingPlayback
           ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
           : const Icon(Icons.play_arrow),
-        onTap: _isLoadingPlayback ? null : _startPlayback,
+        enabled: !_isLoadingPlayback &&
+            !_isCheckingPlaylistAvailability &&
+            _hasActivePlaylist,
+        onTap: !_isLoadingPlayback &&
+                !_isCheckingPlaylistAvailability &&
+                _hasActivePlaylist
+            ? _startPlayback
+            : null,
       )),
       _sectionCard(ListTile(
         contentPadding: EdgeInsets.zero,
