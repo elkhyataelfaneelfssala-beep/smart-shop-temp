@@ -476,8 +476,18 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                                     Text(city, softWrap: false,
                                       style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
                                     const SizedBox(width: 6),
-                                    Text('${weather.temperatureC.round()}°C',
-                                      style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                                    Directionality(
+                                      textDirection: TextDirection.ltr,
+                                      child: Text(
+                                        '${weather.temperatureC.round()}°C',
+                                        textDirection: TextDirection.ltr,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
                                   ],
                                 ),
                               );
