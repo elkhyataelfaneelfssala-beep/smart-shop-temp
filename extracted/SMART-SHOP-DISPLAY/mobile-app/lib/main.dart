@@ -100,6 +100,162 @@ class Product {
   }
 }
 
+class _ProductImagesEditor extends StatefulWidget {
+  const _ProductImagesEditor({
+    required this.initialPaths,
+    required this.onChanged,
+    super.key,
+  });
+
+  final List<String> initialPaths;
+  final ValueChanged<List<String>> onChanged;
+
+  @override
+  State<_ProductImagesEditor> createState() => _ProductImagesEditorState();
+}
+
+class _ProductImagesEditorState extends State<_ProductImagesEditor> {
+  final ImagePicker _picker = ImagePicker();
+  final ProductImageStorage _storage = ProductImageStorage();
+  late List<String> _paths = [...widget.initialPaths];
+  final Set<String> _stagedPaths = {};
+
+  Future<void> cleanupStaged() async {
+    for (final path in _stagedPaths.toList()) {
+      await _storage.deleteImage(path);
+    }
+    _stagedPaths.clear();
+  }
+
+  Future<void> _addImage() async {
+    if (_paths.length >= 4) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppTranslations.of(context).get('productImagesLimitReached'))),
+      );
+      return;
+    }
+    try {
+      final picked = await _picker.pickImage(source: ImageSource.gallery);
+      if (picked == null || !mounted) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      final path = await _storage.saveImage(bytes);
+      if (!mounted) {
+        await _storage.deleteImage(path);
+        return;
+      }
+      setState(() {
+        _paths.add(path);
+        _stagedPaths.add(path);
+      });
+      widget.onChanged(List.unmodifiable(_paths));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppTranslations.of(context).get('productImageOperationFailed'))),
+        );
+      }
+    }
+  }
+
+  Future<void> _removeImage(String path) async {
+    if (_stagedPaths.remove(path)) {
+      try {
+        await _storage.deleteImage(path);
+      } catch (_) {
+        _stagedPaths.add(path);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(AppTranslations.of(context).get('productImageOperationFailed'))),
+          );
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _paths.remove(path));
+    widget.onChanged(List.unmodifiable(_paths));
+  }
+
+  void _setMain(String path) {
+    setState(() {
+      _paths.remove(path);
+      _paths.insert(0, path);
+    });
+    widget.onChanged(List.unmodifiable(_paths));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTranslations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(t.get('productImagesCount')),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final path in _paths)
+              SizedBox(
+                width: 88,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Stack(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.file(
+                            File(path),
+                            width: 88,
+                            height: 76,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const SizedBox(
+                              width: 88, height: 76,
+                              child: Icon(Icons.broken_image_outlined),
+                            ),
+                          ),
+                        ),
+                        PositionedDirectional(
+                          top: 0,
+                          end: 0,
+                          child: IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: t.get('removeProductImage'),
+                            onPressed: () => _removeImage(path),
+                            icon: const Icon(Icons.cancel, color: Colors.red),
+                          ),
+                        ),
+                      ],
+                    ),
+                    TextButton(
+                      onPressed: _paths.first == path ? null : () => _setMain(path),
+                      child: Text(
+                        _paths.first == path ? t.get('productImage') : t.get('setMainProductImage'),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (_paths.length < 4)
+              OutlinedButton.icon(
+                onPressed: _addImage,
+                icon: const Icon(Icons.add_photo_alternate_outlined),
+                label: Text(t.get('addProductImage')),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 class _AddProductDialog extends StatefulWidget {
   const _AddProductDialog();
 
