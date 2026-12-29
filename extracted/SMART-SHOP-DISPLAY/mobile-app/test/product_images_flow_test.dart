@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -11,52 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/core/display/active_playlist_playback_loader.dart';
 import '../lib/core/localization/app_translations.dart';
 import '../lib/core/products/product_images_draft.dart';
-import '../lib/core/storage/product_image_storage.dart';
 import '../lib/main.dart';
 
-class _MemoryProductImageStorage extends ProductImageStorage {
-  final Map<String, File> _images = {};
-  int _nextId = 0;
-  int saveCalls = 0;
-
-  int get imageCount => _images.length;
-
-  bool contains(String path) => _images.containsKey(path);
-
-  @override
-  Future<String> saveImage(Uint8List bytes) async {
-    saveCalls++;
-    const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
-    final isPng = bytes.length >= pngSignature.length &&
-        List.generate(pngSignature.length, (index) => bytes[index])
-            .asMap()
-            .entries
-            .every((entry) => entry.value == pngSignature[entry.key]);
-    if (!isPng) throw const FormatException('Unsupported product image');
-    final directory =
-        await Directory.systemTemp.createTemp('product-image-storage-');
-    final file = File('${directory.path}/${_nextId++}.png');
-    await file.writeAsBytes(bytes, flush: true);
-    _images[file.path] = file;
-    return file.path;
-  }
-
-  @override
-  Future<void> deleteImage(String? path) async {
-    if (path == null) return;
-    final file = _images.remove(path);
-    if (file != null && await file.exists()) {
-      await file.parent.delete(recursive: true);
-    }
-  }
-
-  Future<void> dispose() async {
-    for (final file in _images.values.toList()) {
-      if (await file.exists()) await file.parent.delete(recursive: true);
-    }
-    _images.clear();
-  }
-}
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
