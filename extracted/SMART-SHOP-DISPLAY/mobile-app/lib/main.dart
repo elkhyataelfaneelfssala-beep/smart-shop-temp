@@ -1043,40 +1043,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ownerId: identity.ownerId,
         screenId: identity.screenId,
       );
-      if (active == null || active.items.length <= 1) {
-        throw StateError('The final active display item cannot be removed without an empty-playlist operation.');
+      if (active == null) {
+        throw StateError('There is no active display playlist.');
       }
       final remaining = active.items.where((item) => item.assetId != assetId).toList();
       if (remaining.length == active.items.length) {
         throw StateError('The selected display image is no longer active.');
       }
-      final canonicalManifest = <String>[
-        identity.ownerId,
-        identity.screenId,
-        ...remaining.map((item) => item.assetId),
-      ].join('\n');
-      final manifestSha256 = sha256.convert(utf8.encode(canonicalManifest)).toString();
-      final generatedAt = DateTime.now().toUtc();
-      await bootstrap.service.createAndActivatePlaylist(
-        ownerId: identity.ownerId,
-        screenId: identity.screenId,
-        playlistId: 'local_${manifestSha256.substring(0, 24)}',
-        revision: active.revision + 1,
-        manifestSha256: manifestSha256,
-        generatedAt: generatedAt,
-        items: [
-          for (var index = 0; index < remaining.length; index++)
-            MediaPlaylistItem(
-              assetId: remaining[index].assetId,
-              position: index,
-              isRequired: remaining[index].isRequired,
-              durationOverrideMs: remaining[index].durationOverrideMs,
-            ),
-        ],
-      );
-      await bootstrap.service.deleteInactiveAsset(identity.ownerId, assetId);
-      if (!mounted) return;
-      await _refreshActivePlaylistAvailability();
+      if (remaining.isEmpty) {
+        await bootstrap.service.deactivateActivePlaylist(
+          ownerId: identity.ownerId,
+          screenId: identity.screenId,
+        );
+        await bootstrap.service.deleteInactiveAsset(identity.ownerId, assetId);
+        if (!mounted) return;
+        setState(() {
+          _hasActivePlaylist = false;
+          _activePlaylistItems = const [];
+          _activePlaylistBaseDirectory = '';
+        });
+      } else {
+        final canonicalManifest = <String>[
+          identity.ownerId,
+          identity.screenId,
+          ...remaining.map((item) => item.assetId),
+        ].join('\n');
+        final manifestSha256 = sha256.convert(utf8.encode(canonicalManifest)).toString();
+        final generatedAt = DateTime.now().toUtc();
+        await bootstrap.service.createAndActivatePlaylist(
+          ownerId: identity.ownerId,
+          screenId: identity.screenId,
+          playlistId: 'local_${manifestSha256.substring(0, 24)}',
+          revision: active.revision + 1,
+          manifestSha256: manifestSha256,
+          generatedAt: generatedAt,
+          items: [
+            for (var index = 0; index < remaining.length; index++)
+              MediaPlaylistItem(
+                assetId: remaining[index].assetId,
+                position: index,
+                isRequired: remaining[index].isRequired,
+                durationOverrideMs: remaining[index].durationOverrideMs,
+              ),
+          ],
+        );
+        await bootstrap.service.deleteInactiveAsset(identity.ownerId, assetId);
+        if (!mounted) return;
+        await _refreshActivePlaylistAvailability();
+      }
       _showImportMessage(AppTranslations.of(context).get('advertisingImageDeleted'));
     } catch (_) {
       if (!mounted) return;
