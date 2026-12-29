@@ -20,6 +20,7 @@ import 'core/identity/local_display_identity_provider.dart';
 import 'core/storage/local_image_import_service.dart';
 import 'core/storage/local_image_playlist_service.dart';
 import 'core/storage/media_storage_bootstrap.dart';
+import 'core/storage/product_image_storage.dart';
 import 'core/storage/storage_models.dart';
 import 'core/weather/weather_card.dart';
 import 'core/weather/weather_models.dart';
@@ -119,6 +120,9 @@ class _ProductImagesEditorState extends State<_ProductImagesEditor> {
   final ProductImageStorage _storage = ProductImageStorage();
   late List<String> _paths = [...widget.initialPaths];
   final Set<String> _stagedPaths = {};
+  bool _committed = false;
+
+  void commit() => _committed = true;
 
   Future<void> cleanupStaged() async {
     for (final path in _stagedPaths.toList()) {
@@ -183,6 +187,12 @@ class _ProductImagesEditorState extends State<_ProductImagesEditor> {
       _paths.insert(0, path);
     });
     widget.onChanged(List.unmodifiable(_paths));
+  }
+
+  @override
+  void dispose() {
+    if (!_committed) unawaited(cleanupStaged());
+    super.dispose();
   }
 
   @override
@@ -264,6 +274,8 @@ class _AddProductDialog extends StatefulWidget {
 }
 
 class _AddProductDialogState extends State<_AddProductDialog> {
+  final GlobalKey<_ProductImagesEditorState> _imagesKey = GlobalKey<_ProductImagesEditorState>();
+  List<String> _imagePaths = [];
   late final TextEditingController _nameController;
   late final TextEditingController _priceController;
 
@@ -292,10 +304,12 @@ class _AddProductDialogState extends State<_AddProductDialog> {
         ..showSnackBar(SnackBar(content: Text(t.get('addProductInvalid'))));
       return;
     }
+    _imagesKey.currentState?.commit();
     Navigator.of(context).pop(Product(
       name: _nameController.text.trim(),
       price: value,
       currency: 'MAD',
+      imagePaths: _imagePaths,
     ));
   }
 
@@ -313,6 +327,12 @@ class _AddProductDialogState extends State<_AddProductDialog> {
             textDirection: Directionality.of(context),
             decoration: InputDecoration(labelText: t.get('productName')),
           ),
+          _ProductImagesEditor(
+            key: _imagesKey,
+            initialPaths: const [],
+            onChanged: (paths) => _imagePaths = paths,
+          ),
+          const SizedBox(height: 12),
           TextField(
             controller: _priceController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -345,6 +365,8 @@ class _EditProductDialog extends StatefulWidget {
 }
 
 class _EditProductDialogState extends State<_EditProductDialog> {
+  final GlobalKey<_ProductImagesEditorState> _imagesKey = GlobalKey<_ProductImagesEditorState>();
+  late List<String> _imagePaths;
   late final TextEditingController _nameController;
   late final TextEditingController _priceController;
   late final TextEditingController _promoPriceController;
@@ -353,6 +375,7 @@ class _EditProductDialogState extends State<_EditProductDialog> {
   @override
   void initState() {
     super.initState();
+    _imagePaths = [...widget.product.imagePaths];
     _nameController = TextEditingController(text: widget.product.name);
     _priceController =
         TextEditingController(text: widget.product.price.toString());
@@ -394,12 +417,14 @@ class _EditProductDialogState extends State<_EditProductDialog> {
       return;
     }
 
+    _imagesKey.currentState?.commit();
     Navigator.of(context).pop(
       Product(
         name: _nameController.text.trim(),
         price: original!,
         currency: 'MAD',
         promoPrice: discounted,
+        imagePaths: _imagePaths,
       ),
     );
   }
@@ -413,6 +438,12 @@ class _EditProductDialogState extends State<_EditProductDialog> {
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        _ProductImagesEditor(
+          key: _imagesKey,
+          initialPaths: widget.product.imagePaths,
+          onChanged: (paths) => _imagePaths = paths,
+        ),
+        const SizedBox(height: 12),
         TextField(
           controller: _nameController,
           decoration: InputDecoration(labelText: t.get('productName')),
