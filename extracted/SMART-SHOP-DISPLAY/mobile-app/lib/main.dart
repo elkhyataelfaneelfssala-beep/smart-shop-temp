@@ -1188,56 +1188,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  Future<void> _startPlayback() async {
-    if (_isLoadingPlayback) return;
-    setState(() => _isLoadingPlayback = true);
-
-    try {
-      final identity = await _identityProvider.loadIdentity();
-      if (!mounted) return;
-
-      final result = await _loadPlayback(identity);
-      if (!mounted) return;
-
-      switch (result.status) {
-        case ActivePlaylistPlaybackStatus.ready:
-          final baseDirectory = result.baseDirectory;
-          if (baseDirectory == null) {
-            throw StateError('Ready playback result has no base directory.');
-          }
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => PlaybackScreen(
-                items: result.items,
-                baseDirectory: baseDirectory,
-                storeSettings: _storeSettings,
-                weatherSnapshot: _weatherSnapshot,
-                showWeather: _weatherEnabled,
-                prayerCity: _weatherRepository?.selectedCity ?? MoroccanCity.cities.first,
-              ),
-            ),
-          );
-          break;
-        case ActivePlaylistPlaybackStatus.noActivePlaylist:
-          _showPlaybackMessage(AppTranslations.of(context).get('noActivePlaylistYet'));
-          break;
-        case ActivePlaylistPlaybackStatus.emptyPlaylist:
-          _showPlaybackMessage(AppTranslations.of(context).get('activePlaylistEmpty'));
-          break;
-        case ActivePlaylistPlaybackStatus.noVisualItems:
-          _showPlaybackMessage(AppTranslations.of(context).get('noVisualItems'));
-          break;
-      }
-    } catch (_) {
-      if (!mounted) return;
-      _showPlaybackMessage(AppTranslations.of(context).get('playbackLoadFailed'));
-    } finally {
-      if (mounted) {
-        setState(() => _isLoadingPlayback = false);
-      }
-    }
-  }
-
   void _showPlaybackMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
