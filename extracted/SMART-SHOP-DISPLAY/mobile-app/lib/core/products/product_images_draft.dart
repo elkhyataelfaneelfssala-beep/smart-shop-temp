@@ -1,3 +1,32 @@
+
+/// Result of applying the product's remaining image capacity to a selection.
+class ProductImageSelection {
+  ProductImageSelection({
+    required List<String> acceptedImages,
+    required this.rejectedCount,
+  }) : acceptedImages = List.unmodifiable(acceptedImages);
+
+  final List<String> acceptedImages;
+  final int rejectedCount;
+}
+
+/// Purely selects images that fit without removing or reordering existing ones.
+ProductImageSelection selectProductImages({
+  required List<String> currentImages,
+  required List<String> selectedImages,
+  int maxImages = ProductImagesDraft.maxImages,
+}) {
+  if (maxImages < 0 || currentImages.length > maxImages) {
+    throw ArgumentError('The current image count must fit the image limit.');
+  }
+  final remaining = maxImages - currentImages.length;
+  final accepted = selectedImages.take(remaining).toList(growable: false);
+  return ProductImageSelection(
+    acceptedImages: accepted,
+    rejectedCount: selectedImages.length - accepted.length,
+  );
+}
+
 /// Pure draft state for the product image editor.
 ///
 /// Storage and UI concerns are injected by the editor. Newly saved paths remain
