@@ -285,7 +285,7 @@ void main() {
 
   testWidgets('cancelling edit after replacing images preserves previous image',
       (tester) async {
-    final documents = await configureImageTestStorage(tester);
+    final documents = await configureImageTestStorage();
     final source = await createPickedImage(valid: true);
     await configurePicker(source);
     final storage = ProductImageStorage(documentsDirectory: () async => documents);
@@ -324,7 +324,7 @@ void main() {
 
   testWidgets('failed image copy keeps prior references and shows translated safe error',
       (tester) async {
-    final documents = await configureImageTestStorage(tester);
+    final documents = await configureImageTestStorage();
     final source = await createPickedImage(valid: false);
     await configurePicker(source);
     final storage = ProductImageStorage(documentsDirectory: () async => documents);
