@@ -1393,6 +1393,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _homeDisplayPreview(AppTranslations t) {
     final firstProduct = products.isEmpty ? null : products.first;
     final imagePath = firstProduct?.mainImagePath;
+    final previewPrice = firstProduct?.promoPrice ?? firstProduct?.price;
+    final formattedPrice = previewPrice == null
+        ? null
+        : previewPrice == previewPrice.roundToDouble()
+            ? previewPrice.toStringAsFixed(0)
+            : previewPrice.toString();
     return _sectionCard(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1435,16 +1441,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    '149 درهم',
-                    textDirection: TextDirection.ltr,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
+                  if (formattedPrice != null)
+                    Text(
+                      '$formattedPrice درهم',
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
                 ],
               ],
             ),
