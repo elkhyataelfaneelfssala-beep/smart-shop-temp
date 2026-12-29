@@ -925,6 +925,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final updated = [...products, result];
     if (await _persistProducts(updated) && mounted) {
       setState(() => products = updated);
+    } else {
+      await _deleteProductImages(result.imagePaths);
     }
   }
 
@@ -979,6 +981,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final retained = result.imagePaths.toSet();
       await _deleteProductImages(
         current.imagePaths.where((path) => !retained.contains(path)),
+      );
+    } else {
+      final previous = current.imagePaths.toSet();
+      await _deleteProductImages(
+        result.imagePaths.where((path) => !previous.contains(path)),
       );
     }
   }
