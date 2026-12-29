@@ -80,6 +80,18 @@ void main() {
     expect(restored.showStoreLogo, isFalse);
   });
 
+  test('persists and restores editable store type without touching product data', () async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('smart_shop_display_products_v1', '[{"name":"قديم","price":70,"currency":"MAD","imagePaths":[]}]');
+    const saved = StoreDisplaySettings(storeType: 'clothing');
+    expect(await saved.save(preferences), isTrue);
+    final restored = await StoreDisplaySettings.load(preferences);
+    expect(restored.storeType, 'clothing');
+    expect(restored.copyWith(storeType: 'cafe').storeType, 'cafe');
+    expect(preferences.getString('smart_shop_display_products_v1'), '[{"name":"قديم","price":70,"currency":"MAD","imagePaths":[]}]');
+    expect(StoreDisplaySettings().storeType, 'other');
+  });
+
   test('formats local device time as 24-hour HH:mm', () {
     expect(
       StoreDisplaySettings.formatClock(DateTime(2026, 12, 28, 7, 5)),
