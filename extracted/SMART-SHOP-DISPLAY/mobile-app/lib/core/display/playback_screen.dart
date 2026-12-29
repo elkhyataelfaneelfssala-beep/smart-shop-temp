@@ -413,17 +413,19 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                               final city = AppTranslations.of(context).get(
                                 MoroccanCity.byId(weather.cityId)?.nameKey ?? 'weatherCityCasablanca',
                               );
-                              return Wrap(
-                                alignment: WrapAlignment.end,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 6,
-                                runSpacing: 2,
-                                children: [
-                                  Text(city, softWrap: false,
-                                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
-                                  Text('${weather.temperatureC.round()}°C',
-                                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
-                                ],
+                              return FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(city, softWrap: false,
+                                      style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                                    const SizedBox(width: 6),
+                                    Text('${weather.temperatureC.round()}°C',
+                                      style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                                  ],
+                                ),
                               );
                             }),
                           if (weather != null)
