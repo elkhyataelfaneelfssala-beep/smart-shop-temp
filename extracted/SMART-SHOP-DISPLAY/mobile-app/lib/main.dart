@@ -16,6 +16,7 @@ import 'core/display/store_logo_storage.dart';
 import 'core/prayer/moroccan_prayer_times.dart';
 import 'core/identity/display_identity.dart';
 import 'core/localization/app_translations.dart';
+import 'core/products/product_images_draft.dart';
 import 'core/identity/local_display_identity_provider.dart';
 import 'core/storage/local_image_import_service.dart';
 import 'core/storage/local_image_playlist_service.dart';
@@ -121,18 +122,17 @@ class _ProductImagesEditorState extends State<_ProductImagesEditor> {
   final ImagePicker _picker = ImagePicker();
   late final ProductImageStorage _storage =
       widget.storage ?? ProductImageStorage();
-  late List<String> _paths = [...widget.initialPaths];
-  final Set<String> _stagedPaths = {};
+  late final ProductImagesDraft _draft =
+      ProductImagesDraft(initialPaths: widget.initialPaths);
+  late List<String> _paths = _draft.paths;
   bool _committed = false;
 
-  void commit() => _committed = true;
-
-  Future<void> cleanupStaged() async {
-    for (final path in _stagedPaths.toList()) {
-      await _storage.deleteImage(path);
-    }
-    _stagedPaths.clear();
+  void commit() {
+    _committed = true;
+    _draft.commit();
   }
+
+  Future<void> cleanupStaged() => _draft.cancel(_storage.deleteImage);
 
   Future<void> _addImage() async {
     if (_paths.length >= 4) {
@@ -146,16 +146,14 @@ class _ProductImagesEditorState extends State<_ProductImagesEditor> {
       if (picked == null || !mounted) return;
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
-      final path = await _storage.saveImage(bytes);
+      final path = await _draft.addImage(() => _storage.saveImage(bytes));
+      if (path == null) return;
       if (!mounted) {
-        await _storage.deleteImage(path);
+        await _draft.removeImage(path, _storage.deleteImage);
         return;
       }
-      setState(() {
-        _paths.add(path);
-        _stagedPaths.add(path);
-      });
-      widget.onChanged(List.unmodifiable(_paths));
+      setState(() => _paths = _draft.paths);
+      widget.onChanged(_paths);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -166,30 +164,25 @@ class _ProductImagesEditorState extends State<_ProductImagesEditor> {
   }
 
   Future<void> _removeImage(String path) async {
-    if (_stagedPaths.remove(path)) {
-      try {
-        await _storage.deleteImage(path);
-      } catch (_) {
-        _stagedPaths.add(path);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppTranslations.of(context).get('productImageOperationFailed'))),
-          );
-        }
-        return;
+    try {
+      await _draft.removeImage(path, _storage.deleteImage);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppTranslations.of(context).get('productImageOperationFailed'))),
+        );
       }
+      return;
     }
     if (!mounted) return;
-    setState(() => _paths.remove(path));
-    widget.onChanged(List.unmodifiable(_paths));
+    setState(() => _paths = _draft.paths);
+    widget.onChanged(_paths);
   }
 
   void _setMain(String path) {
-    setState(() {
-      _paths.remove(path);
-      _paths.insert(0, path);
-    });
-    widget.onChanged(List.unmodifiable(_paths));
+    _draft.setMain(path);
+    setState(() => _paths = _draft.paths);
+    widget.onChanged(_paths);
   }
 
   @override
