@@ -1593,6 +1593,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             runSpacing: 8,
             children: [
               FilledButton.icon(
+                key: const ValueKey('add-product-button'),
                 onPressed: addProduct,
                 icon: const Icon(Icons.add),
                 label: Text(t.get('addProduct')),
