@@ -161,7 +161,7 @@ void main() {
       ));
       await tester.pump();
       expect(find.textContaining('21°C'), findsOneWidget);
-      expect(find.textContaining('MET Norway'), findsOneWidget);
+      expect(find.textContaining('MET Norway'), findsNothing);
       await tester.tap(find.byType(GestureDetector).last);
       await tester.pump();
       expect(find.text('خروج'), findsOneWidget);
@@ -200,7 +200,11 @@ void main() {
       expect(name, findsOneWidget);
       expect(temperature, findsOneWidget);
       expect(tester.getTopLeft(name).dy, lessThan(100));
-      expect(tester.getTopLeft(name).dx, lessThan(100));
+      expect(
+        tester.getCenter(name).dx,
+        greaterThan(tester.view.physicalSize.width /
+            tester.view.devicePixelRatio / 2),
+      );
       expect(
         tester.widget<Directionality>(
           find.ancestor(
@@ -248,7 +252,8 @@ void main() {
         (overlayCenter.dx - tester.view.physicalSize.width /
                 tester.view.devicePixelRatio / 2)
             .abs(),
-        lessThan(24),
+        greaterThan(tester.view.physicalSize.width /
+            tester.view.devicePixelRatio / 2),
       );
       expect(
         overlayCenter.dy,
@@ -314,7 +319,22 @@ void main() {
           findsOneWidget);
       expect(find.descendant(of: weatherClockRow, matching: clock),
           findsOneWidget);
-      expect(find.textContaining('MET Norway'), findsOneWidget);
+      expect(find.textContaining('MET Norway'), findsNothing);
+      expect(
+        tester.getCenter(city).dx,
+        lessThan(tester.view.physicalSize.width /
+            tester.view.devicePixelRatio / 2),
+      );
+      expect(
+        tester.getCenter(temperature).dx,
+        lessThan(tester.view.physicalSize.width /
+            tester.view.devicePixelRatio / 2),
+      );
+      expect(
+        tester.getCenter(clock).dx,
+        lessThan(tester.view.physicalSize.width /
+            tester.view.devicePixelRatio / 2),
+      );
 
       await pumpDisplay(showClock: false, showWeather: true);
       expect(find.text('الرباط'), findsOneWidget);
