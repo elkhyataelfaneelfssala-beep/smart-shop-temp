@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -193,7 +194,7 @@ void main() {
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   const imagePickerChannel = MethodChannel('plugins.flutter.io/image_picker');
 
-  Future<Directory> configureImageTestStorage(WidgetTester tester) async {
+  Future<Directory> configureImageTestStorage() async {
     final directory = await Directory.systemTemp.createTemp('product-flow-');
     addTearDown(() async {
       pathProviderChannel.setMockMethodCallHandler(null);
@@ -257,7 +258,7 @@ void main() {
 
   testWidgets('cancelling add after choosing an image removes staged copy and saves no product',
       (tester) async {
-    final documents = await configureImageTestStorage(tester);
+    final documents = await configureImageTestStorage();
     final source = await createPickedImage(valid: true);
     await configurePicker(source);
     await tester.pumpWidget(buildProductDashboard());
@@ -278,7 +279,8 @@ void main() {
     expect(find.text('Jacket'), findsNothing);
     final imageDirectory = Directory('${documents.path}/product_images');
     expect(await imageDirectory.exists(), isFalse);
-    expect(SharedPreferences.getMockInitialValues(), isEmpty);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString('smart_shop_display_products_v1'), isNull);
   });
 
   testWidgets('cancelling edit after replacing images preserves previous image',
@@ -349,7 +351,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('تعذر تنفيذ عملية الصورة. حاول مرة أخرى.'), findsOneWidget);
+    expect(find.text('تعذر قراءة الصورة أو حفظها. حاول مرة أخرى.'), findsOneWidget);
     expect(await File(previousPath).exists(), isTrue);
     final prefs = await SharedPreferences.getInstance();
     final saved = jsonDecode(prefs.getString('smart_shop_display_products_v1')!) as List;
