@@ -1542,7 +1542,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             onTap: () => setState(() => _selectedSection = 1),
           ),
         ),
-home clock        _sectionCard(Column(
+        _sectionCard(Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             WeatherCard(
@@ -1719,7 +1719,7 @@ home clock        _sectionCard(Column(
           ],
         );
       })),
-sync card    ],
+    ],
   );
 
   Widget _productThumbnail(Product product) {
