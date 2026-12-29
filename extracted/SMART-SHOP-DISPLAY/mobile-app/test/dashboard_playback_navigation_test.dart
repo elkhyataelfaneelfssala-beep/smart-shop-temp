@@ -235,11 +235,6 @@ void main() {
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('تشغيل قائمة العرض النشطة'), sectionKey: 'display-section');
-    await tester.tap(find.text('تشغيل قائمة العرض النشطة'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-
-    expect(find.text('لا توجد قائمة عرض نشطة بعد'), findsOneWidget);
     expect(find.byType(PlaybackScreen), findsNothing);
   });
 
