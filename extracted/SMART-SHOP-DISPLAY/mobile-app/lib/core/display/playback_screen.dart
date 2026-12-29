@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show ImageFilter;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
@@ -41,32 +40,6 @@ class StoreDisplayImage extends StatelessWidget {
   }
 }
 
-
-class StoreDisplayImage extends StatelessWidget {
-  const StoreDisplayImage({super.key, required this.imagePath, required this.template, this.imageKey});
-  final String imagePath;
-  final StoreDisplayTemplate template;
-  final Key? imageKey;
-  Widget _image(BoxFit fit, {Key? key}) => Image.file(
-    File(imagePath), key: key, fit: fit, width: double.infinity, height: double.infinity,
-    gaplessPlayback: true,
-    errorBuilder: (_, __, ___) => const ColoredBox(
-      color: Color(0xFF20242B),
-      child: Center(child: Icon(Icons.broken_image_outlined, color: Colors.white70, size: 72)),
-    ),
-  );
-  @override
-  Widget build(BuildContext context) {
-    if (template == StoreDisplayTemplate.blurredBackground) {
-      return Stack(fit: StackFit.expand, children: [
-        ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 22, sigmaY: 22), child: _image(BoxFit.cover)),
-        const ColoredBox(color: Color(0x66000000)),
-        Center(child: _image(BoxFit.contain, key: imageKey)),
-      ]);
-    }
-    return _image(BoxFit.cover, key: imageKey);
-  }
-}
 
 /// A product slide included in the unified store display sequence.
 class CatalogDisplayItem {
@@ -164,27 +137,6 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   }
 
   String _catalogAssetId(int index) => '__catalog_product__$index';
-
-  Widget _catalogProductInfo(CatalogDisplayItem product, {required bool compact}) {
-    return DecoratedBox(
-      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.72),
-        borderRadius: compact ? BorderRadius.zero : BorderRadius.circular(12)),
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 20, vertical: compact ? 10 : 14),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (product.badgeText != null)
-            Text(product.badgeText!, style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
-          Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white, fontSize: compact ? 19 : 28, fontWeight: FontWeight.bold)),
-          Text(product.priceText, textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white, fontSize: compact ? 17 : 24, fontWeight: FontWeight.w600)),
-          if (product.originalPriceText != null)
-            Text(product.originalPriceText!, textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white70, fontSize: compact ? 13 : 17, decoration: TextDecoration.lineThrough)),
-        ]),
-      ),
-    );
-  }
 
   Widget _catalogProductInfo(CatalogDisplayItem product, {required bool compact}) {
     return DecoratedBox(
@@ -457,7 +409,11 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         Positioned(
       left: 12,
       right: 12,
-      bottom: settings.displayTemplate == StoreDisplayTemplate.infoBar ? 96 : 12,
+      bottom: settings.displayTemplate == StoreDisplayTemplate.infoBar &&
+              _activeItem != null &&
+              _catalogItemsByAssetId.containsKey(_activeItem!.assetId)
+          ? 96
+          : 12,
       child: SafeArea(
         top: false,
         child: IgnorePointer(
@@ -651,7 +607,6 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       );
     }
 
-    final template = widget.storeSettings.displayTemplate;
     final template = widget.storeSettings.displayTemplate;
     if (item.mediaType == PlaybackMediaType.image) {
       return _scaffoldWithExitControls(SizedBox.expand(
