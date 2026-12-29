@@ -1033,43 +1033,55 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() => _isLoadingPlayback = true);
 
     try {
-      final catalogItems = [
+      final catalogItems = <CatalogDisplayItem>[
         for (final product in products)
-          CatalogDisplayItem(
-            name: product.name,
-            priceText: product.promoPrice == null
-                ? '${product.price.toStringAsFixed(2)} ${product.currency}'
-                : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}',
-            originalPriceText: product.promoPrice == null
-                ? null
-                : '${AppTranslations.of(context).get('beforeDiscountInline')} ${product.price.toStringAsFixed(2)} ${product.currency}',
-            imagePath: product.mainImagePath,
-          ),
+          if (product.imagePaths.isEmpty)
+            CatalogDisplayItem(
+              name: product.name,
+              priceText: product.promoPrice == null
+                  ? '${product.price.toStringAsFixed(2)} ${product.currency}'
+                  : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}',
+              originalPriceText: product.promoPrice == null
+                  ? null
+                  : '${AppTranslations.of(context).get('beforeDiscountInline')} ${product.price.toStringAsFixed(2)} ${product.currency}',
+              imagePath: null,
+            )
+          else
+            for (final imagePath in product.imagePaths)
+              CatalogDisplayItem(
+                name: product.name,
+                priceText: product.promoPrice == null
+                    ? '${product.price.toStringAsFixed(2)} ${product.currency}'
+                    : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}',
+                originalPriceText: product.promoPrice == null
+                    ? null
+                    : '${AppTranslations.of(context).get('beforeDiscountInline')} ${product.price.toStringAsFixed(2)} ${product.currency}',
+                imagePath: imagePath,
+              ),
       ];
       var playlistItems = const <PlaybackPlanItem>[];
       var baseDirectory = '';
-      if (_hasActivePlaylist || _playlistAvailabilityFailed) {
-        final identity = await _identityProvider.loadIdentity();
-        if (!mounted) return;
-        final result = await _loadPlayback(identity);
-        if (!mounted) return;
-        switch (result.status) {
-          case ActivePlaylistPlaybackStatus.ready:
-            final resolvedBaseDirectory = result.baseDirectory;
-            if (resolvedBaseDirectory == null) {
-              throw StateError('Ready playback result has no base directory.');
-            }
-            playlistItems = result.items;
-            baseDirectory = resolvedBaseDirectory;
-          case ActivePlaylistPlaybackStatus.noActivePlaylist:
-          case ActivePlaylistPlaybackStatus.emptyPlaylist:
-          case ActivePlaylistPlaybackStatus.noVisualItems:
-            if (!hasProducts) {
-              _showPlaybackMessage(
-                AppTranslations.of(context).get('displayNothingToPlay'),
-              );
-              return;
-            }
+      if (_hasActivePlaylist) {
+        try {
+          final identity = await _identityProvider.loadIdentity();
+          if (!mounted) return;
+          final result = await _loadPlayback(identity);
+          if (!mounted) return;
+          switch (result.status) {
+            case ActivePlaylistPlaybackStatus.ready:
+              final resolvedBaseDirectory = result.baseDirectory;
+              if (resolvedBaseDirectory == null) {
+                throw StateError('Ready playback result has no base directory.');
+              }
+              playlistItems = result.items;
+              baseDirectory = resolvedBaseDirectory;
+            case ActivePlaylistPlaybackStatus.noActivePlaylist:
+            case ActivePlaylistPlaybackStatus.emptyPlaylist:
+            case ActivePlaylistPlaybackStatus.noVisualItems:
+              break;
+          }
+        } catch (_) {
+          if (!hasProducts) rethrow;
         }
       }
 
