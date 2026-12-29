@@ -219,9 +219,6 @@ void main() {
     expect(await File(otherProductImage).exists(), isTrue);
   });
 
-  const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
-  const imagePickerChannel = MethodChannel('plugins.flutter.io/image_picker');
-
   const imagePickerChannel = MethodChannel('plugins.flutter.io/image_picker');
 
   const validPng = <int>[
