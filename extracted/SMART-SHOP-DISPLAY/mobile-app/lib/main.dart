@@ -544,7 +544,7 @@ class _ProductCatalogPlaybackScreenState
     final product = widget.products[_productIndex];
     final imagePath = product.imagePaths.isEmpty
         ? null
-        : product.imagePaths[_imageIndex.clamp(0, product.imagePaths.length - 1)];
+        : product.imagePaths[_imageIndex.clamp(0, product.imagePaths.length - 1).toInt()];
     final price = product.promoPrice == null
         ? '${product.price.toStringAsFixed(2)} ${product.currency}'
         : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}';
