@@ -618,7 +618,10 @@ void main() {
       expect(tester.widget<TextField>(fields.at(1)).controller!.text, isEmpty);
       await tester.enterText(fields.at(0), name);
       await tester.enterText(fields.at(1), price);
-      await tester.tap(find.text('إضافة منتج').last);
+      await tester.tap(find.descendant(
+      of: addProductDialog,
+      matching: find.text('إضافة منتج'),
+    ).last);
       await tester.pumpAndSettle();
     }
 
@@ -686,16 +689,24 @@ void main() {
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
 
-    final addProductButton = find.text('إضافة منتج').first;
+    final addProductButton = find.byKey(const ValueKey('add-product-button'));
+    expect(addProductButton, findsOneWidget);
     await tester.ensureVisible(addProductButton);
     await tester.pumpAndSettle();
     await tester.tap(addProductButton);
     await tester.pumpAndSettle();
+    final addProductDialog = find.byType(AlertDialog);
     final fields = find.descendant(
-      of: find.byType(AlertDialog),
+      of: addProductDialog,
       matching: find.byType(TextField),
     );
-    expect(find.text('إضافة منتج'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: addProductDialog,
+        matching: find.text('إضافة منتج'),
+      ),
+      findsNWidgets(2),
+    );
     expect(tester.widget<TextField>(fields.at(0)).controller!.text, isEmpty);
     expect(tester.widget<TextField>(fields.at(1)).controller!.text, isEmpty);
     expect(tester.widget<TextField>(fields.at(2)).controller!.text, isEmpty);
