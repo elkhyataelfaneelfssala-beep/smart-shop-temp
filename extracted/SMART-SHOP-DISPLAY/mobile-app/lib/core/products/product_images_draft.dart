@@ -1,19 +1,19 @@
 
 /// Result of applying the product's remaining image capacity to a selection.
-class ProductImageSelection {
+class ProductImageSelection<T> {
   ProductImageSelection({
-    required List<String> acceptedImages,
+    required List<T> acceptedImages,
     required this.rejectedCount,
   }) : acceptedImages = List.unmodifiable(acceptedImages);
 
-  final List<String> acceptedImages;
+  final List<T> acceptedImages;
   final int rejectedCount;
 }
 
 /// Purely selects images that fit without removing or reordering existing ones.
-ProductImageSelection selectProductImages({
+ProductImageSelection<T> selectProductImages<T>({
   required List<String> currentImages,
-  required List<String> selectedImages,
+  required List<T> selectedImages,
   int maxImages = ProductImagesDraft.maxImages,
 }) {
   if (maxImages < 0 || currentImages.length > maxImages) {
