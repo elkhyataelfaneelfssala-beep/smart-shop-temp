@@ -14,8 +14,9 @@ import '../lib/core/storage/product_image_storage.dart';
 import '../lib/main.dart';
 
 class _MemoryProductImageStorage extends ProductImageStorage {
-  final Map<String, Uint8List> _images = {};
+  final Map<String, File> _images = {};
   int _nextId = 0;
+  int saveCalls = 0;
 
   int get imageCount => _images.length;
 
@@ -23,6 +24,7 @@ class _MemoryProductImageStorage extends ProductImageStorage {
 
   @override
   Future<String> saveImage(Uint8List bytes) async {
+    saveCalls++;
     const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
     final isPng = bytes.length >= pngSignature.length &&
         List.generate(pngSignature.length, (index) => bytes[index])
@@ -30,14 +32,28 @@ class _MemoryProductImageStorage extends ProductImageStorage {
             .entries
             .every((entry) => entry.value == pngSignature[entry.key]);
     if (!isPng) throw const FormatException('Unsupported product image');
-    final path = 'memory://product_images/${_nextId++}.png';
-    _images[path] = Uint8List.fromList(bytes);
-    return path;
+    final directory =
+        await Directory.systemTemp.createTemp('product-image-storage-');
+    final file = File('${directory.path}/${_nextId++}.png');
+    await file.writeAsBytes(bytes, flush: true);
+    _images[file.path] = file;
+    return file.path;
   }
 
   @override
   Future<void> deleteImage(String? path) async {
-    if (path != null) _images.remove(path);
+    if (path == null) return;
+    final file = _images.remove(path);
+    if (file != null && await file.exists()) {
+      await file.parent.delete(recursive: true);
+    }
+  }
+
+  Future<void> dispose() async {
+    for (final file in _images.values.toList()) {
+      if (await file.exists()) await file.parent.delete(recursive: true);
+    }
+    _images.clear();
   }
 }
 
@@ -252,9 +268,13 @@ void main() {
     return file;
   }
 
+  var pickerCalls = 0;
+
   Future<void> configurePicker(File source) async {
+    pickerCalls = 0;
     imagePickerChannel.setMockMethodCallHandler((call) async {
       if (call.method == 'pickImage') {
+        pickerCalls++;
         return <String, Object?>{'path': source.path};
       }
       return null;
@@ -308,10 +328,13 @@ void main() {
     final source = await createPickedImage(tester, valid: true);
     await configurePicker(source);
     final storage = _MemoryProductImageStorage();
+    addTearDown(storage.dispose);
     await tester.pumpWidget(buildProductDashboard(storage));
     await tester.pump(const Duration(milliseconds: 400));
     await openProductsAndAddDialog(tester);
     await chooseImage(tester);
+    expect(pickerCalls, 1);
+    expect(storage.saveCalls, 1);
     expect(find.byType(Image), findsOneWidget);
 
     await tester.tap(find.text('إلغاء'));
@@ -329,6 +352,7 @@ void main() {
   testWidgets('cancelling edit after replacing images preserves previous image',
       (tester) async {
     final storage = _MemoryProductImageStorage();
+    addTearDown(storage.dispose);
     final previousPath = await storage.saveImage(Uint8List.fromList(validPng));
     SharedPreferences.setMockInitialValues({
       'smart_shop_display_weather_enabled_v1': false,
@@ -365,6 +389,7 @@ void main() {
   testWidgets('failed image copy keeps prior references and shows translated safe error',
       (tester) async {
     final storage = _MemoryProductImageStorage();
+    addTearDown(storage.dispose);
     final previousPath = await storage.saveImage(Uint8List.fromList(validPng));
     SharedPreferences.setMockInitialValues({
       'smart_shop_display_weather_enabled_v1': false,
