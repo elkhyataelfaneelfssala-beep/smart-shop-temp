@@ -162,9 +162,9 @@ void main() {
 
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('استيراد صور للعرض'), sectionKey: 'display-section');
-    expect(find.text('استيراد صور للعرض'), findsOneWidget);
-    await tester.tap(find.text('استيراد صور للعرض'));
+    await _scrollUntilVisible(tester, find.text('استيراد صور'), sectionKey: 'display-section');
+    expect(find.text('استيراد صور'), findsOneWidget);
+    await tester.tap(find.text('استيراد صور'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -196,8 +196,8 @@ void main() {
 
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('استيراد صور للعرض'), sectionKey: 'display-section');
-    await tester.tap(find.text('استيراد صور للعرض'));
+    await _scrollUntilVisible(tester, find.text('استيراد صور'), sectionKey: 'display-section');
+    await tester.tap(find.text('استيراد صور'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
