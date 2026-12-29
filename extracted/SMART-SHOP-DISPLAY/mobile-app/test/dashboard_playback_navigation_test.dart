@@ -134,7 +134,9 @@ void _mockMultiImagePicker(List<Object?> images) {
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1': '[{"name":"قميص رجالي","price":180,"currency":"MAD","promoPrice":149},{"name":"سروال كلاسيكي","price":220,"currency":"MAD"}]',
+    });
   });
   testWidgets('imports images and shows the activation success message',
       (tester) async {
@@ -256,6 +258,54 @@ void main() {
     expect(find.byType(PlaybackScreen), findsOneWidget);
   });
 
+  testWidgets('first launch has an empty catalog and a localized empty product name field', (tester) async {
+    SharedPreferences.setMockInitialValues({'smart_shop_display_products_v1': '[]'});
+    await tester.pumpWidget(_dashboard(
+      loadPlayback: (_) async => _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العرض'));
+    await tester.pumpAndSettle();
+    expect(find.text('قميص رجالي'), findsNothing);
+    expect(find.text('سروال كلاسيكي'), findsNothing);
+    await tester.tap(find.text('إضافة منتج'));
+    await tester.pumpAndSettle();
+    final nameField = tester.widget<TextField>(
+      find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)).first,
+    );
+    expect(nameField.controller!.text, isEmpty);
+    expect(nameField.decoration!.hintText, 'إضافة اسم المنتج');
+  });
+
+  testWidgets('display content combines catalog products and imported advertising images', (tester) async {
+    await tester.pumpWidget(_dashboard(
+      loadPlayback: (_) async => _result(
+        ActivePlaylistPlaybackStatus.ready,
+        baseDirectory: '/temporary/display-files',
+        items: const [
+          PlaybackPlanItem(
+            assetId: 'ad-one',
+            position: 0,
+            mediaType: PlaybackMediaType.image,
+            filePath: 'ads/ad-one.jpg',
+            durationMs: null,
+          ),
+        ],
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العرض'));
+    await tester.pumpAndSettle();
+    expect(find.text('محتوى العرض'), findsOneWidget);
+    expect(find.text('قميص رجالي'), findsOneWidget);
+    expect(find.text('صورة إعلانية'), findsOneWidget);
+    expect(find.byKey(const ValueKey('display-product-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('display-ad-ad-one')), findsOneWidget);
+    expect(find.text('إضافة منتج'), findsOneWidget);
+    expect(find.text('استيراد صور'), findsOneWidget);
+    expect(find.text('المنتجات'), findsNothing);
+  });
+
   testWidgets('plays catalog products when there is no imported playlist',
       (tester) async {
     await tester.pumpWidget(
@@ -304,9 +354,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('المنتجات'));
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('قميص رجالي'), sectionKey: 'products-section');
+    await _scrollUntilVisible(tester, find.text('قميص رجالي'), sectionKey: 'display-section');
     await tester.tap(find.text('قميص رجالي'));
     await tester.pumpAndSettle();
 
@@ -338,9 +388,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('المنتجات'));
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('قميص رجالي'), sectionKey: 'products-section');
+    await _scrollUntilVisible(tester, find.text('قميص رجالي'), sectionKey: 'display-section');
     await tester.tap(find.text('قميص رجالي'));
     await tester.pumpAndSettle();
     await tester.enterText(_editProductFields().at(0), 'منتج محفوظ');
@@ -360,9 +410,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('المنتجات'));
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('منتج محفوظ'), sectionKey: 'products-section');
+    await _scrollUntilVisible(tester, find.text('منتج محفوظ'), sectionKey: 'display-section');
 
     expect(find.text('منتج محفوظ'), findsOneWidget);
     expect(find.textContaining('250.00 MAD'), findsOneWidget);
@@ -378,9 +428,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('المنتجات'));
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('قميص رجالي'), sectionKey: 'products-section');
+    await _scrollUntilVisible(tester, find.text('قميص رجالي'), sectionKey: 'display-section');
     await tester.tap(find.text('قميص رجالي'));
     await tester.pumpAndSettle();
     final catalogProductName = find.descendant(
@@ -420,9 +470,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('المنتجات'));
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('قميص رجالي'), sectionKey: 'products-section');
+    await _scrollUntilVisible(tester, find.text('قميص رجالي'), sectionKey: 'display-section');
     await tester.tap(find.text('قميص رجالي'));
     await tester.pumpAndSettle();
     await tester.enterText(_editProductFields().at(0), 'تغيير ملغى');
@@ -431,7 +481,7 @@ void main() {
     expect(find.text('تعديل المنتج'), findsNothing);
     await tester.pump();
 
-    await _scrollUntilVisible(tester, find.text('قميص رجالي'), sectionKey: 'products-section');
+    await _scrollUntilVisible(tester, find.text('قميص رجالي'), sectionKey: 'display-section');
     expect(find.text('قميص رجالي'), findsOneWidget);
     expect(find.text('تغيير ملغى'), findsNothing);
     expect(find.textContaining('149.00 MAD'), findsOneWidget);
@@ -445,10 +495,10 @@ void main() {
           _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('المنتجات'));
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('قميص رجالي'),
-        sectionKey: 'products-section');
+        sectionKey: 'display-section');
 
     await tester.tap(find.byTooltip('حذف المنتج').first);
     await tester.pumpAndSettle();
@@ -462,11 +512,11 @@ void main() {
       findsOneWidget,
     );
     final remainingCatalog = find.descendant(
-      of: find.byKey(const PageStorageKey('products-section')),
+      of: find.byKey(const PageStorageKey('display-section')),
       matching: find.text('سروال كلاسيكي'),
     );
     final deletedCatalogProduct = find.descendant(
-      of: find.byKey(const PageStorageKey('products-section')),
+      of: find.byKey(const PageStorageKey('display-section')),
       matching: find.text('قميص رجالي'),
     );
     expect(deletedCatalogProduct, findsOneWidget);
@@ -483,10 +533,10 @@ void main() {
           _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('المنتجات'));
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
 
-    final recreatedCatalog = find.byKey(const PageStorageKey('products-section'));
+    final recreatedCatalog = find.byKey(const PageStorageKey('display-section'));
     expect(
       find.descendant(
         of: recreatedCatalog,
@@ -510,10 +560,10 @@ void main() {
           _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('المنتجات'));
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('قميص رجالي'),
-        sectionKey: 'products-section');
+        sectionKey: 'display-section');
 
     await tester.tap(find.byTooltip('حذف المنتج').first);
     await tester.pumpAndSettle();
@@ -531,7 +581,7 @@ void main() {
           _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('المنتجات'));
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
 
     Future<void> add(String name, String price) async {
@@ -563,7 +613,7 @@ void main() {
           _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('المنتجات'));
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('إضافة منتج'));
@@ -597,10 +647,10 @@ void main() {
           _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('المنتجات'));
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('قميص رجالي'),
-        sectionKey: 'products-section');
+        sectionKey: 'display-section');
 
     await tester.tap(find.text('قميص رجالي'));
     await tester.pumpAndSettle();
@@ -788,10 +838,10 @@ void main() {
       productImageStorage: storage,
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('المنتجات'));
+    await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text(productName),
-        sectionKey: 'products-section');
+        sectionKey: 'display-section');
     await tester.tap(find.text(productName));
     await tester.pumpAndSettle();
     await tester.tap(find.text('إضافة صورة'));
