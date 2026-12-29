@@ -398,7 +398,7 @@ void main() {
     expect(find.text('منتج معدل'), findsOneWidget);
     expect(find.text('منتج تجريبي'), findsNothing);
     expect(find.text('175 درهم'), findsOneWidget);
-    expect(find.text('قبل التخفيض 200 درهم'), findsOneWidget);
+    expect(find.text('200 درهم'), findsOneWidget);
   });
 
   testWidgets('restores edited products from SharedPreferences after recreation',
@@ -682,6 +682,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(_editProductFields().at(0), 'اسم بعد التعديل');
     await tester.enterText(_editProductFields().at(1), '210');
+    await tester.enterText(_editProductFields().at(2), '250');
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
 
@@ -694,8 +695,12 @@ void main() {
       of: find.byType(AlertDialog),
       matching: find.byType(TextField),
     );
+    expect(find.text('إضافة منتج'), findsOneWidget);
     expect(tester.widget<TextField>(fields.at(0)).controller!.text, isEmpty);
     expect(tester.widget<TextField>(fields.at(1)).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(fields.at(2)).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(fields.at(3)).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(fields.at(4)).controller!.text, isEmpty);
     await tester.enterText(fields.at(0), 'منتج مستقل');
     await tester.enterText(fields.at(1), '55');
     await tester.tap(find.text('إضافة منتج').last);
@@ -732,7 +737,7 @@ void main() {
 
     expect(find.text('حذاء العرض'), findsOneWidget);
     expect(find.text('275 درهم'), findsOneWidget);
-    expect(find.text('قبل التخفيض 320 درهم'), findsOneWidget);
+    expect(find.text('320 درهم'), findsOneWidget);
     expect(find.byKey(const ValueKey('/catalog/shoe.jpg')), findsOneWidget);
   });
 
