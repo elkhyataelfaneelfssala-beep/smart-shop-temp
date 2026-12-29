@@ -450,6 +450,42 @@ class MediaStorageMethodHandlerTest {
         return result.successValue as Map<*, *>
     }
 
+    @Test fun deactivateActivePlaylistRetiresTheOwnerScreenPlaylist() {
+        val handler = newHandler(temporaryFolder.newFolder("deactivate-playlist"))
+        commitTestAsset(handler, "owner_playlist", "asset_playlist")
+        val activated = call(handler, "createAndActivatePlaylist", mapOf(
+            "protocolVersion" to 1,
+            "ownerId" to "owner_playlist",
+            "screenId" to "screen_playlist",
+            "playlistId" to "playlist_to_retire",
+            "revision" to 1L,
+            "manifestSha256" to sha(png),
+            "generatedAt" to "2026-12-28T00:00:00Z",
+            "expiresAt" to null,
+            "items" to listOf(mapOf(
+                "assetId" to "asset_playlist",
+                "position" to 0,
+                "isRequired" to true,
+                "durationOverrideMs" to null,
+            )),
+        ))
+        assertNull(activated.errorCode)
+
+        val retired = call(handler, "deactivateActivePlaylist", mapOf(
+            "protocolVersion" to 1,
+            "ownerId" to "owner_playlist",
+            "screenId" to "screen_playlist",
+        ))
+        assertNull(retired.errorCode)
+        val active = call(handler, "getActivePlaylist", mapOf(
+            "protocolVersion" to 1,
+            "ownerId" to "owner_playlist",
+            "screenId" to "screen_playlist",
+        ))
+        assertNull(active.errorCode)
+        assertNull(active.successValue)
+    }
+
     @Test fun createAndActivatePlaylistReturnsExactlyAllowedItemResultKeys() {
         val handler = newHandler(temporaryFolder.newFolder("playlist-item-result-keys"))
         commitTestAsset(handler, "owner_playlist", "asset_playlist")
