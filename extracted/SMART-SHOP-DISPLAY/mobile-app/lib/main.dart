@@ -45,6 +45,10 @@ class Product {
     required this.price,
     required this.currency,
     this.promoPrice,
+    this.oldPrice,
+    this.badge,
+    this.unit,
+    this.description,
     List<String> imagePaths = const [],
   }) : imagePaths = List.unmodifiable(imagePaths) {
     if (imagePaths.length > 4 ||
@@ -57,6 +61,10 @@ class Product {
   final double price;
   final String currency;
   final double? promoPrice;
+  final double? oldPrice;
+  final String? badge;
+  final String? unit;
+  final String? description;
   final List<String> imagePaths;
 
   String? get mainImagePath => imagePaths.isEmpty ? null : imagePaths.first;
@@ -80,6 +88,10 @@ class Product {
     'price': price,
     'currency': currency,
     'promoPrice': promoPrice,
+    'oldPrice': oldPrice,
+    'badge': badge,
+    'unit': unit,
+    'description': description,
     'imagePaths': imagePaths,
   };
 
@@ -88,9 +100,17 @@ class Product {
     final price = json['price'];
     final currency = json['currency'];
     final promoPrice = json['promoPrice'];
+    final oldPrice = json['oldPrice'];
+    final badge = json['badge'];
+    final unit = json['unit'];
+    final description = json['description'];
     final rawImages = json['imagePaths'] ?? const <dynamic>[];
     if (name is! String || price is! num || currency is! String ||
         (promoPrice != null && promoPrice is! num) ||
+        (oldPrice != null && oldPrice is! num) ||
+        (badge != null && badge is! String) ||
+        (unit != null && unit is! String) ||
+        (description != null && description is! String) ||
         rawImages is! List || rawImages.length > 4 ||
         rawImages.any((path) => path is! String || path.trim().isEmpty)) {
       throw const FormatException('Invalid saved product');
@@ -100,6 +120,10 @@ class Product {
       price: price.toDouble(),
       currency: currency,
       promoPrice: (promoPrice as num?)?.toDouble(),
+      oldPrice: (oldPrice as num?)?.toDouble(),
+      badge: badge as String?,
+      unit: unit as String?,
+      description: description as String?,
       imagePaths: rawImages.cast<String>(),
     );
   }
@@ -292,18 +316,28 @@ class _AddProductDialogState extends State<_AddProductDialog> {
   List<String> _imagePaths = [];
   late final TextEditingController _nameController;
   late final TextEditingController _priceController;
+  late final TextEditingController _oldPriceController;
+  late final TextEditingController _unitController;
+  late final TextEditingController _descriptionController;
+  String? _badge;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController();
     _priceController = TextEditingController();
+    _oldPriceController = TextEditingController();
+    _unitController = TextEditingController();
+    _descriptionController = TextEditingController();
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _priceController.dispose();
+    _oldPriceController.dispose();
+    _unitController.dispose();
+    _descriptionController.dispose();
     super.dispose();
   }
 
@@ -312,7 +346,10 @@ class _AddProductDialogState extends State<_AddProductDialog> {
     final value = double.tryParse(
       _priceController.text.trim().replaceAll(',', '.'),
     );
-    if (_nameController.text.trim().isEmpty || value == null || value <= 0) {
+    final oldText = _oldPriceController.text.trim();
+    final oldPrice = oldText.isEmpty ? null : double.tryParse(oldText.replaceAll(',', '.'));
+    if (_nameController.text.trim().isEmpty || value == null || value <= 0 ||
+        (oldText.isNotEmpty && (oldPrice == null || oldPrice <= value))) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(t.get('addProductInvalid'))));
@@ -323,6 +360,10 @@ class _AddProductDialogState extends State<_AddProductDialog> {
       name: _nameController.text.trim(),
       price: value,
       currency: 'MAD',
+      oldPrice: oldPrice,
+      badge: _badge,
+      unit: _unitController.text.trim().isEmpty ? null : _unitController.text.trim(),
+      description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
       imagePaths: _imagePaths,
     ));
   }
@@ -352,8 +393,12 @@ class _AddProductDialogState extends State<_AddProductDialog> {
             controller: _priceController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             textDirection: TextDirection.ltr,
-            decoration: InputDecoration(labelText: t.get('priceBefore')),
+            decoration: InputDecoration(labelText: t.get('productPrice')),
           ),
+          TextField(controller: _oldPriceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: t.get('oldPriceOptional'))),
+          DropdownButtonFormField<String>(value: _badge, decoration: InputDecoration(labelText: t.get('badgeOptional')), items: [DropdownMenuItem(value: 'offer', child: Text(t.get('badgeOffer'))), DropdownMenuItem(value: 'new', child: Text(t.get('badgeNew'))), DropdownMenuItem(value: 'sold', child: Text(t.get('badgeSold')))], onChanged: (value) => setState(() => _badge = value)),
+          TextField(controller: _unitController, decoration: InputDecoration(labelText: t.get('unitOptional'))),
+          TextField(controller: _descriptionController, maxLines: 2, decoration: InputDecoration(labelText: t.get('descriptionOptional'))),
         ],
       ),
       actions: [
@@ -386,6 +431,10 @@ class _EditProductDialogState extends State<_EditProductDialog> {
   late final TextEditingController _nameController;
   late final TextEditingController _priceController;
   late final TextEditingController _promoPriceController;
+  late final TextEditingController _oldPriceController;
+  late final TextEditingController _unitController;
+  late final TextEditingController _descriptionController;
+  String? _badge;
   String? _validationMessage;
 
   @override
@@ -398,6 +447,10 @@ class _EditProductDialogState extends State<_EditProductDialog> {
     _promoPriceController = TextEditingController(
       text: widget.product.promoPrice?.toString() ?? '',
     );
+    _oldPriceController = TextEditingController(text: widget.product.oldPrice?.toString() ?? '');
+    _unitController = TextEditingController(text: widget.product.unit ?? '');
+    _descriptionController = TextEditingController(text: widget.product.description ?? '');
+    _badge = widget.product.badge;
   }
 
   @override
@@ -405,6 +458,9 @@ class _EditProductDialogState extends State<_EditProductDialog> {
     _nameController.dispose();
     _priceController.dispose();
     _promoPriceController.dispose();
+    _oldPriceController.dispose();
+    _unitController.dispose();
+    _descriptionController.dispose();
     super.dispose();
   }
 
@@ -416,6 +472,8 @@ class _EditProductDialogState extends State<_EditProductDialog> {
     final discounted = discountedText.isEmpty
         ? null
         : double.tryParse(discountedText.replaceAll(',', '.'));
+    final oldText = _oldPriceController.text.trim();
+    final oldPrice = oldText.isEmpty ? null : double.tryParse(oldText.replaceAll(',', '.'));
     String? error;
     if (_nameController.text.trim().isEmpty) {
       error = AppTranslations.of(context).get('productNameRequired');
@@ -426,6 +484,8 @@ class _EditProductDialogState extends State<_EditProductDialog> {
       error = AppTranslations.of(context).get('priceAfterInvalid');
     } else if (discounted != null && discounted >= original) {
       error = AppTranslations.of(context).get('priceAfterMustBeLower');
+    } else if (oldText.isNotEmpty && (oldPrice == null || oldPrice <= (discounted ?? original))) {
+      error = AppTranslations.of(context).get('oldPriceInvalid');
     }
 
     if (error != null) {
@@ -440,6 +500,10 @@ class _EditProductDialogState extends State<_EditProductDialog> {
         price: original!,
         currency: 'MAD',
         promoPrice: discounted,
+        oldPrice: oldPrice,
+        badge: _badge,
+        unit: _unitController.text.trim().isEmpty ? null : _unitController.text.trim(),
+        description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
         imagePaths: _imagePaths,
       ),
     );
@@ -468,8 +532,12 @@ class _EditProductDialogState extends State<_EditProductDialog> {
         TextField(
           controller: _priceController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(labelText: t.get('priceBefore')),
+          decoration: InputDecoration(labelText: t.get('productPrice')),
         ),
+        TextField(controller: _oldPriceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: t.get('oldPriceOptional'))),
+        DropdownButtonFormField<String>(value: _badge, decoration: InputDecoration(labelText: t.get('badgeOptional')), items: [DropdownMenuItem(value: 'offer', child: Text(t.get('badgeOffer'))), DropdownMenuItem(value: 'new', child: Text(t.get('badgeNew'))), DropdownMenuItem(value: 'sold', child: Text(t.get('badgeSold')))], onChanged: (value) => setState(() => _badge = value)),
+        TextField(controller: _unitController, decoration: InputDecoration(labelText: t.get('unitOptional'))),
+        TextField(controller: _descriptionController, maxLines: 2, decoration: InputDecoration(labelText: t.get('descriptionOptional'))),
         TextField(
           controller: _promoPriceController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -561,9 +629,8 @@ class _ProductCatalogPlaybackScreenState
     final imagePath = product.imagePaths.isEmpty
         ? null
         : product.imagePaths[_imageIndex.clamp(0, product.imagePaths.length - 1).toInt()];
-    final price = product.promoPrice == null
-        ? '${product.price.toStringAsFixed(2)} ${product.currency}'
-        : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}';
+    final currentPrice = product.promoPrice ?? product.price;
+    final price = '${currentPrice == currentPrice.roundToDouble() ? currentPrice.toStringAsFixed(0) : currentPrice.toString()} ${AppTranslations.of(context).get('currencyDirham')}${product.unit == null ? '' : ' ${product.unit}'}';
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
@@ -1414,47 +1481,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _homeStoreIdentity(logoSize: 76),
-                if (firstProduct != null) ...[
-                  const SizedBox(height: 14),
-                  if (imagePath != null)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.file(
-                        File(imagePath),
-                        height: 76,
-                        width: double.infinity,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const SizedBox(height: 76),
-                      ),
-                    ),
-                  Text(
-                    firstProduct.name,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  if (formattedPrice != null)
-                    Text(
-                      '$formattedPrice درهم',
-                      textDirection: TextDirection.ltr,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                ],
-              ],
-            ),
+            child: Stack(children: [
+              if (firstProduct != null && imagePath != null)
+                Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File(imagePath), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black))))
+              else
+                const Positioned.fill(child: ColoredBox(color: Color(0xFF20242B))),
+              if (firstProduct != null) Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: 0.1), Colors.black.withValues(alpha: 0.82)])))),
+              PositionedDirectional(top: 8, end: 8, child: _homeStoreIdentity(logoSize: 34)),
+              if (firstProduct == null)
+                Center(child: Text(t.get('previewAddFirstProduct'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)))
+              else
+                Align(alignment: Alignment.bottomCenter, child: Padding(padding: const EdgeInsets.fromLTRB(8, 58, 8, 12), child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(firstProduct.name, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black, blurRadius: 8)])),
+                  if (formattedPrice != null) Text('${t.get('currencyDirham')} $formattedPrice${firstProduct.unit == null ? '' : ' ${firstProduct.unit}'}', textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black, blurRadius: 8)])),
+                  if (firstProduct.oldPrice != null) Text('${firstProduct.oldPrice} ${t.get('currencyDirham')}', style: const TextStyle(color: Colors.white70, decoration: TextDecoration.lineThrough)),
+                  if (firstProduct.badge != null) Text(t.get('badge${firstProduct.badge![0].toUpperCase()}${firstProduct.badge!.substring(1)}'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  if (firstProduct.description?.isNotEmpty == true) Text(firstProduct.description!, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+                ]))),
+            ]),
           ),
         ],
       ),
@@ -1476,12 +1520,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       key: const PageStorageKey('home-section'),
       padding: const EdgeInsets.all(16),
       children: [
-        _sectionCard(
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Center(child: _homeStoreIdentity(logoSize: 112)),
-          ),
-        ),
         _homeDisplayPreview(t),
         const SizedBox(height: 12),
         SizedBox(
@@ -1504,16 +1542,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             onTap: () => setState(() => _selectedSection = 1),
           ),
         ),
-        if (_storeSettings.showClock)
-          _sectionCard(Row(
-            children: [
-              const Icon(Icons.schedule, size: 30),
-              const SizedBox(width: 12),
-              Text(StoreDisplaySettings.formatClock(_now), textDirection: TextDirection.ltr,
-                style: Theme.of(context).textTheme.headlineMedium),
-            ],
-          )),
-        _sectionCard(Column(
+home clock        _sectionCard(Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             WeatherCard(
@@ -1575,9 +1604,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ...products.asMap().entries.map((entry) {
             final product = entry.value;
-            final subtitle = product.promoPrice == null
-                ? '${product.price.toStringAsFixed(2)} ${product.currency}'
-                : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}  •  ${t.get('beforeDiscountInline')} ${product.price.toStringAsFixed(2)}';
+            String money(double value) => value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toString();
+            final subtitle = '${money(product.promoPrice ?? product.price)} ${t.get('currencyDirham')}${product.unit == null ? '' : ' ${product.unit}'}${product.oldPrice == null ? '' : '  •  ${t.get('oldPriceShort')} ${money(product.oldPrice!)}'}';
             return Card(
               key: ValueKey('display-product-${entry.key}'),
               color: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -1680,45 +1708,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ])),
       _sectionCard(Builder(builder: (context) {
         final city = _weatherRepository?.selectedCity ?? MoroccanCity.cities.first;
-        final schedule = MoroccanPrayerTimes.schedule(
-          city,
-          MoroccanPrayerTimes.localDateTime(_now),
-        );
-        final entries = [
-          schedule.fajr, schedule.sunrise, schedule.dhuhr,
-          schedule.asr, schedule.maghrib, schedule.isha,
-        ];
-        String key(MoroccanPrayer prayer) => switch (prayer) {
-          MoroccanPrayer.fajr => 'prayerFajr',
-          MoroccanPrayer.sunrise => 'prayerSunrise',
-          MoroccanPrayer.dhuhr => 'prayerDhuhr',
-          MoroccanPrayer.asr => 'prayerAsr',
-          MoroccanPrayer.maghrib => 'prayerMaghrib',
-          MoroccanPrayer.isha => 'prayerIsha',
-        };
         final next = MoroccanPrayerTimes.nextPrayer(city, _now);
+        String key(MoroccanPrayer prayer) => switch (prayer) {
+          MoroccanPrayer.fajr => 'prayerFajr', MoroccanPrayer.sunrise => 'prayerSunrise', MoroccanPrayer.dhuhr => 'prayerDhuhr', MoroccanPrayer.asr => 'prayerAsr', MoroccanPrayer.maghrib => 'prayerMaghrib', MoroccanPrayer.isha => 'prayerIsha',
+        };
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(t.get('prayerTimes'), style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Text(t.get(city.nameKey)),
-            ...entries.map((entry) => ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text(t.get(key(entry.prayer)),
-                style: TextStyle(fontWeight: entry.prayer == next.prayer ? FontWeight.bold : FontWeight.normal)),
-              trailing: Text(entry.formattedTime, textDirection: TextDirection.ltr),
-            )),
+            Text('${t.get(city.nameKey)} · ${t.get(key(next.prayer))} · ${next.formattedTime}'),
           ],
         );
       })),
-      _sectionCard(ListTile(
-        leading: const Icon(Icons.sync),
-        title: Text(t.get('sync')),
-        subtitle: Text(t.get('syncOfflineDemo')),
-      )),
-    ],
+sync card    ],
   );
 
   Widget _productThumbnail(Product product) {
