@@ -449,8 +449,8 @@ class _EditProductDialogState extends State<_EditProductDialog> {
     _badge = widget.product.badge;
     _nameController = TextEditingController(text: widget.product.name);
     _priceController =
-        TextEditingController(text: widget.product.price.toString());
-    _oldPriceController = TextEditingController(text: widget.product.oldPrice?.toString() ?? '');
+        TextEditingController(text: formatPriceNumber(widget.product.price));
+    _oldPriceController = TextEditingController(text: widget.product.oldPrice == null ? '' : formatPriceNumber(widget.product.oldPrice!));
     _unitController = TextEditingController(text: widget.product.unit ?? '');
     _descriptionController = TextEditingController(text: widget.product.description ?? '');
   }
