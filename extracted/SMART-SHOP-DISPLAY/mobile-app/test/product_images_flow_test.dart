@@ -111,8 +111,9 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Products'));
+    await tester.tap(find.text('Display'));
     await tester.pumpAndSettle();
+    expect(find.text('Display content'), findsOneWidget);
 
     final image = tester.widgetList<Image>(find.byType(Image)).first;
     expect(image.image, isA<FileImage>());
@@ -151,8 +152,9 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Products'));
+    await tester.tap(find.text('Display'));
     await tester.pumpAndSettle();
+    expect(find.text('Display content'), findsOneWidget);
 
     expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
     expect(find.byType(Image), findsNothing);
