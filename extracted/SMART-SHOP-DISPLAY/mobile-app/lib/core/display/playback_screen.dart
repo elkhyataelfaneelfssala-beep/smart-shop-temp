@@ -139,22 +139,78 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   String _catalogAssetId(int index) => '__catalog_product__$index';
 
   Widget _catalogProductInfo(CatalogDisplayItem product, {required bool compact}) {
-    return DecoratedBox(
-      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.72),
-        borderRadius: compact ? BorderRadius.zero : BorderRadius.circular(12)),
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 20, vertical: compact ? 10 : 14),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+    final nameStyle = TextStyle(
+      color: Colors.white,
+      fontSize: compact ? 27 : 32,
+      fontWeight: FontWeight.bold,
+    );
+    final priceStyle = TextStyle(
+      color: Colors.white,
+      fontSize: compact ? 25 : 29,
+      fontWeight: FontWeight.w700,
+    );
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: const Color(0xE610141B),
+        borderRadius: compact ? BorderRadius.zero : BorderRadius.circular(12),
+        border: Border(
+          top: BorderSide(color: Colors.white.withValues(alpha: 0.16), width: 1),
+        ),
+      ),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 20 : 24,
+        vertical: compact ? 13 : 16,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
           if (product.badgeText != null)
-            Text(product.badgeText!, style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
-          Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white, fontSize: compact ? 19 : 28, fontWeight: FontWeight.bold)),
-          Text(product.priceText, textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white, fontSize: compact ? 17 : 24, fontWeight: FontWeight.w600)),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                product.badgeText!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: const Color(0xFFFFD36A),
+                  fontSize: compact ? 19 : 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          Text(
+            product.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: nameStyle,
+          ),
+          const SizedBox(height: 3),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text(
+              product.priceText,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.center,
+              style: priceStyle,
+            ),
+          ),
           if (product.originalPriceText != null)
-            Text(product.originalPriceText!, textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white70, fontSize: compact ? 13 : 17, decoration: TextDecoration.lineThrough)),
-        ]),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                product.originalPriceText!,
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: compact ? 19 : 22,
+                  decoration: TextDecoration.lineThrough,
+                  decorationColor: Colors.white70,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
