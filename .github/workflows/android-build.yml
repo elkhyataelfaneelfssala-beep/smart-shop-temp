@@ -37,12 +37,25 @@ jobs:
           set -euo pipefail
           APK="build/app/outputs/flutter-apk/app-debug.apk"
           test -s "$APK"
-          ACTUAL="$(keytool -printcert -jarfile "$APK" | sed -nE 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -n 1 | tr -d '\r')"
-          EXPECTED="DA:53:40:AB:E0:13:26:42:98:FE:27:13:2D:C1:C3:B8:D1:02:CD:11:E4:CE:54:74:19:EC:1E:CC:31:FE:F8:D0"
-          if [[ -z "$ACTUAL" ]]; then
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [[ -z "$SDK_ROOT" ]]; then
+            echo "::error::Android SDK root is unavailable"
+            exit 1
+          fi
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
+          if [[ -z "$APKSIGNER" || ! -x "$APKSIGNER" ]]; then
+            echo "::error::Android build-tools apksigner was not found"
+            exit 1
+          fi
+          RAW_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK")"
+          printf '%s\n' "$RAW_OUTPUT"
+          ACTUAL_HEX="$(printf '%s\n' "$RAW_OUTPUT" | sed -nE 's/.*certificate SHA-256 digest: ([[:xdigit:]]+).*/\1/p' | head -n 1 | tr '[:lower:]' '[:upper:]')"
+          if [[ -z "$ACTUAL_HEX" ]]; then
             echo "::error::APK certificate SHA-256 extraction returned an empty value"
             exit 1
           fi
+          ACTUAL="$(printf '%s' "$ACTUAL_HEX" | sed 's/../&:/g; s/:$//')"
+          EXPECTED="DA:53:40:AB:E0:13:26:42:98:FE:27:13:2D:C1:C3:B8:D1:02:CD:11:E4:CE:54:74:19:EC:1E:CC:31:FE:F8:D0"
           echo "APK certificate SHA-256: $ACTUAL"
           if [[ "$ACTUAL" != "$EXPECTED" ]]; then
             echo "::error::APK certificate SHA-256 mismatch. Expected $EXPECTED but got $ACTUAL"
