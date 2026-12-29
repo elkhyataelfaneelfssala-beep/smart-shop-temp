@@ -485,6 +485,129 @@ class _EditProductDialogState extends State<_EditProductDialog> {
   }
 }
 
+class _ProductCatalogPlaybackScreen extends StatefulWidget {
+  const _ProductCatalogPlaybackScreen({required this.products});
+
+  final List<Product> products;
+
+  @override
+  State<_ProductCatalogPlaybackScreen> createState() =>
+      _ProductCatalogPlaybackScreenState();
+}
+
+class _ProductCatalogPlaybackScreenState
+    extends State<_ProductCatalogPlaybackScreen> {
+  Timer? _rotationTimer;
+  int _productIndex = 0;
+  int _imageIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.products.isNotEmpty) {
+      _rotationTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+        if (!mounted || widget.products.isEmpty) return;
+        setState(() {
+          final images = widget.products[_productIndex].imagePaths;
+          if (images.length > 1 && _imageIndex + 1 < images.length) {
+            _imageIndex++;
+          } else {
+            _productIndex = (_productIndex + 1) % widget.products.length;
+            _imageIndex = 0;
+          }
+        });
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _rotationTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTranslations.of(context);
+    if (widget.products.isEmpty) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: Center(
+          child: Text(
+            t.get('catalogEmptyAddProduct'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, fontSize: 28),
+          ),
+        ),
+      );
+    }
+    final product = widget.products[_productIndex];
+    final imagePath = product.imagePaths.isEmpty
+        ? null
+        : product.imagePaths[_imageIndex.clamp(0, product.imagePaths.length - 1)];
+    final price = product.promoPrice == null
+        ? '${product.price.toStringAsFixed(2)} ${product.currency}'
+        : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}';
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: imagePath == null
+                        ? const Center(
+                            child: Icon(Icons.inventory_2_outlined,
+                                color: Colors.white70, size: 120),
+                          )
+                        : Image.file(
+                            File(imagePath),
+                            key: ValueKey(imagePath),
+                            fit: BoxFit.contain,
+                            width: double.infinity,
+                            errorBuilder: (_, __, ___) => const Center(
+                              child: Icon(Icons.broken_image_outlined,
+                                  color: Colors.white70, size: 100),
+                            ),
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Text(
+                  product.name,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(price,
+                    style: const TextStyle(color: Colors.white, fontSize: 27)),
+                if (product.promoPrice != null)
+                  Text(
+                    '${t.get('beforeDiscountInline')} ${product.price.toStringAsFixed(2)} ${product.currency}',
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 18,
+                      decoration: TextDecoration.lineThrough,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 typedef DashboardPlaybackLoader = Future<ActivePlaylistPlaybackResult>
     Function(DisplayIdentity identity);
 
@@ -862,6 +985,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  void _startProductCatalogPlayback() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _ProductCatalogPlaybackScreen(
+          products: List<Product>.unmodifiable(products),
+        ),
+      ),
+    );
+  }
+
   Future<void> _startPlayback() async {
     if (_isLoadingPlayback) return;
     setState(() => _isLoadingPlayback = true);
@@ -1178,6 +1311,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     key: const PageStorageKey('display-section'),
     padding: const EdgeInsets.all(16),
     children: [
+      _sectionCard(ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.storefront),
+        title: Text(t.get('showMyProducts')),
+        subtitle: Text(t.get('showMyProductsDescription')),
+        trailing: const Icon(Icons.play_arrow),
+        onTap: _startProductCatalogPlayback,
+      )),
       _sectionCard(ListTile(
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.play_circle_outline),
