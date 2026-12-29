@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
@@ -11,6 +12,33 @@ import 'playback_plan.dart';
 import '../weather/weather_models.dart';
 import '../prayer/moroccan_prayer_times.dart';
 
+
+
+class StoreDisplayImage extends StatelessWidget {
+  const StoreDisplayImage({super.key, required this.imagePath, required this.template, this.imageKey});
+  final String imagePath;
+  final StoreDisplayTemplate template;
+  final Key? imageKey;
+  Widget _image(BoxFit fit, {Key? key}) => Image.file(
+    File(imagePath), key: key, fit: fit, width: double.infinity, height: double.infinity,
+    gaplessPlayback: true,
+    errorBuilder: (_, __, ___) => const ColoredBox(
+      color: Color(0xFF20242B),
+      child: Center(child: Icon(Icons.broken_image_outlined, color: Colors.white70, size: 72)),
+    ),
+  );
+  @override
+  Widget build(BuildContext context) {
+    if (template == StoreDisplayTemplate.blurredBackground) {
+      return Stack(fit: StackFit.expand, children: [
+        ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 22, sigmaY: 22), child: _image(BoxFit.cover)),
+        const ColoredBox(color: Color(0x66000000)),
+        Center(child: _image(BoxFit.contain, key: imageKey)),
+      ]);
+    }
+    return _image(BoxFit.cover, key: imageKey);
+  }
+}
 
 /// A product slide included in the unified store display sequence.
 class CatalogDisplayItem {
@@ -109,72 +137,44 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
 
   String _catalogAssetId(int index) => '__catalog_product__$index';
 
-  Widget _catalogProductContent(CatalogDisplayItem product) {
-    final imagePath = product.imagePath;
-    return SafeArea(
+  Widget _catalogProductInfo(CatalogDisplayItem product, {required bool compact}) {
+    return DecoratedBox(
+      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.72),
+        borderRadius: compact ? BorderRadius.zero : BorderRadius.circular(12)),
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(24, 56, 24, 88),
-        child: Column(
-          children: [
-            Expanded(
-              child: Center(
-                child: imagePath == null || imagePath.isEmpty
-                    ? const Icon(
-                        Icons.inventory_2_outlined,
-                        color: Colors.white70,
-                        size: 120,
-                      )
-                    : Image.file(
-                        File(imagePath),
-                        key: ValueKey(imagePath),
-                        fit: BoxFit.contain,
-                        width: double.infinity,
-                        errorBuilder: (_, __, ___) => const Icon(
-                          Icons.broken_image_outlined,
-                          color: Colors.white70,
-                          size: 100,
-                        ),
-                      ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (product.badgeText != null)
-              Chip(label: Text(product.badgeText!)),
-            Text(
-              product.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 32,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              product.priceText,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 27,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            if (product.originalPriceText != null)
-              Text(
-                product.originalPriceText!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 18,
-                  decoration: TextDecoration.lineThrough,
-                ),
-              ),
-          ],
-        ),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 20, vertical: compact ? 10 : 14),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (product.badgeText != null)
+            Text(product.badgeText!, style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
+          Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white, fontSize: compact ? 19 : 28, fontWeight: FontWeight.bold)),
+          Text(product.priceText, textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white, fontSize: compact ? 17 : 24, fontWeight: FontWeight.w600)),
+          if (product.originalPriceText != null)
+            Text(product.originalPriceText!, textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70, fontSize: compact ? 13 : 17, decoration: TextDecoration.lineThrough)),
+        ]),
       ),
     );
+  }
+
+  Widget _catalogProductContent(CatalogDisplayItem product) {
+    final template = widget.storeSettings.displayTemplate;
+    final imagePath = product.imagePath;
+    return Stack(fit: StackFit.expand, children: [
+      if (imagePath == null || imagePath.isEmpty)
+        const ColoredBox(color: Color(0xFF20242B),
+          child: Center(child: Icon(Icons.inventory_2_outlined, color: Colors.white70, size: 120)))
+      else
+        StoreDisplayImage(imagePath: imagePath, template: template,
+          imageKey: ValueKey('catalog-product-image-$imagePath')),
+      if (template == StoreDisplayTemplate.infoBar)
+        Align(alignment: Alignment.bottomCenter,
+          child: SafeArea(top: false, child: _catalogProductInfo(product, compact: true)))
+      else
+        Positioned(left: 20, right: 20, bottom: 28,
+          child: _catalogProductInfo(product, compact: false)),
+    ]);
   }
 
   File _fileFor(PlaybackPlanItem item) {
@@ -408,7 +408,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         Positioned(
       left: 12,
       right: 12,
-      bottom: 12,
+      bottom: settings.displayTemplate == StoreDisplayTemplate.infoBar ? 96 : 12,
       child: SafeArea(
         top: false,
         child: IgnorePointer(
@@ -602,40 +602,38 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       );
     }
 
+    final template = widget.storeSettings.displayTemplate;
     if (item.mediaType == PlaybackMediaType.image) {
-      return _scaffoldWithExitControls(
-        SizedBox.expand(
-          child: Image.file(
-            _fileFor(item),
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                _finishCurrentItem(_itemGeneration);
-              });
-              return const ColoredBox(color: Colors.black);
-            },
-          ),
-        ),
-      );
+      return _scaffoldWithExitControls(SizedBox.expand(
+        child: StoreDisplayImage(imagePath: _fileFor(item).path, template: template,
+          imageKey: ValueKey('playlist-image-' + item.assetId)),
+      ));
     }
-
     final videoController = _videoController;
-    final isReady = videoController != null &&
-        videoController.value.isInitialized &&
+    final isReady = videoController != null && videoController.value.isInitialized &&
         !videoController.value.hasError;
-    return _scaffoldWithExitControls(
-      SizedBox.expand(
-        child: isReady
-            ? Center(
-                child: AspectRatio(
-                  aspectRatio: videoController.value.aspectRatio,
-                  child: VideoPlayer(videoController),
-                ),
-              )
-            : const Center(
-                child: CircularProgressIndicator(color: Colors.white),
-              ),
-      ),
-    );
+    return _scaffoldWithExitControls(SizedBox.expand(
+      child: isReady
+          ? LayoutBuilder(builder: (context, constraints) {
+              final ratio = videoController.value.aspectRatio;
+              final videoWidth = constraints.maxHeight * ratio;
+              final videoHeight = constraints.maxHeight;
+              if (template == StoreDisplayTemplate.blurredBackground) {
+                return Stack(fit: StackFit.expand, children: [
+                  const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+                    begin: Alignment.topLeft, end: Alignment.bottomRight,
+                    colors: [Color(0xFF30343B), Color(0xFF08090B)],
+                  ))),
+                  Center(child: AspectRatio(aspectRatio: ratio, child: VideoPlayer(videoController))),
+                ]);
+              }
+              return ClipRect(child: FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge,
+                child: SizedBox(width: videoWidth, height: videoHeight, child: VideoPlayer(videoController))));
+            })
+          : const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+              colors: [Color(0xFF30343B), Color(0xFF08090B)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+            ))),
+    ));
   }
 }
