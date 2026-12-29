@@ -25,6 +25,7 @@ abstract final class MediaStorageChannelContract {
   static const String runRecovery = 'runRecovery';
   static const String createAndActivatePlaylist = 'createAndActivatePlaylist';
   static const String getActivePlaylist = 'getActivePlaylist';
+  static const String deactivateActivePlaylist = 'deactivateActivePlaylist';
 
   static const String protocolVersionKey = 'protocolVersion';
   static const String ownerNamespaceKey = 'ownerNamespace';
@@ -151,6 +152,7 @@ abstract final class MediaStorageChannelContract {
     removeStaging: {protocolVersionKey, writeHandleKey},
     listAssets: {protocolVersionKey, ownerIdKey},
     getActivePlaylist: {protocolVersionKey, ownerIdKey, screenIdKey},
+    deactivateActivePlaylist: {protocolVersionKey, ownerIdKey, screenIdKey},
     resolveAsset: {protocolVersionKey, ownerIdKey, assetIdKey},
     deleteAsset: {protocolVersionKey, ownerIdKey, assetIdKey},
     openAsset: {protocolVersionKey, ownerIdKey, assetIdKey},
