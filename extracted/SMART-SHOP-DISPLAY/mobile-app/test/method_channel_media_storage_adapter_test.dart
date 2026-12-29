@@ -838,6 +838,24 @@ void main() {
   });
 
 
+  group('deactivateActivePlaylist', () {
+    test('sends exact owner-scoped arguments and returns void', () async {
+      var calls = 0;
+      setResponse((call) async {
+        calls++;
+        expect(call.method, MediaStorageChannelContract.deactivateActivePlaylist);
+        expect(call.arguments, <String, Object?>{
+          MediaStorageChannelContract.protocolVersionKey: MediaStorageChannelContract.protocolVersion,
+          MediaStorageChannelContract.ownerIdKey: 'owner-1',
+          MediaStorageChannelContract.screenIdKey: 'screen-1',
+        });
+        return null;
+      });
+      await adapter.deactivateActivePlaylist(ownerId: 'owner-1', screenId: 'screen-1');
+      expect(calls, 1);
+    });
+  });
+
   group('getActivePlaylist', () {
     const ownerId = 'owner-1';
     const screenId = 'screen-1';
