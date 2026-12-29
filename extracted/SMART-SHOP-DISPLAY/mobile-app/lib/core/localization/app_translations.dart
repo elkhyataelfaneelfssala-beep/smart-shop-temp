@@ -1,5 +1,14 @@
 import 'package:flutter/widgets.dart';
 
+/// Formats Moroccan prices consistently across dashboard, dialogs and playback.
+String formatMoroccanPrice(num value, Locale locale, {String? unit}) {
+  final number = value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toString();
+  final currency = locale.languageCode == 'ar' ? 'درهم' : 'DH';
+  return '$number $currency${unit == null || unit.isEmpty ? '' : ' $unit'}';
+}
+
 /// Hand-maintained UI strings for the three supported application languages.
 class AppTranslations {
   const AppTranslations(this.locale);
@@ -15,6 +24,7 @@ class AppTranslations {
   static const Map<String, Map<String, String>> _values = {
     'ar': {
       'editProduct': 'تعديل المنتج',
+      'productBadgeOptional': 'شارة (اختياري)', 'badgeNone': 'بدون شارة', 'badgeOffer': 'عرض', 'badgeNew': 'جديد', 'badgeSold': 'تم البيع',
       'productName': 'اسم المنتج',
       'productNameHint': 'إضافة اسم المنتج',
       'productPrice': 'الثمن', 'oldPriceOptional': 'الثمن القديم (اختياري)', 'oldPriceInvalid': 'الثمن القديم يجب أن يكون أكبر من الثمن', 'unitOptional': 'الوحدة (اختياري، مثل /كغ)', 'descriptionOptional': 'وصف قصير (اختياري)', 'currencyDirham': 'درهم', 'oldPriceShort': 'السابق', 'previewAddFirstProduct': 'أضف أول منتج لترى المعاينة', 'storeType': 'نوع النشاط', 'storeTypeOther': 'نشاط آخر', 'storeTypeGrocery': 'مواد غذائية وبقالة', 'storeTypeProduce': 'خضر وفواكه', 'storeTypeMeat': 'لحوم ودجاج', 'storeTypeBakery': 'مخبزة وحلويات', 'storeTypeCafe': 'مقهى', 'storeTypeRestaurant': 'مطعم ووجبات سريعة', 'storeTypeClothing': 'ملابس', 'storeTypeShoes': 'أحذية وحقائب', 'storeTypeBeauty': 'عطور وتجميل', 'storeTypePharmacy': 'صيدلية وبارا', 'storeTypeElectronics': 'هواتف وإلكترونيات', 'storeTypeBarber': 'حلاق رجالي', 'storeTypeSalon': 'صالون تجميل نسائي', 'storeTypeGym': 'قاعة رياضة', 'storeTypeTravel': 'وكالة أسفار', 'storeTypeFurniture': 'أثاث وديكور', 'storeTypeBooks': 'مكتبة ولوازم مدرسية', 'storeTypeAuto': 'قطع غيار وخدمات سيارات',
@@ -142,6 +152,7 @@ class AppTranslations {
     },
     'fr': {
       'editProduct': 'Modifier le produit',
+      'productBadgeOptional': 'Badge (facultatif)', 'badgeNone': 'Aucun badge', 'badgeOffer': 'Offre', 'badgeNew': 'Nouveau', 'badgeSold': 'Vendu',
       'productName': 'Nom du produit',
       'productNameHint': 'Ajouter un nom de produit',
       'productPrice': 'Prix', 'oldPriceOptional': 'Prix avant remise', 'oldPriceInvalid': 'L’ancien prix doit être supérieur au prix', 'unitOptional': 'Unité (facultatif, ex. /kg)', 'descriptionOptional': 'Description courte (facultatif)', 'currencyDirham': 'DH', 'oldPriceShort': 'Avant', 'previewAddFirstProduct': 'Ajoutez votre premier produit pour voir l’aperçu', 'storeType': 'Type d’activité', 'storeTypeOther': 'Autre activité', 'storeTypeGrocery': 'Épicerie et alimentation', 'storeTypeProduce': 'Fruits et légumes', 'storeTypeMeat': 'Viande et poulet', 'storeTypeBakery': 'Boulangerie et pâtisserie', 'storeTypeCafe': 'Café', 'storeTypeRestaurant': 'Restaurant et restauration rapide', 'storeTypeClothing': 'Vêtements', 'storeTypeShoes': 'Chaussures et sacs', 'storeTypeBeauty': 'Parfums et beauté', 'storeTypePharmacy': 'Pharmacie et parapharmacie', 'storeTypeElectronics': 'Téléphones et électronique', 'storeTypeBarber': 'Barbier', 'storeTypeSalon': 'Salon de beauté', 'storeTypeGym': 'Salle de sport', 'storeTypeTravel': 'Agence de voyages', 'storeTypeFurniture': 'Meubles et décoration', 'storeTypeBooks': 'Librairie et fournitures scolaires', 'storeTypeAuto': 'Pièces et services automobiles',
@@ -269,6 +280,7 @@ class AppTranslations {
     },
     'en': {
       'editProduct': 'Edit product',
+      'productBadgeOptional': 'Badge (optional)', 'badgeNone': 'No badge', 'badgeOffer': 'Offer', 'badgeNew': 'New', 'badgeSold': 'Sold',
       'productName': 'Product name',
       'productNameHint': 'Add product name',
       'productPrice': 'Price', 'oldPriceOptional': 'Old price', 'oldPriceInvalid': 'Old price must be higher than the price', 'unitOptional': 'Unit (optional, e.g. /kg)', 'descriptionOptional': 'Short description (optional)', 'currencyDirham': 'DH', 'oldPriceShort': 'Was', 'previewAddFirstProduct': 'Add your first product to see the preview', 'storeType': 'Business type', 'storeTypeOther': 'Other activity', 'storeTypeGrocery': 'Grocery and food', 'storeTypeProduce': 'Fruit and vegetables', 'storeTypeMeat': 'Meat and chicken', 'storeTypeBakery': 'Bakery and pastry', 'storeTypeCafe': 'Cafe', 'storeTypeRestaurant': 'Restaurant and fast food', 'storeTypeClothing': 'Clothing', 'storeTypeShoes': 'Shoes and bags', 'storeTypeBeauty': 'Perfume and beauty', 'storeTypePharmacy': 'Pharmacy and parapharmacy', 'storeTypeElectronics': 'Phones and electronics', 'storeTypeBarber': 'Men’s barber', 'storeTypeSalon': 'Beauty salon', 'storeTypeGym': 'Gym', 'storeTypeTravel': 'Travel agency', 'storeTypeFurniture': 'Furniture and decor', 'storeTypeBooks': 'Books and school supplies', 'storeTypeAuto': 'Auto parts and services',
