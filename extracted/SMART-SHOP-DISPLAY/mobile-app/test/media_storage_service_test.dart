@@ -692,6 +692,19 @@ void main() {
       expect(fake.playlistActivationCallCount, 1);
     });
 
+    group('deactivateActivePlaylist', () {
+      test('validates owner and screen before delegating', () async {
+        final fake = FakeMediaStorageAdapter();
+        final service = MediaStorageService(fake);
+        await service.deactivateActivePlaylist(ownerId: 'owner-a', screenId: 'screen-a');
+        expect(fake.activePlaylistForTest, isNull);
+        expect(() => service.deactivateActivePlaylist(ownerId: '', screenId: 'screen-a'),
+            throwsArgumentError);
+        expect(() => service.deactivateActivePlaylist(ownerId: 'owner-a', screenId: '  '),
+            throwsArgumentError);
+      });
+    });
+
     group('getActivePlaylist', () {
       MediaActivePlaylist playlist() => MediaActivePlaylist(
         ownerId: 'owner-a',
