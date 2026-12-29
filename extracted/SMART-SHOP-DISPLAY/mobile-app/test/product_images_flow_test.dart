@@ -158,7 +158,7 @@ void main() {
 
     final productCard = find.ancestor(
       of: find.text('Classic shirt'),
-      matching: find.byType(Column),
+      matching: find.byType(Card),
     ).first;
     expect(
       find.descendant(
