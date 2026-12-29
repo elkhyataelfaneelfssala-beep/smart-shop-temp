@@ -1706,19 +1706,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           onChanged: (value) => _saveStoreSettings(showPrayerTimes: value),
         ),
       ])),
-      _sectionCard(Builder(builder: (context) {
-        final city = _weatherRepository?.selectedCity ?? MoroccanCity.cities.first;
-        final next = MoroccanPrayerTimes.nextPrayer(city, _now);
-        String key(MoroccanPrayer prayer) => switch (prayer) {
-          MoroccanPrayer.fajr => 'prayerFajr', MoroccanPrayer.sunrise => 'prayerSunrise', MoroccanPrayer.dhuhr => 'prayerDhuhr', MoroccanPrayer.asr => 'prayerAsr', MoroccanPrayer.maghrib => 'prayerMaghrib', MoroccanPrayer.isha => 'prayerIsha',
-        };
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${t.get(city.nameKey)} · ${t.get(key(next.prayer))} · ${next.formattedTime}'),
-          ],
-        );
-      })),
+
     ],
   );
 
@@ -1782,6 +1770,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(t.get('storeDisplaySettings'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: _storeSettings.storeType,
+            decoration: InputDecoration(labelText: t.get('storeType')),
+            items: const ['grocery','produce','meat','bakery','cafe','restaurant','clothing','shoes','beauty','pharmacy','electronics','barber','salon','gym','travel','furniture','books','auto','other'].map((type) => DropdownMenuItem(value: type, child: Text(t.get('storeType${type[0].toUpperCase()}${type.substring(1)}')))).toList(),
+            onChanged: (value) { if (value != null) _saveStoreSettings(storeType: value); },
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: _storeNameController,
