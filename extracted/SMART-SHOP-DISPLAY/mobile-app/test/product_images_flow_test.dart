@@ -195,6 +195,9 @@ void main() {
   const imagePickerChannel = MethodChannel('plugins.flutter.io/image_picker');
 
   Future<Directory> configureImageTestStorage() async {
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_weather_enabled_v1': false,
+    });
     final directory = await Directory.systemTemp.createTemp('product-flow-');
     addTearDown(() async {
       pathProviderChannel.setMockMethodCallHandler(null);
@@ -291,6 +294,7 @@ void main() {
     final storage = ProductImageStorage(documentsDirectory: () async => documents);
     final previousPath = await storage.saveImage(Uint8List.fromList(await source.readAsBytes()));
     SharedPreferences.setMockInitialValues({
+      'smart_shop_display_weather_enabled_v1': false,
       'smart_shop_display_products_v1': jsonEncode([
         Product(
           name: 'Jacket',
@@ -332,6 +336,7 @@ void main() {
       await createPickedImage(valid: true).then((file) => file.readAsBytes()),
     ));
     SharedPreferences.setMockInitialValues({
+      'smart_shop_display_weather_enabled_v1': false,
       'smart_shop_display_products_v1': jsonEncode([
         Product(
           name: 'Jacket',
