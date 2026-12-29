@@ -76,7 +76,6 @@ class WeatherCard extends StatelessWidget {
             icon: loading ? const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.refresh),
             label: Text(t.get('weatherRefresh')),
           )),
-          Text(t.get('weatherSource'), style: Theme.of(context).textTheme.bodySmall),
         ],
       ],
     )));
