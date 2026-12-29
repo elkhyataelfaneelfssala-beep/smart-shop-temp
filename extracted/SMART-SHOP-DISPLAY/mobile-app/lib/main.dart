@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -337,7 +339,7 @@ class _AddProductDialogState extends State<_AddProductDialog> {
             controller: _nameController,
             autofocus: true,
             textDirection: Directionality.of(context),
-            decoration: InputDecoration(labelText: t.get('productName')),
+            decoration: InputDecoration(hintText: t.get('productNameHint')),
           ),
           _ProductImagesEditor(
             key: _imagesKey,
@@ -729,7 +731,7 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   static const String productsStorageKey = 'smart_shop_display_products_v1';
 
-  List<Product> products = _demoProducts();
+  List<Product> products = [];
   StoreDisplaySettings _storeSettings = const StoreDisplaySettings();
   late final TextEditingController _storeNameController =
       TextEditingController();
@@ -864,11 +866,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  static List<Product> _demoProducts() => [
-    Product(name: 'قميص رجالي', price: 180, currency: 'MAD', promoPrice: 149),
-    Product(name: 'سروال كلاسيكي', price: 220, currency: 'MAD'),
-  ];
-
   Future<void> _loadSavedProducts() async {
     try {
       final preferences = await SharedPreferences.getInstance();
@@ -917,6 +914,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _hasActivePlaylist = false;
   bool _playlistAvailabilityFailed = false;
   bool _isCheckingPlaylistAvailability = true;
+  List<PlaybackPlanItem> _activePlaylistItems = const [];
+  String _activePlaylistBaseDirectory = '';
 
   Future<void> _refreshActivePlaylistAvailability() async {
     try {
@@ -926,6 +925,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() {
         _hasActivePlaylist =
             result.status != ActivePlaylistPlaybackStatus.noActivePlaylist;
+        _activePlaylistItems = result.items;
+        _activePlaylistBaseDirectory = result.baseDirectory ?? '';
         _playlistAvailabilityFailed = false;
         _isCheckingPlaylistAvailability = false;
       });
@@ -933,6 +934,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (!mounted) return;
       setState(() {
         _hasActivePlaylist = false;
+        _activePlaylistItems = const [];
+        _activePlaylistBaseDirectory = '';
         _playlistAvailabilityFailed = true;
         _isCheckingPlaylistAvailability = false;
       });
@@ -1004,6 +1007,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
       if (result != null) {
         setState(() => _hasActivePlaylist = true);
+        await _refreshActivePlaylistAvailability();
       }
       _showImportMessage(
         result == null
@@ -1025,6 +1029,59 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _removeImportedImage(String assetId) async {
+    final bootstrap = widget.mediaStorageBootstrap;
+    if (bootstrap == null) {
+      _showPlaybackMessage(AppTranslations.of(context).get('genericOperationFailed'));
+      return;
+    }
+    try {
+      final identity = await _identityProvider.loadIdentity();
+      final active = await bootstrap.service.getActivePlaylist(
+        ownerId: identity.ownerId,
+        screenId: identity.screenId,
+      );
+      if (active == null || active.items.length <= 1) {
+        throw StateError('The final active display item cannot be removed without an empty-playlist operation.');
+      }
+      final remaining = active.items.where((item) => item.assetId != assetId).toList();
+      if (remaining.length == active.items.length) {
+        throw StateError('The selected display image is no longer active.');
+      }
+      final canonicalManifest = <String>[
+        identity.ownerId,
+        identity.screenId,
+        ...remaining.map((item) => item.assetId),
+      ].join('\n');
+      final manifestSha256 = sha256.convert(utf8.encode(canonicalManifest)).toString();
+      final generatedAt = DateTime.now().toUtc();
+      await bootstrap.service.createAndActivatePlaylist(
+        ownerId: identity.ownerId,
+        screenId: identity.screenId,
+        playlistId: 'local_${manifestSha256.substring(0, 24)}',
+        revision: generatedAt.millisecondsSinceEpoch ~/ Duration.millisecondsPerSecond,
+        manifestSha256: manifestSha256,
+        generatedAt: generatedAt,
+        items: [
+          for (var index = 0; index < remaining.length; index++)
+            MediaPlaylistItem(
+              assetId: remaining[index].assetId,
+              position: index,
+              isRequired: remaining[index].isRequired,
+              durationOverrideMs: remaining[index].durationOverrideMs,
+            ),
+        ],
+      );
+      await bootstrap.service.deleteInactiveAsset(identity.ownerId, assetId);
+      if (!mounted) return;
+      await _refreshActivePlaylistAvailability();
+      _showImportMessage(AppTranslations.of(context).get('advertisingImageDeleted'));
+    } catch (_) {
+      if (!mounted) return;
+      _showImportMessage(AppTranslations.of(context).get('deleteAdvertisingImageFailed'));
+    }
   }
 
   Future<void> _startUnifiedDisplay() async {
@@ -1433,6 +1490,96 @@ class _DashboardScreenState extends State<DashboardScreen> {
     key: const PageStorageKey('display-section'),
     padding: const EdgeInsets.all(16),
     children: [
+      _sectionCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t.get('displayContent'), style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: addProduct,
+                icon: const Icon(Icons.add),
+                label: Text(t.get('addProduct')),
+              ),
+              OutlinedButton.icon(
+                onPressed: _isImportingImages ? null : _importImagesForDisplay,
+                icon: _isImportingImages
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.add_photo_alternate_outlined),
+                label: Text(t.get('importDisplayImages')),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (products.isEmpty && _activePlaylistItems.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              child: Center(child: Text(t.get('displayContentEmpty'))),
+            ),
+          ...products.asMap().entries.map((entry) {
+            final product = entry.value;
+            final subtitle = product.promoPrice == null
+                ? '${product.price.toStringAsFixed(2)} ${product.currency}'
+                : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}  •  ${t.get('beforeDiscountInline')} ${product.price.toStringAsFixed(2)}';
+            return Card(
+              key: ValueKey('display-product-${entry.key}'),
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              child: ListTile(
+                leading: _productThumbnail(product),
+                title: Text(product.name),
+                subtitle: Text(subtitle, textDirection: TextDirection.ltr),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.inventory_2_outlined, color: Theme.of(context).colorScheme.primary),
+                    IconButton(
+                      tooltip: t.get('deleteProduct'),
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => _deleteProduct(entry.key, product),
+                    ),
+                  ],
+                ),
+                onTap: () => _editProduct(entry.key, product),
+              ),
+            );
+          }),
+          ..._activePlaylistItems.map((item) {
+            final filePath = _activePlaylistBaseDirectory.isEmpty
+                ? item.filePath
+                : '$_activePlaylistBaseDirectory${Platform.pathSeparator}${item.filePath}';
+            return Card(
+              key: ValueKey('display-ad-${item.assetId}'),
+              color: Theme.of(context).colorScheme.secondaryContainer.withValues(alpha: 0.35),
+              child: ListTile(
+                leading: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: SizedBox(
+                    width: 52,
+                    height: 52,
+                    child: item.mediaType == PlaybackMediaType.image
+                        ? Image.file(
+                            File(filePath),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported_outlined),
+                          )
+                        : const Icon(Icons.video_library_outlined),
+                  ),
+                ),
+                title: Text(t.get('advertisingImage')),
+                subtitle: Text(t.get('importedDisplayMedia')),
+                trailing: IconButton(
+                  tooltip: t.get('deleteAdvertisingImage'),
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => _removeImportedImage(item.assetId),
+                ),
+              ),
+            );
+          }),
+        ],
+      )),
       _sectionCard(ListTile(
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.play_circle_fill),
@@ -1441,32 +1588,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ? Text(t.get('displayAddProductOrImport'))
             : Text(t.get('unifiedDisplayDescription')),
         trailing: _isLoadingPlayback
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
+            ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
             : const Icon(Icons.play_arrow),
         enabled: !_isLoadingPlayback &&
             !_isCheckingPlaylistAvailability &&
-            (products.isNotEmpty || _hasActivePlaylist ||
-                _playlistAvailabilityFailed),
+            (products.isNotEmpty || _hasActivePlaylist || _playlistAvailabilityFailed),
         onTap: !_isLoadingPlayback &&
                 !_isCheckingPlaylistAvailability &&
-                (products.isNotEmpty || _hasActivePlaylist ||
-                    _playlistAvailabilityFailed)
+                (products.isNotEmpty || _hasActivePlaylist || _playlistAvailabilityFailed)
             ? _startUnifiedDisplay
             : null,
-      )),
-      _sectionCard(ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.add_photo_alternate_outlined),
-        title: Text(t.get('importImages')),
-        subtitle: Text(t.get('chooseGalleryImages')),
-        trailing: _isImportingImages
-          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-          : const Icon(Icons.image_outlined),
-        onTap: _isImportingImages ? null : _importImagesForDisplay,
       )),
       _sectionCard(Column(children: [
         SwitchListTile(
@@ -1501,12 +1632,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           MoroccanPrayerTimes.localDateTime(_now),
         );
         final entries = [
-          schedule.fajr,
-          schedule.sunrise,
-          schedule.dhuhr,
-          schedule.asr,
-          schedule.maghrib,
-          schedule.isha,
+          schedule.fajr, schedule.sunrise, schedule.dhuhr,
+          schedule.asr, schedule.maghrib, schedule.isha,
         ];
         String key(MoroccanPrayer prayer) => switch (prayer) {
           MoroccanPrayer.fajr => 'prayerFajr',
@@ -1533,6 +1660,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ],
         );
       })),
+      _sectionCard(ListTile(
+        leading: const Icon(Icons.sync),
+        title: Text(t.get('sync')),
+        subtitle: Text(t.get('syncOfflineDemo')),
+      )),
     ],
   );
 
@@ -1575,53 +1707,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ],
     );
   }
-
-  Widget _productsSection(AppTranslations t) => ListView(
-    key: const PageStorageKey('products-section'),
-    padding: const EdgeInsets.all(16),
-    children: [
-      Row(
-        children: [
-          Expanded(child: Text(t.get('productCatalog'), style: Theme.of(context).textTheme.titleLarge)),
-          FilledButton.icon(
-            onPressed: addProduct,
-            icon: const Icon(Icons.add),
-            label: Text(t.get('addProduct')),
-          ),
-        ],
-      ),
-      const SizedBox(height: 12),
-      ...products.asMap().entries.map((entry) {
-        final product = entry.value;
-        final subtitle = product.promoPrice == null
-          ? '${product.price.toStringAsFixed(2)} ${product.currency}'
-          : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}  •  ${t.get('beforeDiscountInline')} ${product.price.toStringAsFixed(2)}';
-        return Card(child: ListTile(
-          leading: _productThumbnail(product),
-          title: Text(product.name),
-          subtitle: Text(subtitle, textDirection: TextDirection.ltr),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.edit_outlined),
-              IconButton(
-                tooltip: t.get('deleteProduct'),
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () => _deleteProduct(entry.key, product),
-              ),
-            ],
-          ),
-          onTap: () => _editProduct(entry.key, product),
-        ));
-      }),
-      const SizedBox(height: 12),
-      _sectionCard(ListTile(
-        leading: const Icon(Icons.sync),
-        title: Text(t.get('sync')),
-        subtitle: Text(t.get('syncOfflineDemo')),
-      )),
-    ],
-  );
 
   Widget _settingsSection(AppTranslations t, Locale locale) => ListView(
     key: const PageStorageKey('settings-section'),
@@ -1718,11 +1803,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final sections = [
       _homeSection(t),
       _displaySection(t),
-      _productsSection(t),
       _settingsSection(t, locale),
     ];
-    final labels = [t.get('navHome'), t.get('navDisplay'), t.get('navProducts'), t.get('navSettings')];
-    final icons = [Icons.home_outlined, Icons.tv_outlined, Icons.inventory_2_outlined, Icons.settings_outlined];
+    final labels = [t.get('navHome'), t.get('navDisplay'), t.get('navSettings')];
+    final icons = [Icons.home_outlined, Icons.tv_outlined, Icons.settings_outlined];
     return Scaffold(
       appBar: AppBar(title: Text(t.get('appTitle'))),
       body: IndexedStack(index: _selectedSection, children: sections),
@@ -1730,9 +1814,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         selectedIndex: _selectedSection,
         onDestinationSelected: (index) => setState(() => _selectedSection = index),
-        destinations: List.generate(4, (index) => NavigationDestination(
+        destinations: List.generate(3, (index) => NavigationDestination(
           icon: Icon(icons[index]),
-          selectedIcon: Icon([Icons.home, Icons.tv, Icons.inventory_2, Icons.settings][index]),
+          selectedIcon: Icon([Icons.home, Icons.tv, Icons.settings][index]),
           label: labels[index],
         )),
       ),
