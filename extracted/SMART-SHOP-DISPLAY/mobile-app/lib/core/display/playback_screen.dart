@@ -11,6 +11,22 @@ import 'playback_plan.dart';
 import '../weather/weather_models.dart';
 import '../prayer/moroccan_prayer_times.dart';
 
+
+/// A product slide included in the unified store display sequence.
+class CatalogDisplayItem {
+  const CatalogDisplayItem({
+    required this.name,
+    required this.priceText,
+    required this.imagePath,
+    this.originalPriceText,
+  });
+
+  final String name;
+  final String priceText;
+  final String? imagePath;
+  final String? originalPriceText;
+}
+
 /// Renders a cyclic, full-screen image/video playback plan.
 class PlaybackScreen extends StatefulWidget {
   const PlaybackScreen({
@@ -23,6 +39,7 @@ class PlaybackScreen extends StatefulWidget {
     this.showWeather = true,
     this.prayerCity,
     this.now = DateTime.now,
+    this.catalogItems = const <CatalogDisplayItem>[],
   });
 
   final Iterable<PlaybackPlanItem> items;
@@ -38,6 +55,7 @@ class PlaybackScreen extends StatefulWidget {
   final bool showWeather;
   final MoroccanCity? prayerCity;
   final DateTime Function() now;
+  final List<CatalogDisplayItem> catalogItems;
 
   @override
   State<PlaybackScreen> createState() => _PlaybackScreenState();
@@ -55,18 +73,104 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   int _itemGeneration = 0;
   bool _transitionStarted = false;
   bool _showExitButton = false;
+  late final Map<String, CatalogDisplayItem> _catalogItemsByAssetId;
 
   @override
   void initState() {
     super.initState();
     _now = widget.now();
-    _playbackController = PlaybackController(widget.items);
+    _catalogItemsByAssetId = {
+      for (var index = 0; index < widget.catalogItems.length; index++)
+        _catalogAssetId(index): widget.catalogItems[index],
+    };
+    final catalogPlan = <PlaybackPlanItem>[
+      for (var index = 0; index < widget.catalogItems.length; index++)
+        PlaybackPlanItem(
+          assetId: _catalogAssetId(index),
+          position: index,
+          mediaType: PlaybackMediaType.image,
+          filePath: widget.catalogItems[index].imagePath ?? '',
+          durationMs: 4000,
+        ),
+    ];
+    _playbackController = PlaybackController([
+      ...catalogPlan,
+      ...widget.items,
+    ]);
     _activateCurrentItem();
     if (widget.storeSettings.showClock || widget.storeSettings.showPrayerTimes) {
       _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
         if (mounted) setState(() => _now = widget.now());
       });
     }
+  }
+
+  String _catalogAssetId(int index) => '__catalog_product__$index';
+
+  Widget _catalogProductContent(CatalogDisplayItem product) {
+    final imagePath = product.imagePath;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(24, 56, 24, 88),
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: imagePath == null || imagePath.isEmpty
+                    ? const Icon(
+                        Icons.inventory_2_outlined,
+                        color: Colors.white70,
+                        size: 120,
+                      )
+                    : Image.file(
+                        File(imagePath),
+                        key: ValueKey(imagePath),
+                        fit: BoxFit.contain,
+                        width: double.infinity,
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.broken_image_outlined,
+                          color: Colors.white70,
+                          size: 100,
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              product.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 32,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              product.priceText,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 27,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (product.originalPriceText != null)
+              Text(
+                product.originalPriceText!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 18,
+                  decoration: TextDecoration.lineThrough,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   File _fileFor(PlaybackPlanItem item) {
@@ -541,6 +645,13 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
             style: const TextStyle(color: Colors.white, fontSize: 22),
           ),
         ),
+      );
+    }
+
+    final catalogProduct = _catalogItemsByAssetId[item.assetId];
+    if (catalogProduct != null) {
+      return _scaffoldWithExitControls(
+        SizedBox.expand(child: _catalogProductContent(catalogProduct)),
       );
     }
 
