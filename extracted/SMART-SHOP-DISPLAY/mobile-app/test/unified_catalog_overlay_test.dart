@@ -61,6 +61,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('long Moroccan city name remains complete without weather provider branding on phone and TV', (tester) async {
+    for (final size in [const Size(320, 800), const Size(1920, 1080)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpWidget(screen(
+        settings: const StoreDisplaySettings(
+          showStoreName: false,
+          showClock: true,
+          showPrayerTimes: true,
+        ),
+      ));
+      expect(find.text('الدار البيضاء'), findsOneWidget);
+      expect(find.textContaining('الصلاة القادمة'), findsOneWidget);
+      expect(find.textContaining('MET Norway'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+
   testWidgets('store name switch hides and shows the overlay on product slides',
       (tester) async {
     await tester.pumpWidget(screen(
