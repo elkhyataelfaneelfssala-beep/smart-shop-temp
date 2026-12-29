@@ -105,11 +105,13 @@ class _ProductImagesEditor extends StatefulWidget {
   const _ProductImagesEditor({
     required this.initialPaths,
     required this.onChanged,
+    this.storage,
     super.key,
   });
 
   final List<String> initialPaths;
   final ValueChanged<List<String>> onChanged;
+  final ProductImageStorage? storage;
 
   @override
   State<_ProductImagesEditor> createState() => _ProductImagesEditorState();
@@ -117,7 +119,8 @@ class _ProductImagesEditor extends StatefulWidget {
 
 class _ProductImagesEditorState extends State<_ProductImagesEditor> {
   final ImagePicker _picker = ImagePicker();
-  final ProductImageStorage _storage = ProductImageStorage();
+  late final ProductImageStorage _storage =
+      widget.storage ?? ProductImageStorage();
   late List<String> _paths = [...widget.initialPaths];
   final Set<String> _stagedPaths = {};
   bool _committed = false;
@@ -267,7 +270,9 @@ class _ProductImagesEditorState extends State<_ProductImagesEditor> {
 }
 
 class _AddProductDialog extends StatefulWidget {
-  const _AddProductDialog();
+  const _AddProductDialog({this.imageStorage});
+
+  final ProductImageStorage? imageStorage;
 
   @override
   State<_AddProductDialog> createState() => _AddProductDialogState();
@@ -331,6 +336,7 @@ class _AddProductDialogState extends State<_AddProductDialog> {
             key: _imagesKey,
             initialPaths: const [],
             onChanged: (paths) => _imagePaths = paths,
+            storage: widget.imageStorage,
           ),
           const SizedBox(height: 12),
           TextField(
@@ -356,9 +362,10 @@ class _AddProductDialogState extends State<_AddProductDialog> {
 }
 
 class _EditProductDialog extends StatefulWidget {
-  const _EditProductDialog({required this.product});
+  const _EditProductDialog({required this.product, this.imageStorage});
 
   final Product product;
+  final ProductImageStorage? imageStorage;
 
   @override
   State<_EditProductDialog> createState() => _EditProductDialogState();
@@ -442,6 +449,7 @@ class _EditProductDialogState extends State<_EditProductDialog> {
           key: _imagesKey,
           initialPaths: widget.product.imagePaths,
           onChanged: (paths) => _imagePaths = paths,
+          storage: widget.imageStorage,
         ),
         const SizedBox(height: 12),
         TextField(
@@ -574,6 +582,7 @@ class DashboardScreen extends StatefulWidget {
     this.loadPlayback,
     this.importAndActivateImages,
     this.onLocaleChanged,
+    this.productImageStorage,
   });
 
   final MediaStorageBootstrap? mediaStorageBootstrap;
@@ -581,6 +590,7 @@ class DashboardScreen extends StatefulWidget {
   final DashboardPlaybackLoader? loadPlayback;
   final DashboardImageImportAndActivate? importAndActivateImages;
   final ValueChanged<Locale>? onLocaleChanged;
+  final ProductImageStorage? productImageStorage;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -919,7 +929,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> addProduct() async {
     final result = await showDialog<Product>(
       context: context,
-      builder: (_) => const _AddProductDialog(),
+      builder: (_) => _AddProductDialog(
+        imageStorage: widget.productImageStorage,
+      ),
     );
     if (result == null || !mounted) return;
     final updated = [...products, result];
@@ -958,7 +970,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _deleteProductImages(Iterable<String> paths) async {
-    final storage = ProductImageStorage();
+    final storage = widget.productImageStorage ?? ProductImageStorage();
     for (final path in paths) {
       try {
         await storage.deleteImage(path);
@@ -971,7 +983,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _editProduct(int index, Product current) async {
     final result = await showDialog<Product>(
       context: context,
-      builder: (_) => _EditProductDialog(product: current),
+      builder: (_) => _EditProductDialog(
+        product: current,
+        imageStorage: widget.productImageStorage,
+      ),
     );
     if (result == null || !mounted) return;
     final updated = [...products];
