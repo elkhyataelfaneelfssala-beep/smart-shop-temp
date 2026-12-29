@@ -366,6 +366,31 @@ void main() {
     expect(find.byType(PlaybackScreen), findsNothing);
   });
 
+  testWidgets('edit price field keeps meaningful decimal precision', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1':
+          '[{"name":"منتج عشري","price":85.5,"currency":"MAD","oldPrice":90.25}]',
+    });
+    await tester.pumpWidget(_dashboard(
+      loadPlayback: (_) async =>
+          _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العرض'));
+    await tester.pumpAndSettle();
+    await _scrollUntilVisible(tester, find.text('منتج عشري'),
+        sectionKey: 'display-section');
+    await tester.tap(find.text('منتج عشري'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(_editFieldByLabel('الثمن')).controller!.text,
+        '85.5');
+    expect(
+        tester.widget<TextField>(_editFieldByLabel('الثمن القديم (اختياري)'))
+            .controller!.text,
+        '90.25');
+  });
+
   testWidgets('edits a product with its current values and updates the catalog',
       (tester) async {
     await tester.pumpWidget(
@@ -386,8 +411,8 @@ void main() {
     final fields = tester.widgetList<TextField>(_editProductFields()).toList();
     expect(fields, hasLength(5));
     expect(tester.widget<TextField>(_editFieldByLabel('اسم المنتج')).controller!.text, 'منتج تجريبي');
-    expect(tester.widget<TextField>(_editFieldByLabel('الثمن')).controller!.text, '149.0');
-    expect(tester.widget<TextField>(_editFieldByLabel('الثمن القديم (اختياري)')).controller!.text, '180.0');
+    expect(tester.widget<TextField>(_editFieldByLabel('الثمن')).controller!.text, '149');
+    expect(tester.widget<TextField>(_editFieldByLabel('الثمن القديم (اختياري)')).controller!.text, '180');
 
     await tester.enterText(_editFieldByLabel('اسم المنتج'), 'منتج معدل');
     await tester.enterText(_editFieldByLabel('الثمن'), '175');
