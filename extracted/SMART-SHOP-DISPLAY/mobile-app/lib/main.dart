@@ -1452,6 +1452,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               storeName,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: Colors.white,
                     fontWeight: FontWeight.bold,
                   ),
             ),
