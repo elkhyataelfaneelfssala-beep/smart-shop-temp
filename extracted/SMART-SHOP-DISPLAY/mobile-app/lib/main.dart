@@ -1476,6 +1476,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
         _homeDisplayPreview(t),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 62,
+          child: FilledButton.icon(
+            onPressed: _isLoadingPlayback ? null : _startUnifiedDisplay,
+            icon: _isLoadingPlayback
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.play_arrow),
+            label: Text(t.get('startUnifiedDisplay'), style: const TextStyle(fontSize: 17)),
+          ),
+        ),
         _sectionCard(
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -1518,17 +1529,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             title: Text(t.get('nextPrayer')),
             subtitle: Text('${t.get(prayerKey(next.prayer))} · ${next.formattedTime}'),
           )),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 62,
-          child: FilledButton.icon(
-            onPressed: _isLoadingPlayback ? null : _startUnifiedDisplay,
-            icon: _isLoadingPlayback
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.play_arrow),
-            label: Text(t.get('startUnifiedDisplay'), style: const TextStyle(fontSize: 17)),
-          ),
-        ),
       ],
     );
   }
