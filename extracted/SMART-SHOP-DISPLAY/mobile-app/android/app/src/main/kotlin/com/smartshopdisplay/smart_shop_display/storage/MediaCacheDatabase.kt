@@ -70,6 +70,21 @@ class MediaCacheDatabase(context: Context) : SQLiteOpenHelper(
         check(metaVersion == SCHEMA_VERSION) {
             "Unsupported or inconsistent schema metadata version: $metaVersion"
         }
+        // Existing v1 installations may have the original DRAFT-only delete guard.
+        // Reinstall the narrowly scoped guard so retired playlist references can
+        // be cleaned up when their now-inactive media asset is explicitly deleted.
+        db.execSQL("DROP TRIGGER IF EXISTS trg_playlist_items_delete_guard")
+        db.execSQL(
+            """CREATE TRIGGER trg_playlist_items_delete_guard
+                BEFORE DELETE ON playlist_items
+                FOR EACH ROW
+                WHEN (SELECT state FROM playlists
+                      WHERE owner_id=OLD.owner_id AND screen_id=OLD.screen_id
+                        AND playlist_id=OLD.playlist_id) NOT IN ('DRAFT','RETIRED')
+                BEGIN
+                    SELECT RAISE(ABORT, 'playlist items can only be removed from DRAFT or RETIRED playlists');
+                END""".trimIndent()
+        )
     }
 
     companion object {
