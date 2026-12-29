@@ -380,6 +380,7 @@ class _AddProductDialogState extends State<_AddProductDialog> {
   Widget build(BuildContext context) {
     final t = AppTranslations.of(context);
     return AlertDialog(
+      scrollable: true,
       title: Text(t.get('addProduct')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -681,9 +682,9 @@ class _ProductCatalogPlaybackScreenState
                 const SizedBox(height: 10),
                 Text(price,
                     style: const TextStyle(color: Colors.white, fontSize: 27)),
-                if (product.promoPrice != null)
+                if (product.promoPrice != null || product.oldPrice != null)
                   Text(
-                    '${t.get('beforeDiscountInline')} ${product.price.toStringAsFixed(2)} ${product.currency}',
+                    '${t.get('beforeDiscountInline')} ${(product.oldPrice ?? product.price) == (product.oldPrice ?? product.price).roundToDouble() ? (product.oldPrice ?? product.price).toStringAsFixed(0) : (product.oldPrice ?? product.price).toString()} ${t.get('currencyDirham')}',
                     style: const TextStyle(
                       color: Colors.white70,
                       fontSize: 18,
@@ -1187,24 +1188,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (product.imagePaths.isEmpty)
             CatalogDisplayItem(
               name: product.name,
-              priceText: product.promoPrice == null
-                  ? '${product.price.toStringAsFixed(2)} ${product.currency}'
-                  : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}',
-              originalPriceText: product.promoPrice == null
-                  ? null
-                  : '${AppTranslations.of(context).get('beforeDiscountInline')} ${product.price.toStringAsFixed(2)} ${product.currency}',
+              priceText: '${(product.promoPrice ?? product.price) == (product.promoPrice ?? product.price).roundToDouble() ? (product.promoPrice ?? product.price).toStringAsFixed(0) : (product.promoPrice ?? product.price).toString()} ${AppTranslations.of(context).get('currencyDirham')}${product.unit == null ? '' : ' ${product.unit}'}',
+              originalPriceText: product.oldPrice == null && product.promoPrice == null ? null : '${AppTranslations.of(context).get('beforeDiscountInline')} ${product.oldPrice ?? product.price} ${AppTranslations.of(context).get('currencyDirham')}',
               imagePath: null,
             )
           else
             for (final imagePath in product.imagePaths)
               CatalogDisplayItem(
                 name: product.name,
-                priceText: product.promoPrice == null
-                    ? '${product.price.toStringAsFixed(2)} ${product.currency}'
-                    : '${product.promoPrice!.toStringAsFixed(2)} ${product.currency}',
-                originalPriceText: product.promoPrice == null
-                    ? null
-                    : '${AppTranslations.of(context).get('beforeDiscountInline')} ${product.price.toStringAsFixed(2)} ${product.currency}',
+                priceText: '${(product.promoPrice ?? product.price) == (product.promoPrice ?? product.price).roundToDouble() ? (product.promoPrice ?? product.price).toStringAsFixed(0) : (product.promoPrice ?? product.price).toString()} ${AppTranslations.of(context).get('currencyDirham')}${product.unit == null ? '' : ' ${product.unit}'}',
+              originalPriceText: product.oldPrice == null && product.promoPrice == null ? null : '${AppTranslations.of(context).get('beforeDiscountInline')} ${product.oldPrice ?? product.price} ${AppTranslations.of(context).get('currencyDirham')}',
                 imagePath: imagePath,
               ),
       ];
