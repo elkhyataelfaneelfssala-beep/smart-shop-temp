@@ -665,7 +665,10 @@ void main() {
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('إضافة منتج'));
+    final addProductButton = find.text('إضافة منتج').first;
+    await tester.ensureVisible(addProductButton);
+    await tester.pumpAndSettle();
+    await tester.tap(addProductButton);
     await tester.pumpAndSettle();
     final fields = find.descendant(
       of: find.byType(AlertDialog),
