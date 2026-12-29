@@ -156,7 +156,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Display content'), findsOneWidget);
 
-    expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
+    final productCard = find.ancestor(
+      of: find.text('Classic shirt'),
+      matching: find.byType(Column),
+    ).first;
+    expect(
+      find.descendant(
+        of: productCard,
+        matching: find.byIcon(Icons.inventory_2_outlined),
+      ),
+      findsOneWidget,
+    );
     expect(find.byType(Image), findsNothing);
   });
 
