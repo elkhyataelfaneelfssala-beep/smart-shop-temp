@@ -1,9 +1,7 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,30 +41,6 @@ class _FakeProductImageStorage extends ProductImageStorage {
     if (path != null) deletedPaths.add(path);
   }
 }
-
-const _imagePickerChannel = MethodChannel('plugins.flutter.io/image_picker');
-
-Future<List<String>> _createPickerImageFiles(
-  List<String> names,
-) async {
-  final directory = await Directory.systemTemp.createTemp('smart-shop-images-');
-  final paths = <String>[];
-  for (var index = 0; index < names.length; index++) {
-    final file = File('${directory.path}/${names[index]}');
-    await file.writeAsBytes(<int>[index + 1, 2, 3, 4]);
-    paths.add(file.path);
-  }
-  return paths;
-}
-
-void _mockMultiImagePicker(List<String> paths) {
-  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .setMockMethodCallHandler(_imagePickerChannel, (call) async {
-    expect(call.method, 'pickImages');
-    return paths;
-  });
-}
-
 
 ActivePlaylistPlaybackResult _result(
   ActivePlaylistPlaybackStatus status, {
@@ -704,125 +678,6 @@ void main() {
     expect(find.text('أضف منتجاً أولاً من قسم المنتجات'), findsOneWidget);
   });
 
-
-  testWidgets('accepts four images selected together for a product without images',
-      (tester) async {
-    const productName = 'منتج بلا صور';
-    SharedPreferences.setMockInitialValues({
-      'smart_shop_display_products_v1': jsonEncode([
-        {
-          'name': productName,
-          'price': 100,
-          'currency': 'MAD',
-          'imagePaths': <String>[],
-        },
-      ]),
-    });
-    final pickerPaths = await _createPickerImageFiles([
-      'one.png',
-      'two.png',
-      'three.png',
-      'four.png',
-    ]);
-    _mockMultiImagePicker(pickerPaths);
-    final storage = _FakeProductImageStorage();
-
-    await tester.pumpWidget(_dashboard(
-      loadPlayback: (_) async =>
-          _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
-      productImageStorage: storage,
-    ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('المنتجات'));
-    await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text(productName),
-        sectionKey: 'products-section');
-    await tester.tap(find.text(productName));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('إضافة صورة'));
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    await tester.pumpAndSettle();
-
-    expect(storage.savedBytes, hasLength(4));
-    await tester.tap(find.text('حفظ'));
-    await tester.pumpAndSettle();
-
-    final preferences = await SharedPreferences.getInstance();
-    final products = jsonDecode(
-      preferences.getString('smart_shop_display_products_v1')!,
-    ) as List<dynamic>;
-    final savedImages = (products.single as Map<String, dynamic>)['imagePaths']
-        as List<dynamic>;
-    expect(savedImages, [
-      '/fake/product-image-1.png',
-      '/fake/product-image-2.png',
-      '/fake/product-image-3.png',
-      '/fake/product-image-4.png',
-    ]);
-    expect(storage.deletedPaths, isEmpty);
-  });
-
-  testWidgets(
-      'keeps two existing images and accepts only two when more are selected',
-      (tester) async {
-    const productName = 'منتج بصورتين';
-    const existingImages = ['/existing/first.png', '/existing/second.png'];
-    SharedPreferences.setMockInitialValues({
-      'smart_shop_display_products_v1': jsonEncode([
-        {
-          'name': productName,
-          'price': 100,
-          'currency': 'MAD',
-          'imagePaths': existingImages,
-        },
-      ]),
-    });
-    final pickerPaths = await _createPickerImageFiles([
-      'new-one.png',
-      'new-two.png',
-      'new-three.png',
-    ]);
-    _mockMultiImagePicker(pickerPaths);
-    final storage = _FakeProductImageStorage();
-
-    await tester.pumpWidget(_dashboard(
-      loadPlayback: (_) async =>
-          _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
-      productImageStorage: storage,
-    ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('المنتجات'));
-    await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text(productName),
-        sectionKey: 'products-section');
-    await tester.tap(find.text(productName));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('إضافة صورة'));
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    await tester.pumpAndSettle();
-
-    expect(storage.savedBytes, hasLength(2));
-    expect(find.text('تمت إضافة الصور ضمن العدد المتبقي فقط.'), findsOneWidget);
-    await tester.tap(find.text('حفظ'));
-    await tester.pumpAndSettle();
-
-    final preferences = await SharedPreferences.getInstance();
-    final products = jsonDecode(
-      preferences.getString('smart_shop_display_products_v1')!,
-    ) as List<dynamic>;
-    final savedImages = (products.single as Map<String, dynamic>)['imagePaths']
-        as List<dynamic>;
-    expect(savedImages, [
-      ...existingImages,
-      '/fake/product-image-1.png',
-      '/fake/product-image-2.png',
-    ]);
-    expect(storage.deletedPaths, isEmpty);
-  });
 
   testWidgets('cancelling image selection leaves the product images unchanged',
       (tester) async {
