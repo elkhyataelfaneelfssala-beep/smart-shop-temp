@@ -88,12 +88,19 @@ class StoreDisplaySettings {
   static String? _normalizeStoreType(String? value) {
     if (value == null) return null;
     return switch (value) {
-      'barber' || 'salon' => 'barber_beauty',
-      'beauty' => 'perfumes',
-      'gym' => 'sports',
-      'produce' || 'meat' || 'bakery' || 'cafe' || 'restaurant' => 'grocery',
-      'shoes' => 'clothing',
-      'pharmacy' || 'books' || 'auto' => 'other',
+      'clothing' => 'mens_clothing',
+      'barber_beauty' || 'barber' || 'salon' => 'barber_men',
+      'furniture_decor' => 'furniture',
+      'beauty' => 'beauty_salon',
+      'produce' => 'produce',
+      'meat' => 'butcher',
+      'bakery' => 'bakery',
+      'cafe' => 'cafe',
+      'restaurant' => 'restaurant',
+      'shoes' => 'shoes_bags',
+      'pharmacy' => 'pharmacy',
+      'books' => 'books_stationery',
+      'auto' => 'car_rental',
       _ => value,
     };
   }
