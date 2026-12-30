@@ -2644,7 +2644,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _productsLibrarySection(AppTranslations t) => ListView(key: const ValueKey('products-library-section'),
+  Widget _productsLibrarySection(AppTranslations t) => ListView(
     key: const PageStorageKey('products-library-section'),
     padding: const EdgeInsets.all(16),
     children: [
