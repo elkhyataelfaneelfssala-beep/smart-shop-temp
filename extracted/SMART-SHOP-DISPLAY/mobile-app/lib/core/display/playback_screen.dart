@@ -498,7 +498,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     final style = settings.topBarStyle;
     final decoration = switch (style) {
       StoreTopBarStyle.glass => BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.42),
+          color: Colors.black.withValues(alpha: 0.68),
           borderRadius: BorderRadius.circular(13),
           border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
         ),
@@ -520,7 +520,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         ),
     };
     final darkText = style == StoreTopBarStyle.metallicSilver;
-    final foreground = darkText ? const Color(0xFF171717) : Colors.white;
+    final foreground = darkText ? Colors.black : Colors.white;
     final muted = darkText ? const Color(0xFF292929) : Colors.white70;
     final identityBackground = switch (style) {
       StoreTopBarStyle.glass => Colors.white.withValues(alpha: 0.18),
