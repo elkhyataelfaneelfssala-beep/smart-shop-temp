@@ -26,9 +26,6 @@ class _Identity implements DisplayIdentityProvider {
       DisplayIdentity(ownerId: 'owner-test', screenId: 'screen-test');
 }
 
-const _productJson =
-    '[{"name":"منتج اختبار","price":75,"currency":"MAD","imagePaths":[]}]';
-
 MediaAssetDescriptor _asset(String id) => MediaAssetDescriptor(
   assetId: id,
   ownerId: 'owner-test',
@@ -277,7 +274,7 @@ void main() {
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF6750A4))),
           home: PlaybackScreen(
-            items: [_item('top-bar-item')],
+            items: [PlaybackPlanItem(assetId: 'top-bar-item', position: 0, mediaType: PlaybackMediaType.image, filePath: 'top-bar-item.jpg', durationMs: 1000)],
             baseDirectory: '/unused',
             storeSettings: StoreDisplaySettings(
               storeName: 'متجر الاختبار',
@@ -290,7 +287,7 @@ void main() {
               topBarStyle: style,
             ),
             showWeather: true,
-            weatherSnapshot: const WeatherSnapshot(
+            weatherSnapshot: WeatherSnapshot(
               cityId: 'casablanca', cityName: 'الدار البيضاء',
               temperatureC: 22, symbolCode: 'sun', updatedAt: DateTime.utc(2026, 12, 30),
             ),
