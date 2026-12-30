@@ -142,7 +142,7 @@ void main() {
       final preferences = await SharedPreferences.getInstance();
       expect(
         preferences.getString(StoreDisplaySettings.storeTypeKey),
-        'clothing',
+        'mens_clothing',
       );
       expect(
         preferences.getBool(
