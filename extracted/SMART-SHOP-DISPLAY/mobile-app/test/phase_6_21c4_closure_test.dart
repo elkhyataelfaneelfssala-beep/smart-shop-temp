@@ -219,6 +219,11 @@ void main() {
 
   testWidgets('product playlists support create, activate, add and remove products, and delete',
       (tester) async {
+    SharedPreferences.setMockInitialValues({
+      StoreDisplaySettings.storeNameKey: 'متجر الاختبار',
+      StoreDisplaySettings.storeTypeKey: 'grocery',
+      StoreDisplaySettings.storeTypeSelectionCompletedKey: true,
+    });
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
     await _openCard(tester, 'home-card-products');
