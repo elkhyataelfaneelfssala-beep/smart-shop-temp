@@ -2078,7 +2078,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
                     color: const Color(0xFF17191D),
-                    child: Column(
+                    child: Material(
+                      color: const Color(0xFF17191D),
+                      child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Wrap(
@@ -2184,6 +2186,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           style: TextStyle(color: Colors.white70, fontSize: 12),
                         ),
                       ],
+                    ),
                     ),
                   ),
                 ],
@@ -2304,25 +2307,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
           children: [
             _homeActionCard(
               icon: Icons.inventory_2_outlined,
-              title: t.get('addProduct'),
+              title: t.get('homeProducts'),
               subtitle: '${products.length}',
               onTap: () => setState(() => _selectedSection = 1),
             ),
             _homeActionCard(
               icon: Icons.dashboard_customize_outlined,
-              title: t.get('displayTemplate'),
-              subtitle: t.get('displayPreview'),
+              title: t.get('homeTemplates'),
+              subtitle: t.get('displayTemplate'),
               onTap: () => setState(() => _selectedSection = 3),
             ),
             _homeActionCard(
               icon: Icons.video_library_outlined,
-              title: t.get('importDisplayImages'),
+              title: t.get('homeMedia'),
               subtitle: t.get('importedDisplayMedia'),
               onTap: () => setState(() => _selectedSection = 1),
             ),
             _homeActionCard(
               icon: Icons.playlist_play_outlined,
-              title: t.get('displayContent'),
+              title: t.get('homePlaylists'),
               subtitle: '${_activePlaylistItems.length}',
               onTap: () => setState(() => _selectedSection = 1),
             ),
