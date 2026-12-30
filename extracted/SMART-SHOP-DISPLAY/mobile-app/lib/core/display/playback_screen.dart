@@ -216,7 +216,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           child: Center(child: Icon(Icons.inventory_2_outlined, color: Colors.white70, size: 120)))
       else
         StoreDisplayImage(imagePath: imagePath, template: template,
-          imageKey: ValueKey('catalog-product-image-$imagePath')),
+          imageKey: ValueKey(imagePath)),
       if (template == StoreDisplayTemplate.infoBar)
         Align(alignment: Alignment.bottomCenter,
           child: SafeArea(top: false, child: _catalogProductInfo(product, compact: true)))
