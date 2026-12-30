@@ -636,6 +636,109 @@ void main() {
     await tester.pump();
     expect(find.text('خروج'), findsOneWidget);
   });
+
+  test('persists independent product name and price bar settings', () async {
+    final preferences = await SharedPreferences.getInstance();
+    const name = ProductInfoBarSettings(
+      background: ProductInfoBackground.translucent,
+      shape: ProductInfoBarShape.softCorners,
+      visible: false,
+      opacity: 0.8,
+      textColor: 'yellow',
+      showBorder: true,
+      borderColor: 'green',
+      shadowEnabled: false,
+      bold: true,
+      positionX: 0.37,
+      positionY: 0.81,
+      scale: 1.4,
+    );
+    const price = ProductInfoBarSettings(
+      background: ProductInfoBackground.red,
+      shape: ProductInfoBarShape.discountStar,
+      visible: true,
+      opacity: 0.55,
+      textColor: 'white',
+      showBorder: true,
+      borderColor: 'black',
+      shadowEnabled: true,
+      bold: false,
+      positionX: 0.14,
+      positionY: 0.16,
+      scale: 0.8,
+    );
+    final saved = StoreDisplaySettings(
+      productNameBar: name,
+      productPriceBar: price,
+    );
+    expect(await saved.save(preferences), isTrue);
+    final restored = await StoreDisplaySettings.load(preferences);
+    expect(restored.productNameBar.background, name.background);
+    expect(restored.productNameBar.shape, name.shape);
+    expect(restored.productNameBar.visible, name.visible);
+    expect(restored.productNameBar.opacity, name.opacity);
+    expect(restored.productNameBar.textColor, name.textColor);
+    expect(restored.productNameBar.showBorder, name.showBorder);
+    expect(restored.productNameBar.borderColor, name.borderColor);
+    expect(restored.productNameBar.shadowEnabled, name.shadowEnabled);
+    expect(restored.productNameBar.bold, name.bold);
+    expect(restored.productNameBar.positionX, name.positionX);
+    expect(restored.productNameBar.positionY, name.positionY);
+    expect(restored.productNameBar.scale, name.scale);
+    expect(restored.productPriceBar.background, price.background);
+    expect(restored.productPriceBar.shape, price.shape);
+    expect(restored.productPriceBar.visible, price.visible);
+    expect(restored.productPriceBar.opacity, price.opacity);
+    expect(restored.productPriceBar.textColor, price.textColor);
+    expect(restored.productPriceBar.showBorder, price.showBorder);
+    expect(restored.productPriceBar.borderColor, price.borderColor);
+    expect(restored.productPriceBar.shadowEnabled, price.shadowEnabled);
+    expect(restored.productPriceBar.bold, price.bold);
+    expect(restored.productPriceBar.positionX, price.positionX);
+    expect(restored.productPriceBar.positionY, price.positionY);
+    expect(restored.productPriceBar.scale, price.scale);
+  });
+
+  test('clamps independent product bar positions, opacity and scale to supported bounds', () {
+    const original = ProductInfoBarSettings();
+    final clamped = original.copyWith(
+      positionX: -4,
+      positionY: 9,
+      opacity: 0.01,
+      scale: 4,
+    );
+    expect(clamped.positionX, 0.0);
+    expect(clamped.positionY, 1.0);
+    expect(clamped.opacity, 0.2);
+    expect(clamped.scale, 1.6);
+    final lower = original.copyWith(scale: 0.1, opacity: 2);
+    expect(lower.scale, 0.7);
+    expect(lower.opacity, 1.0);
+  });
+
+  test('legacy settings load professional independent product bar defaults', () async {
+    SharedPreferences.setMockInitialValues({
+      StoreDisplaySettings.storeNameKey: 'متجر قديم',
+      'smart_shop_display_products_v1':
+          '[{"name":"منتج محفوظ","price":70,"currency":"MAD","imagePaths":["old.jpg"]}]',
+    });
+    final preferences = await SharedPreferences.getInstance();
+    final restored = await StoreDisplaySettings.load(preferences);
+    expect(restored.productNameBar.visible, isTrue);
+    expect(restored.productNameBar.background, ProductInfoBackground.translucent);
+    expect(restored.productNameBar.positionX, 0.5);
+    expect(restored.productNameBar.positionY, 0.88);
+    expect(restored.productNameBar.scale, 1.0);
+    expect(restored.productPriceBar.visible, isTrue);
+    expect(restored.productPriceBar.background, ProductInfoBackground.red);
+    expect(restored.productPriceBar.positionX, 0.12);
+    expect(restored.productPriceBar.positionY, 0.12);
+    expect(restored.productPriceBar.scale, 1.0);
+    expect(restored.storeName, 'متجر قديم');
+    expect(preferences.getString('smart_shop_display_products_v1'),
+      '[{"name":"منتج محفوظ","price":70,"currency":"MAD","imagePaths":["old.jpg"]}]');
+  });
+
 }
 
 Widget _fakeMedia(PlaybackPlanItem item, VoidCallback onFinished) =>
