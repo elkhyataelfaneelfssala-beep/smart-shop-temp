@@ -14,7 +14,24 @@ Future<void> _scrollUntilVisible(
   Finder finder, {
   double scrollDelta = 300,
 }) async {
-  final productsSection = find.byKey(const PageStorageKey('display-section'));
+  final isProduct = finder.toString().contains('Produit test') ||
+      finder.toString().contains('منتج') ||
+      finder.toString().contains('Classic shirt');
+  if (isProduct) {
+    await tester.tap(find.byType(NavigationDestination).first);
+    await tester.pumpAndSettle();
+    final productsCard = find.byKey(const ValueKey('home-card-products'));
+    await tester.ensureVisible(productsCard);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: productsCard,
+      matching: find.byType(InkWell),
+    ));
+    await tester.pumpAndSettle();
+  }
+  final productsSection = find.byKey(PageStorageKey(
+    isProduct ? 'products-library-section' : 'display-section',
+  ));
   final dashboardList = find.descendant(
     of: productsSection,
     matching: find.byType(Scrollable),
