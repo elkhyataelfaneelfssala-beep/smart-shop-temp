@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,6 +41,25 @@ MediaAssetDescriptor _asset(String id) => MediaAssetDescriptor(
   createdAt: DateTime.utc(2026, 12, 30),
 );
 
+
+class _TestImagePickerPlatform extends ImagePickerPlatform {
+  _TestImagePickerPlatform({required this.imagePath, required this.videoPath});
+
+  final String imagePath;
+  final String videoPath;
+
+  @override
+  Future<List<XFile>> getMultiImageWithOptions({
+    MultiImagePickerOptions options = const MultiImagePickerOptions(),
+  }) async => [XFile(imagePath)];
+
+  @override
+  Future<XFile?> getVideo({
+    required ImageSource source,
+    CameraDevice preferredCameraDevice = CameraDevice.rear,
+    Duration? maxDuration,
+  }) async => XFile(videoPath);
+}
 
 class _TestVideoPlayerPlatform extends VideoPlayerPlatform {
   @override
@@ -278,21 +297,12 @@ void main() {
     await imageFile.writeAsBytes(imageBytes);
     await videoFile.writeAsBytes([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70]);
 
-    final pickerChannel = MethodChannel('plugins.flutter.io/image_picker');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pickerChannel, (call) async {
-      if (call.method == 'pickImages' || call.method == 'pickMultiImage') {
-        return [
-          {'path': imageFile.path, 'name': 'picked.png', 'mimeType': 'image/png'},
-        ];
-      }
-      if (call.method == 'pickVideo') {
-        return {'path': videoFile.path, 'name': 'picked.mp4', 'mimeType': 'video/mp4'};
-      }
-      return null;
-    });
-    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pickerChannel, null));
+    final previousPicker = ImagePickerPlatform.instance;
+    ImagePickerPlatform.instance = _TestImagePickerPlatform(
+      imagePath: imageFile.path,
+      videoPath: videoFile.path,
+    );
+    addTearDown(() => ImagePickerPlatform.instance = previousPicker);
 
     final previousPlatform = VideoPlayerPlatform.instance;
     VideoPlayerPlatform.instance = _TestVideoPlayerPlatform();
