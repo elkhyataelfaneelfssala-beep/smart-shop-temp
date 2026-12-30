@@ -1101,24 +1101,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _createProductPlaylist() async {
-    final controller = TextEditingController();
     final name = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(AppTranslations.of(context).get('playlistCreate')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 40,
-          decoration: InputDecoration(labelText: AppTranslations.of(context).get('playlistName')),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(AppTranslations.of(context).get('cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: Text(AppTranslations.of(context).get('save'))),
-        ],
-      ),
+      builder: (_) => const _CreateProductPlaylistDialog(),
     );
-    controller.dispose();
     if (name == null || name.isEmpty || !mounted) return;
     final id = 'list_${DateTime.now().microsecondsSinceEpoch}';
     setState(() {
@@ -3196,6 +3182,56 @@ Builder(
       label: Text(label),
       selected: isSelected,
       onSelected: isSelected ? null : (_) => widget.onLocaleChanged?.call(choice),
+    );
+  }
+}
+
+
+class _CreateProductPlaylistDialog extends StatefulWidget {
+  const _CreateProductPlaylistDialog();
+
+  @override
+  State<_CreateProductPlaylistDialog> createState() =>
+      _CreateProductPlaylistDialogState();
+}
+
+class _CreateProductPlaylistDialogState
+    extends State<_CreateProductPlaylistDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTranslations.of(context);
+    return AlertDialog(
+      title: Text(t.get('playlistCreate')),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 40,
+        decoration: InputDecoration(labelText: t.get('playlistName')),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(t.get('cancel')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text.trim()),
+          child: Text(t.get('save')),
+        ),
+      ],
     );
   }
 }
