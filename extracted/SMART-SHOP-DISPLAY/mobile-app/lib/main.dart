@@ -2518,7 +2518,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     required String title,
     required String subtitle,
     required VoidCallback onTap,
+    Key? key,
   }) => Card(
+    key: key,
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
@@ -2573,15 +2575,65 @@ class _DashboardScreenState extends State<DashboardScreen> {
           physics: const NeverScrollableScrollPhysics(),
           childAspectRatio: 1.65,
           children: [
-            _homeActionCard(icon: Icons.inventory_2_outlined, title: t.get('homeProducts'), subtitle: '${products.length}', onTap: () => setState(() => _selectedSection = 1)),
-            _homeActionCard(icon: Icons.dashboard_customize_outlined, title: t.get('homeTemplates'), subtitle: t.get('displayTemplate'), onTap: () => setState(() => _selectedSection = 3)),
-            _homeActionCard(icon: Icons.video_library_outlined, title: t.get('homeMedia'), subtitle: '${_mediaAssets.length}', onTap: () { setState(() => _selectedSection = 4); unawaited(_loadMediaLibrary()); }),
-            _homeActionCard(icon: Icons.playlist_play_outlined, title: t.get('homePlaylists'), subtitle: '${_productPlaylists.length}', onTap: () => setState(() => _selectedSection = 5)),
+            _homeActionCard(key: const ValueKey('home-card-products'), icon: Icons.inventory_2_outlined, title: t.get('homeProducts'), subtitle: '${products.length}', onTap: () => setState(() => _selectedSection = 4)),
+            _homeActionCard(key: const ValueKey('home-card-templates'), icon: Icons.dashboard_customize_outlined, title: t.get('homeTemplates'), subtitle: t.get('displayTemplate'), onTap: () => setState(() => _selectedSection = 5)),
+            _homeActionCard(key: const ValueKey('home-card-media'), icon: Icons.video_library_outlined, title: t.get('homeMedia'), subtitle: '${_mediaAssets.length}', onTap: () { setState(() => _selectedSection = 6); unawaited(_loadMediaLibrary()); }),
+            _homeActionCard(key: const ValueKey('home-card-playlists'), icon: Icons.playlist_play_outlined, title: t.get('homePlaylists'), subtitle: '${_productPlaylists.length}', onTap: () => setState(() => _selectedSection = 7)),
           ],
         ),
       ],
     );
   }
+
+  Widget _productsLibrarySection(AppTranslations t) => ListView(
+    key: const PageStorageKey('products-library-section'),
+    padding: const EdgeInsets.all(16),
+    children: [
+      _sectionCard(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(t.get('homeProducts'), style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 12),
+        FilledButton.icon(key: const ValueKey('products-add-button'), onPressed: addProduct, icon: const Icon(Icons.add), label: Text(t.get('addProduct'))),
+        if (products.isEmpty)
+          Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(t.get('productsLibraryEmpty')))),
+        ...products.asMap().entries.map((entry) => Card(
+          key: ValueKey('library-product-${entry.key}'),
+          child: ListTile(
+            leading: _productThumbnail(entry.value),
+            title: Text(entry.value.name),
+            subtitle: Text(formatMoroccanPrice(entry.value.price, Localizations.localeOf(context), unit: entry.value.unit)),
+            trailing: IconButton(tooltip: t.get('deleteProduct'), icon: const Icon(Icons.delete_outline), onPressed: () => _deleteProduct(entry.key, entry.value)),
+            onTap: () => _editProduct(entry.key, entry.value),
+          ),
+        )),
+      ])),
+    ],
+  );
+
+  Widget _templatesLibrarySection(AppTranslations t) => ListView(
+    key: const PageStorageKey('templates-library-section'),
+    padding: const EdgeInsets.all(16),
+    children: [
+      _sectionCard(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(t.get('homeTemplates'), style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text(t.get('templatesLibraryDescription')),
+        const SizedBox(height: 12),
+        for (final template in StoreDisplayTemplate.values)
+          ListTile(
+            leading: Icon(template == StoreDisplayTemplate.fullScreen ? Icons.fullscreen : template == StoreDisplayTemplate.blurredBackground ? Icons.blur_on : Icons.view_agenda_outlined),
+            title: Text(t.get(switch (template) {
+              StoreDisplayTemplate.fullScreen => 'templateFullScreen',
+              StoreDisplayTemplate.blurredBackground => 'templateBlurredBackground',
+              StoreDisplayTemplate.infoBar => 'templateInfoBar',
+            })),
+            subtitle: Text(template == _storeSettings.displayTemplate ? t.get('templateSelected') : t.get('templateAvailable')),
+            trailing: template == _storeSettings.displayTemplate ? const Icon(Icons.check_circle) : null,
+          ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(onPressed: () => setState(() => _selectedSection = 3), icon: const Icon(Icons.settings_outlined), label: Text(t.get('templateChangeInSettings'))),
+      ])),
+    ],
+  );
 
   Widget _mediaLibrarySection(AppTranslations t) => ListView(
     key: const PageStorageKey('media-library-section'),
@@ -3075,6 +3127,8 @@ Builder(
       _displaySection(t),
       _myStoreSection(t),
       _settingsSection(t, locale),
+      _productsLibrarySection(t),
+      _templatesLibrarySection(t),
       _mediaLibrarySection(t),
       _productPlaylistsSection(t),
     ];
@@ -3085,7 +3139,7 @@ Builder(
         leading: _selectedSection >= 4
             ? IconButton(tooltip: t.get('navHome'), icon: const Icon(Icons.arrow_back), onPressed: () => setState(() => _selectedSection = 0))
             : null,
-        title: Text(_selectedSection == 4 ? t.get('mediaLibraryTitle') : _selectedSection == 5 ? t.get('playlistsTitle') : t.get('appTitle')),
+        title: Text(_selectedSection == 4 ? t.get('homeProducts') : _selectedSection == 5 ? t.get('homeTemplates') : _selectedSection == 6 ? t.get('mediaLibraryTitle') : _selectedSection == 7 ? t.get('playlistsTitle') : t.get('appTitle')),
       ),
       body: IndexedStack(index: _selectedSection.clamp(0, sections.length - 1), children: sections),
       bottomNavigationBar: NavigationBar(
