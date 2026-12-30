@@ -2030,47 +2030,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           },
         ),
         const SizedBox(height: 12),
-        DropdownButtonFormField<ProductInfoBackground>(
-          key: const ValueKey('product-info-background-selector'),
-          value: _storeSettings.productInfoBackground,
-          decoration: const InputDecoration(labelText: 'خلفية شريط المنتج'),
-          items: ProductInfoBackground.values.map((value) {
-            final language = Localizations.localeOf(context).languageCode;
-            final label = switch (value) {
-              ProductInfoBackground.none => language == 'fr' ? 'Sans fond' : language == 'en' ? 'No background' : 'بدون خلفية',
-              ProductInfoBackground.translucent => language == 'fr' ? 'Translucide' : language == 'en' ? 'Translucent' : 'نصف شفاف',
-              ProductInfoBackground.red => language == 'fr' ? 'Rouge' : language == 'en' ? 'Red' : 'أحمر',
-              ProductInfoBackground.yellow => language == 'fr' ? 'Jaune' : language == 'en' ? 'Yellow' : 'أصفر',
-              ProductInfoBackground.green => language == 'fr' ? 'Vert' : language == 'en' ? 'Green' : 'أخضر',
-              ProductInfoBackground.black => language == 'fr' ? 'Noir' : language == 'en' ? 'Black' : 'أسود',
-              ProductInfoBackground.white => language == 'fr' ? 'Blanc' : language == 'en' ? 'White' : 'أبيض',
-            };
-            return DropdownMenuItem(value: value, child: Text(label));
-          }).toList(),
-          onChanged: (value) {
-            if (value != null) _saveStoreSettings(productInfoBackground: value);
-          },
-        ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<ProductInfoPosition>(
-          key: const ValueKey('product-info-position-selector'),
-          value: _storeSettings.productInfoPosition,
-          decoration: const InputDecoration(labelText: 'موضع اسم المنتج والثمن'),
-          items: ProductInfoPosition.values.map((value) {
-            final language = Localizations.localeOf(context).languageCode;
-            final label = switch (value) {
-              ProductInfoPosition.togetherTop => language == 'fr' ? 'Ensemble en haut' : language == 'en' ? 'Together at top' : 'معًا في الأعلى',
-              ProductInfoPosition.togetherBottom => language == 'fr' ? 'Ensemble en bas' : language == 'en' ? 'Together at bottom' : 'معًا في الأسفل',
-              ProductInfoPosition.nameTopPriceBottom => language == 'fr' ? 'Nom en haut, prix en bas' : language == 'en' ? 'Name top, price bottom' : 'الاسم أعلى والثمن أسفل',
-              ProductInfoPosition.priceTopNameBottom => language == 'fr' ? 'Prix en haut, nom en bas' : language == 'en' ? 'Price top, name bottom' : 'الثمن أعلى والاسم أسفل',
-            };
-            return DropdownMenuItem(value: value, child: Text(label));
-          }).toList(),
-          onChanged: (value) {
-            if (value != null) _saveStoreSettings(productInfoPosition: value);
-          },
-        ),
-        const SizedBox(height: 8),
+        _productBarEditor(isPrice: false),
+        const SizedBox(height: 10),
+        _productBarEditor(isPrice: true),
+        const SizedBox(height: 12),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(t.get('showStoreName')),
