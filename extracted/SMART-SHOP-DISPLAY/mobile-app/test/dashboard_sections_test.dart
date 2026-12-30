@@ -171,8 +171,12 @@ void main() {
     expect(find.text('عنصر العرض'), findsOneWidget);
   });
 
-  testWidgets('dashboard and editor remain within narrow, regular and wide phone widths',
+  testWidgets('dashboard and product bar editor fit narrow, regular and wide phones',
       (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1':
+          '[{"name":"منتج الاختبار","price":70,"currency":"MAD","imagePaths":[]}]',
+    });
     for (final size in [
       const Size(320, 640),
       const Size(390, 844),
@@ -180,26 +184,20 @@ void main() {
     ]) {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
       await tester.pumpWidget(buildDashboard());
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'Dashboard overflow at $size');
 
-      await tester.tap(find.text('العرض'));
+      await tester.tap(find.byKey(const ValueKey('home-display-preview-tap-target')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('add-product-button')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).first, 'منتج الاختبار');
-      // Close the add dialog without creating a product; the existing home preview
-      // remains available for a deterministic editor viewport test.
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      expect(find.text('تحرير موضع وحجم الشريطين'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Editor overflow at $size');
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     }
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
   });
 
   testWidgets('home preview editor controls do not overflow on narrow phones',
