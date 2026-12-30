@@ -519,8 +519,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           borderRadius: BorderRadius.circular(13),
         ),
     };
-    final darkText = style == StoreTopBarStyle.metallicGold ||
-        style == StoreTopBarStyle.metallicSilver;
+    final darkText = style == StoreTopBarStyle.metallicSilver;
     final foreground = darkText ? const Color(0xFF171717) : Colors.white;
     final muted = darkText ? const Color(0xFF292929) : Colors.white70;
     final identityBackground = switch (style) {
