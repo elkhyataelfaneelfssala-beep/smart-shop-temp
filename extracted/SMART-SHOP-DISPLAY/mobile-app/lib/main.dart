@@ -2737,6 +2737,51 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: [
           Text(t.get('displayContent'), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                key: const ValueKey('display-open-products'),
+                onPressed: () => setState(() => _selectedSection = 4),
+                icon: const Icon(Icons.add),
+                label: Text(t.get('addProduct')),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('display-open-media'),
+                onPressed: () {
+                  setState(() => _selectedSection = 6);
+                  unawaited(_loadMediaLibrary());
+                },
+                icon: const Icon(Icons.photo_library_outlined),
+                label: Text(t.get('importDisplayImages')),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (products.isNotEmpty)
+            ...products.asMap().entries.map((entry) => Card(
+              key: ValueKey('display-product-${entry.key}'),
+              child: ListTile(
+                leading: _productThumbnail(entry.value),
+                title: Text(entry.value.name),
+                subtitle: Text(formatMoroccanPrice(
+                  entry.value.price,
+                  Localizations.localeOf(context),
+                  unit: entry.value.unit,
+                )),
+              ),
+            )),
+          ..._activePlaylistItems.map((item) => Card(
+            key: ValueKey('display-ad-${item.assetId}'),
+            child: ListTile(
+              leading: Icon(item.mediaType == PlaybackMediaType.video
+                  ? Icons.video_file_outlined
+                  : Icons.image_outlined),
+              title: Text(t.get('advertisingImage')),
+              subtitle: Text(t.get('importedDisplayMedia')),
+            ),
+          )),
           Text(
             products.isEmpty && !_hasActivePlaylist
                 ? t.get('displayAddProductOrImport')
