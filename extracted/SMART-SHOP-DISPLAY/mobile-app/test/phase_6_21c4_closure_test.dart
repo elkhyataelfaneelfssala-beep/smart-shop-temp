@@ -229,7 +229,11 @@ void main() {
     await tester.enterText(fields.at(1), '75');
     await tester.tap(find.text('إضافة منتج').last);
     await tester.pumpAndSettle();
-    expect(find.text('منتج اختبار'), findsOneWidget);
+    final createdProduct = find.descendant(
+      of: find.byKey(const ValueKey('products-library-section')),
+      matching: find.text('منتج اختبار'),
+    );
+    expect(createdProduct, findsOneWidget);
     await tester.tap(find.byType(NavigationDestination).first);
     await tester.pumpAndSettle();
     await _openCard(tester, 'home-card-playlists');
