@@ -131,21 +131,32 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('تكبير'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('يمين'));
-    await tester.pumpAndSettle();
+    expect(tester.getRect(nameBar).width, greaterThan(nameBefore.width));
+    expect(tester.getRect(priceBar), priceBefore);
     await tester.tap(find.byTooltip('تصغير'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('أعلى'));
+    expect(tester.getRect(nameBar).width, closeTo(nameBefore.width, 1));
+    await tester.tap(find.byTooltip('يمين'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('أسفل'));
-    await tester.pumpAndSettle();
+    expect(tester.getRect(nameBar).center.dx, greaterThan(nameBefore.center.dx));
     await tester.tap(find.byTooltip('يسار'));
     await tester.pumpAndSettle();
-    expect(tester.getRect(nameBar), isNot(nameBefore));
-    expect(tester.getRect(priceBar), priceBefore);
+    expect(tester.getRect(nameBar).center.dx, closeTo(nameBefore.center.dx, 1));
+    await tester.tap(find.byTooltip('أعلى'));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(nameBar).center.dy, lessThan(nameBefore.center.dy));
+    await tester.tap(find.byTooltip('أسفل'));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(nameBar).center.dy, closeTo(nameBefore.center.dy, 1));
+    final frame = tester.getRect(find.byKey(const ValueKey('editor-name-selection-frame')));
+    final barBounds = tester.getRect(nameBar);
+    expect(frame.left, lessThanOrEqualTo(barBounds.left));
+    expect(frame.right, greaterThanOrEqualTo(barBounds.right));
+    expect(frame.top, lessThanOrEqualTo(barBounds.top));
+    expect(frame.bottom, greaterThanOrEqualTo(barBounds.bottom));
     final preview = tester.getRect(find.byKey(const ValueKey('home-preview-image')));
-    expect(preview.contains(tester.getRect(nameBar).topLeft), isTrue);
-    expect(tester.getRect(nameBar).width, lessThan(300));
+    expect(preview.contains(barBounds.topLeft), isTrue);
+    expect(barBounds.width, lessThan(300));
 
     final movedBefore = tester.getRect(nameBar);
     await tester.drag(nameBar, const Offset(24, 18));
@@ -209,7 +220,17 @@ void main() {
   testWidgets('product playlists support create, activate, add and remove products, and delete',
       (tester) async {
     await tester.pumpWidget(_app());
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+    await _openCard(tester, 'home-card-products');
+    await tester.tap(find.byKey(const ValueKey('products-add-button')));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'منتج اختبار');
+    await tester.enterText(fields.at(1), '75');
+    await tester.tap(find.text('إضافة منتج').last);
+    await tester.pumpAndSettle();
+    expect(find.text('منتج اختبار'), findsOneWidget);
+    await tester.tap(find.byType(NavigationDestination).first);
     await tester.pumpAndSettle();
     await _openCard(tester, 'home-card-playlists');
 
@@ -233,8 +254,20 @@ void main() {
     final savedList = decoded.single as Map<String, dynamic>;
     expect(savedList['productKeys'], isNotEmpty);
     expect(preferences.getString('smart_shop_display_selected_playlist_v1'), savedList['id']);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await _openCard(tester, 'home-card-playlists');
+    final restoredPlaylist = find.byKey(ValueKey('product-playlist-${savedList['id']}'));
+    expect(restoredPlaylist, findsOneWidget);
+    expect(tester.widget<Radio<String>>(find.descendant(
+      of: restoredPlaylist, matching: find.byType(Radio<String>),
+    )).groupValue, savedList['id']);
+    final restoredChoice = find.descendant(of: restoredPlaylist, matching: find.text('منتج اختبار'));
+    expect(restoredChoice, findsOneWidget);
 
-    await tester.tap(productChoice);
+    await tester.tap(restoredChoice);
     await tester.pumpAndSettle();
     preferences = await SharedPreferences.getInstance();
     saved = preferences.getString('smart_shop_display_playlists_v1')!;
