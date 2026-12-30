@@ -387,7 +387,7 @@ void main() {
         symbolCode: 'cloudy',
         updatedAt: DateTime(2026, 12, 28, 10),
       );
-      const now = DateTime(2026, 12, 28, 10, 30);
+      now = DateTime(2026, 12, 28, 10, 30);
 
       Future<void> pumpDisplay({
         required bool showClock,
