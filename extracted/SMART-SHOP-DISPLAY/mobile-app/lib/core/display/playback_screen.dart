@@ -502,8 +502,6 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         : null;
     final showAny = showName || showLogo || showClock || weather != null || showPrayer;
     if (!showAny) return const SizedBox.shrink();
-
-    final language = Localizations.localeOf(context).languageCode;
     final style = settings.topBarStyle;
     final decoration = switch (style) {
       StoreTopBarStyle.glass => BoxDecoration(
@@ -551,7 +549,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
             decoration: decoration,
             child: Row(
               children: [
-                if (showLogo && logoPath != null)
+                if (showLogo)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 7),
                     child: ClipRRect(borderRadius: BorderRadius.circular(8),
