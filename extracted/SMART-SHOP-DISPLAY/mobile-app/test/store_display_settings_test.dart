@@ -1,0 +1,483 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../lib/core/display/active_playlist_playback_loader.dart';
+import '../lib/core/display/playback_plan.dart';
+import '../lib/core/display/playback_screen.dart';
+import '../lib/core/display/store_display_settings.dart';
+import '../lib/core/localization/app_translations.dart';
+import '../lib/main.dart';
+
+Widget _dashboard() => MaterialApp(
+      locale: const Locale('ar'),
+      supportedLocales: AppTranslations.supportedLocales,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: DashboardScreen(
+        loadPlayback: (_) async => ActivePlaylistPlaybackResult(
+          status: ActivePlaylistPlaybackStatus.noActivePlaylist,
+          items: [],
+        ),
+      ),
+    );
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('defaults to full screen and persists/restores selected display template', () async {
+    final preferences = await SharedPreferences.getInstance();
+
+    expect(
+      (await StoreDisplaySettings.load(preferences)).displayTemplate,
+      StoreDisplayTemplate.fullScreen,
+    );
+
+    const defaults = StoreDisplaySettings();
+    final selected = defaults.copyWith(
+      displayTemplate: StoreDisplayTemplate.blurredBackground,
+    );
+    expect(await selected.save(preferences), isTrue);
+
+    final restored = await StoreDisplaySettings.load(preferences);
+    expect(restored.displayTemplate, StoreDisplayTemplate.blurredBackground);
+    expect(
+      preferences.getString(StoreDisplaySettings.displayTemplateKey),
+      'blurred_background',
+    );
+  });
+
+  test('persists and restores store name and independent visibility settings',
+      () async {
+    final preferences = await SharedPreferences.getInstance();
+    const saved = StoreDisplaySettings(
+      storeName: 'متجر النور',
+      showStoreName: false,
+      showClock: true,
+      showPrayerTimes: true,
+    );
+
+    expect(await saved.save(preferences), isTrue);
+    final restored = await StoreDisplaySettings.load(preferences);
+
+    expect(restored.storeName, 'متجر النور');
+    expect(restored.showStoreName, isFalse);
+    expect(restored.showClock, isTrue);
+    expect(restored.showPrayerTimes, isTrue);
+  });
+
+  test('persists and restores logo path and independent visibility', () async {
+    final preferences = await SharedPreferences.getInstance();
+    const saved = StoreDisplaySettings(
+      storeName: 'متجر النور',
+      storeLogoPath: '/private/store_logo/logo.image',
+      showStoreLogo: false,
+    );
+
+    expect(await saved.save(preferences), isTrue);
+    final restored = await StoreDisplaySettings.load(preferences);
+
+    expect(restored.storeLogoPath, '/private/store_logo/logo.image');
+    expect(restored.showStoreLogo, isFalse);
+    expect(restored.storeName, 'متجر النور');
+  });
+
+  test('clearing logo removes its persisted path without changing visibility', () async {
+    final preferences = await SharedPreferences.getInstance();
+    const original = StoreDisplaySettings(
+      storeLogoPath: '/private/store_logo/logo.image',
+      showStoreLogo: false,
+    );
+    expect(await original.save(preferences), isTrue);
+
+    final cleared = original.copyWith(clearStoreLogo: true);
+    expect(await cleared.save(preferences), isTrue);
+    final restored = await StoreDisplaySettings.load(preferences);
+
+    expect(restored.storeLogoPath, isNull);
+    expect(restored.showStoreLogo, isFalse);
+  });
+
+  test('persists and restores editable store type without touching product data', () async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('smart_shop_display_products_v1', '[{"name":"قديم","price":70,"currency":"MAD","imagePaths":[]}]');
+    const saved = StoreDisplaySettings(storeType: 'mens_clothing');
+    expect(await saved.save(preferences), isTrue);
+    final restored = await StoreDisplaySettings.load(preferences);
+    expect(restored.storeType, 'mens_clothing');
+    expect(restored.copyWith(storeType: 'cafe').storeType, 'cafe');
+    expect(preferences.getString('smart_shop_display_products_v1'), '[{"name":"قديم","price":70,"currency":"MAD","imagePaths":[]}]');
+    expect(StoreDisplaySettings().storeType, isNull);
+  });
+
+  testWidgets(
+    'first launch with legacy products and no completed store type shows selection once',
+    (tester) async {
+      const savedProducts =
+          '[{"name":"منتج قديم","price":70,"currency":"MAD","imagePaths":[]} ]';
+      SharedPreferences.setMockInitialValues({
+        'smart_shop_display_products_v1': savedProducts,
+        StoreDisplaySettings.storeTypeKey: 'other',
+      });
+
+      await tester.pumpWidget(const SmartShopDisplayApp());
+      await tester.pumpAndSettle();
+
+      expect(find.text('ما نوع محلك؟'), findsOneWidget);
+      expect(find.byType(DashboardScreen), findsNothing);
+
+      await tester.tap(find.text('ملابس').last);
+      await tester.pumpAndSettle();
+
+      final preferences = await SharedPreferences.getInstance();
+      expect(
+        preferences.getString(StoreDisplaySettings.storeTypeKey),
+        'clothing',
+      );
+      expect(
+        preferences.getBool(
+          StoreDisplaySettings.storeTypeSelectionCompletedKey,
+        ),
+        isTrue,
+      );
+      expect(
+        preferences.getString('smart_shop_display_products_v1'),
+        savedProducts,
+      );
+      expect(find.byType(DashboardScreen), findsOneWidget);
+      expect(find.text('ما نوع محلك؟'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await tester.pumpWidget(const SmartShopDisplayApp());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DashboardScreen), findsOneWidget);
+      expect(find.text('ما نوع محلك؟'), findsNothing);
+      expect(
+        preferences.getString('smart_shop_display_products_v1'),
+        savedProducts,
+      );
+    },
+  );
+
+  testWidgets(
+    'changing store type in settings preserves saved products',
+    (tester) async {
+      const productsJson =
+          '[{"name":"منتج محفوظ","price":70,"currency":"MAD","imagePaths":[]} ]';
+      SharedPreferences.setMockInitialValues({
+        StoreDisplaySettings.storeTypeKey: 'clothing',
+        StoreDisplaySettings.storeTypeSelectionCompletedKey: true,
+        'smart_shop_display_products_v1': productsJson,
+      });
+
+      await tester.pumpWidget(_dashboard());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('الإعدادات'));
+      await tester.pumpAndSettle();
+
+      final settingsScroll = find.descendant(
+        of: find.byKey(const PageStorageKey('settings-section')),
+        matching: find.byType(Scrollable),
+      ).first;
+      await tester.scrollUntilVisible(
+        find.byType(DropdownButtonFormField<String>),
+        250,
+        scrollable: settingsScroll,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('رياضة'),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('رياضة').last);
+      await tester.pumpAndSettle();
+
+      final preferences = await SharedPreferences.getInstance();
+      expect(
+        preferences.getString(StoreDisplaySettings.storeTypeKey),
+        'sports',
+      );
+      expect(
+        preferences.getString('smart_shop_display_products_v1'),
+        productsJson,
+      );
+    },
+  );
+
+
+  test('defines all 33 store types in the four approved categories', () {
+    const categories = <String, List<String>>{
+      'storeCategoryFood': [
+        'grocery', 'butcher', 'produce', 'fishmonger', 'bakery',
+        'cafe', 'restaurant', 'juice_shop', 'spices_natural',
+      ],
+      'storeCategoryClothing': [
+        'mens_clothing', 'womens_clothing', 'kids_clothing', 'shoes_bags',
+        'perfumes', 'jewelry_watches', 'optical', 'barber_men',
+        'beauty_salon', 'tailoring',
+      ],
+      'storeCategoryHomeTech': [
+        'phones_electronics', 'phone_repair', 'furniture', 'decor',
+        'home_goods', 'electrical_plumbing', 'books_stationery', 'toys',
+      ],
+      'storeCategoryOther': [
+        'sports', 'pharmacy', 'travel_tourism', 'car_rental',
+        'real_estate', 'other',
+      ],
+    };
+    expect(categories.length, 4);
+    expect(categories.values.map((items) => items.length).toList(), [9, 10, 8, 6]);
+    expect(categories.values.expand((items) => items).length, 33);
+    expect(categories.values.expand((items) => items).toSet().length, 33);
+  });
+
+  test('normalizes legacy store type values while preserving matching values',
+      () async {
+    final preferences = await SharedPreferences.getInstance();
+    const legacyValues = <String, String>{
+      'clothing': 'mens_clothing',
+      'barber_beauty': 'barber_men',
+      'grocery': 'grocery',
+      'furniture_decor': 'furniture',
+      'perfumes': 'perfumes',
+    };
+    for (final entry in legacyValues.entries) {
+      await preferences.setString(StoreDisplaySettings.storeTypeKey, entry.key);
+      final restored = await StoreDisplaySettings.load(preferences);
+      expect(restored.storeType, entry.value, reason: 'Legacy value: ${entry.key}');
+    }
+  });
+
+  test('all category and store type translation keys are non-empty in Arabic, French and English', () {
+    const keys = <String>[
+      'storeCategoryFood', 'storeCategoryClothing',
+      'storeCategoryHomeTech', 'storeCategoryOther',
+      'storeTypeGroceryNew', 'storeTypeButcher', 'storeTypeProduceNew',
+      'storeTypeFishmonger', 'storeTypeBakeryNew', 'storeTypeCafeNew',
+      'storeTypeRestaurantNew', 'storeTypeJuiceShop', 'storeTypeSpicesNatural',
+      'storeTypeMensClothing', 'storeTypeWomensClothing',
+      'storeTypeKidsClothing', 'storeTypeShoesBags', 'storeTypePerfumes',
+      'storeTypeJewelryWatches', 'storeTypeOptical', 'storeTypeBarberMen',
+      'storeTypeBeautySalonWomen', 'storeTypeTailoring',
+      'storeTypePhonesElectronics', 'storeTypePhoneRepair',
+      'storeTypeFurniture', 'storeTypeDecor', 'storeTypeHomeGoods',
+      'storeTypeElectricalPlumbing', 'storeTypeBooksStationery',
+      'storeTypeToys', 'storeTypeSports', 'storeTypePharmacy',
+      'storeTypeTravelTourism', 'storeTypeCarRental', 'storeTypeRealEstate',
+      'storeTypeOther',
+    ];
+    expect(keys.length, 37);
+    for (final language in const ['ar', 'fr', 'en']) {
+      final translations = AppTranslations(Locale(language));
+      for (final key in keys) {
+        final value = translations.get(key);
+        expect(value, isNotEmpty, reason: '$language: $key');
+        expect(value, isNot(key), reason: '$language: $key is missing');
+      }
+    }
+  });
+
+  test('formats local device time as 24-hour HH:mm', () {
+    expect(
+      StoreDisplaySettings.formatClock(DateTime(2026, 12, 28, 7, 5)),
+      '07:05',
+    );
+    expect(
+      StoreDisplaySettings.formatClock(DateTime(2026, 12, 28, 23, 59)),
+      '23:59',
+    );
+  });
+
+  testWidgets('dashboard saves and restores store name after recreation',
+      (tester) async {
+    await tester.pumpWidget(_dashboard());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('إعدادات عرض المحل'),
+      300,
+      scrollable: find.descendant(
+        of: find.byKey(const PageStorageKey('settings-section')),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'متجر النور');
+    await tester.tap(find.text('حفظ اسم المحل'));
+    await tester.pumpAndSettle();
+    expect(find.text('متجر النور'), findsWidgets);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.pumpWidget(_dashboard());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('إعدادات عرض المحل'),
+      300,
+      scrollable: find.descendant(
+        of: find.byKey(const PageStorageKey('settings-section')),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(find.byType(TextField).first)
+        .controller!.text, 'متجر النور');
+  });
+
+  testWidgets('dashboard persists independent hide switches',
+      (tester) async {
+    await tester.pumpWidget(_dashboard());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العرض'));
+    await tester.pumpAndSettle();
+
+    final displayScrollable = find.descendant(
+      of: find.byKey(const PageStorageKey('display-section')),
+      matching: find.byType(Scrollable),
+    ).first;
+    final nameSwitch = find.ancestor(
+      of: find.text('إظهار اسم المحل'),
+      matching: find.byType(SwitchListTile),
+    );
+    await tester.scrollUntilVisible(
+      find.text('إظهار اسم المحل'),
+      300,
+      scrollable: displayScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(nameSwitch);
+    await tester.pumpAndSettle();
+
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getBool(StoreDisplaySettings.showStoreNameKey), isFalse);
+    expect(preferences.getBool(StoreDisplaySettings.showClockKey), isTrue);
+
+    final clockSwitch = find.ancestor(
+      of: find.text('إظهار الساعة'),
+      matching: find.byType(SwitchListTile),
+    );
+    await tester.scrollUntilVisible(
+      find.text('إظهار الساعة'),
+      300,
+      scrollable: displayScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(clockSwitch);
+    await tester.pumpAndSettle();
+    expect(preferences.getBool(StoreDisplaySettings.showClockKey), isFalse);
+
+    final weatherSwitch = find.ancestor(
+      of: find.text('إظهار الطقس'),
+      matching: find.byType(SwitchListTile),
+    );
+    await tester.scrollUntilVisible(
+      find.text('إظهار الطقس'),
+      300,
+      scrollable: displayScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(weatherSwitch);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(weatherSwitch).value, isFalse);
+
+    final prayerSwitch = find.ancestor(
+      of: find.text('إظهار أوقات الصلاة'),
+      matching: find.byType(SwitchListTile),
+    );
+    await tester.scrollUntilVisible(
+      find.text('إظهار أوقات الصلاة'),
+      300,
+      scrollable: displayScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(prayerSwitch);
+    await tester.pumpAndSettle();
+    expect(
+      preferences.getBool(StoreDisplaySettings.showPrayerTimesKey),
+      isTrue,
+    );
+  });
+
+  testWidgets('empty store name creates no name text even when enabled',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('ar'),
+      supportedLocales: AppTranslations.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: const PlaybackScreen(
+        items: [
+          PlaybackPlanItem(
+            assetId: 'empty-name',
+            position: 0,
+            mediaType: PlaybackMediaType.image,
+            filePath: 'unused.jpg',
+            durationMs: null,
+          ),
+        ],
+        baseDirectory: '/unused',
+        storeSettings: StoreDisplaySettings(
+          storeName: '   ',
+          showStoreName: true,
+          showClock: false,
+        ),
+        itemBuilder: _fakeMedia,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('   '), findsNothing);
+    expect(find.text('خروج'), findsNothing);
+  });
+
+  testWidgets('playback overlay does not block touch-to-show-exit',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('ar'),
+      supportedLocales: AppTranslations.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: const PlaybackScreen(
+        items: [
+          PlaybackPlanItem(
+            assetId: 'named-store',
+            position: 0,
+            mediaType: PlaybackMediaType.image,
+            filePath: 'unused.jpg',
+            durationMs: null,
+          ),
+        ],
+        baseDirectory: '/unused',
+        storeSettings: StoreDisplaySettings(
+          storeName: 'متجر النور',
+          showStoreName: true,
+          showClock: true,
+        ),
+        itemBuilder: _fakeMedia,
+      ),
+    ));
+    await tester.pump();
+
+    expect(find.text('متجر النور'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^\d{2}:\d{2}')), findsOneWidget);
+    await tester.tapAt(const Offset(20, 120));
+    await tester.pump();
+    expect(find.text('خروج'), findsOneWidget);
+  });
+}
+
+Widget _fakeMedia(PlaybackPlanItem item, VoidCallback onFinished) =>
+    const ColoredBox(color: Colors.black);

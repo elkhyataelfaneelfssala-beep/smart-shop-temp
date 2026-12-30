@@ -1,0 +1,458 @@
+[
+  {
+    "template_id": "fashion_showcase",
+    "name": {
+      "ar": "عرض الأزياء والملابس",
+      "fr": "Vitrine mode",
+      "en": "Fashion showcase"
+    },
+    "business_types": [
+      "accessories",
+      "clothing",
+      "shoes"
+    ],
+    "ratios": [
+      "16:9",
+      "9:16"
+    ],
+    "direction": "auto",
+    "background": "#111827",
+    "zones": [
+      {
+        "zone_id": "brand",
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 14,
+        "media": [
+          "text"
+        ],
+        "required": false
+      },
+      {
+        "zone_id": "hero",
+        "x": 0,
+        "y": 14,
+        "width": 62,
+        "height": 72,
+        "media": [
+          "image",
+          "video"
+        ],
+        "required": true
+      },
+      {
+        "zone_id": "product_info",
+        "x": 62,
+        "y": 14,
+        "width": 38,
+        "height": 52,
+        "media": [
+          "price",
+          "text"
+        ],
+        "required": false
+      },
+      {
+        "zone_id": "offer",
+        "x": 62,
+        "y": 66,
+        "width": 38,
+        "height": 20,
+        "media": [
+          "price",
+          "text"
+        ],
+        "required": false
+      },
+      {
+        "zone_id": "footer",
+        "x": 0,
+        "y": 86,
+        "width": 100,
+        "height": 14,
+        "media": [
+          "qr",
+          "text",
+          "ticker"
+        ],
+        "required": false
+      }
+    ]
+  },
+  {
+    "template_id": "restaurant_menu",
+    "name": {
+      "ar": "قائمة المطعم والمقهى",
+      "fr": "Menu restaurant & café",
+      "en": "Restaurant menu"
+    },
+    "business_types": [
+      "cafe",
+      "restaurant"
+    ],
+    "ratios": [
+      "16:9",
+      "9:16"
+    ],
+    "direction": "auto",
+    "background": "#241A16",
+    "zones": [
+      {
+        "zone_id": "header",
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 18,
+        "media": [
+          "text"
+        ],
+        "required": false
+      },
+      {
+        "zone_id": "menu",
+        "x": 0,
+        "y": 18,
+        "width": 68,
+        "height": 68,
+        "media": [
+          "image",
+          "price",
+          "text"
+        ],
+        "required": true
+      },
+      {
+        "zone_id": "featured",
+        "x": 68,
+        "y": 18,
+        "width": 32,
+        "height": 68,
+        "media": [
+          "image",
+          "text",
+          "video"
+        ],
+        "required": false
+      },
+      {
+        "zone_id": "footer",
+        "x": 0,
+        "y": 86,
+        "width": 100,
+        "height": 14,
+        "media": [
+          "qr",
+          "text",
+          "ticker"
+        ],
+        "required": false
+      }
+    ]
+  },
+  {
+    "template_id": "grocery_prices",
+    "name": {
+      "ar": "أسعار البقالة والمتجر",
+      "fr": "Prix épicerie & magasin",
+      "en": "Grocery prices"
+    },
+    "business_types": [
+      "general_store",
+      "grocery",
+      "retail"
+    ],
+    "ratios": [
+      "16:9",
+      "9:16"
+    ],
+    "direction": "auto",
+    "background": "#F3F4F6",
+    "zones": [
+      {
+        "zone_id": "header",
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 14,
+        "media": [
+          "text"
+        ],
+        "required": false
+      },
+      {
+        "zone_id": "items",
+        "x": 0,
+        "y": 14,
+        "width": 100,
+        "height": 72,
+        "media": [
+          "image",
+          "price",
+          "text"
+        ],
+        "required": true
+      },
+      {
+        "zone_id": "ticker",
+        "x": 0,
+        "y": 86,
+        "width": 100,
+        "height": 14,
+        "media": [
+          "text",
+          "ticker"
+        ],
+        "required": false
+      }
+    ]
+  },
+  {
+    "template_id": "pharmacy_info",
+    "name": {
+      "ar": "الصيدلية والمعلومات",
+      "fr": "Pharmacie & informations",
+      "en": "Pharmacy information"
+    },
+    "business_types": [
+      "pharmacy"
+    ],
+    "ratios": [
+      "16:9",
+      "9:16"
+    ],
+    "direction": "auto",
+    "background": "#EAF7F5",
+    "zones": [
+      {
+        "zone_id": "identity",
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 16,
+        "media": [
+          "text"
+        ],
+        "required": false
+      },
+      {
+        "zone_id": "content",
+        "x": 0,
+        "y": 16,
+        "width": 72,
+        "height": 68,
+        "media": [
+          "image",
+          "text"
+        ],
+        "required": true
+      },
+      {
+        "zone_id": "notice",
+        "x": 72,
+        "y": 16,
+        "width": 28,
+        "height": 68,
+        "media": [
+          "qr",
+          "text"
+        ],
+        "required": false
+      },
+      {
+        "zone_id": "footer",
+        "x": 0,
+        "y": 84,
+        "width": 100,
+        "height": 16,
+        "media": [
+          "clock",
+          "text",
+          "ticker"
+        ],
+        "required": false
+      }
+    ]
+  },
+  {
+    "template_id": "electronics_features",
+    "name": {
+      "ar": "الإلكترونيات والمواصفات",
+      "fr": "Électronique & caractéristiques",
+      "en": "Electronics features"
+    },
+    "business_types": [
+      "appliances",
+      "electronics"
+    ],
+    "ratios": [
+      "16:9",
+      "9:16"
+    ],
+    "direction": "auto",
+    "background": "#101820",
+    "zones": [
+      {
+        "zone_id": "product",
+        "x": 0,
+        "y": 0,
+        "width": 58,
+        "height": 86,
+        "media": [
+          "image",
+          "video"
+        ],
+        "required": true
+      },
+      {
+        "zone_id": "specs",
+        "x": 58,
+        "y": 0,
+        "width": 42,
+        "height": 58,
+        "media": [
+          "price",
+          "text"
+        ],
+        "required": false
+      },
+      {
+        "zone_id": "offer",
+        "x": 58,
+        "y": 58,
+        "width": 42,
+        "height": 28,
+        "media": [
+          "price",
+          "text"
+        ],
+        "required": false
+      },
+      {
+        "zone_id": "footer",
+        "x": 0,
+        "y": 86,
+        "width": 100,
+        "height": 14,
+        "media": [
+          "qr",
+          "text",
+          "ticker"
+        ],
+        "required": false
+      }
+    ]
+  },
+  {
+    "template_id": "sale_campaign",
+    "name": {
+      "ar": "العروض والتخفيضات",
+      "fr": "Promotions & soldes",
+      "en": "Sales campaign"
+    },
+    "business_types": [
+      "all"
+    ],
+    "ratios": [
+      "16:9",
+      "4:3",
+      "9:16"
+    ],
+    "direction": "auto",
+    "background": "#7F1D1D",
+    "zones": [
+      {
+        "zone_id": "headline",
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 22,
+        "media": [
+          "text"
+        ],
+        "required": true
+      },
+      {
+        "zone_id": "product",
+        "x": 0,
+        "y": 22,
+        "width": 65,
+        "height": 64,
+        "media": [
+          "image",
+          "video"
+        ],
+        "required": false
+      },
+      {
+        "zone_id": "price",
+        "x": 65,
+        "y": 22,
+        "width": 35,
+        "height": 64,
+        "media": [
+          "price",
+          "text"
+        ],
+        "required": false
+      },
+      {
+        "zone_id": "footer",
+        "x": 0,
+        "y": 86,
+        "width": 100,
+        "height": 14,
+        "media": [
+          "qr",
+          "text",
+          "ticker"
+        ],
+        "required": false
+      }
+    ]
+  },
+  {
+    "template_id": "video_ad",
+    "name": {
+      "ar": "الفيديو والإعلان",
+      "fr": "Vidéo & publicité",
+      "en": "Video advertisement"
+    },
+    "business_types": [
+      "all"
+    ],
+    "ratios": [
+      "16:9",
+      "9:16"
+    ],
+    "direction": "auto",
+    "background": "#000000",
+    "zones": [
+      {
+        "zone_id": "media",
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 86,
+        "media": [
+          "image",
+          "video"
+        ],
+        "required": true
+      },
+      {
+        "zone_id": "caption",
+        "x": 0,
+        "y": 86,
+        "width": 100,
+        "height": 14,
+        "media": [
+          "qr",
+          "text",
+          "ticker"
+        ],
+        "required": false
+      }
+    ]
+  }
+]

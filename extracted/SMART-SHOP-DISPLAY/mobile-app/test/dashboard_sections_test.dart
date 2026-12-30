@@ -1,0 +1,167 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../lib/core/display/active_playlist_playback_loader.dart';
+import '../lib/core/localization/app_translations.dart';
+import '../lib/main.dart';
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  Widget buildDashboard() => MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: AppTranslations.supportedLocales,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: DashboardScreen(
+          loadPlayback: (_) async => ActivePlaylistPlaybackResult(
+            status: ActivePlaylistPlaybackStatus.noActivePlaylist,
+            items: const [],
+          ),
+        ),
+      );
+
+  testWidgets('shows four named navigation sections and switches between them',
+      (tester) async {
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+
+    expect(find.text('الرئيسية'), findsOneWidget);
+    expect(find.text('العرض'), findsOneWidget);
+    expect(find.text('الإعدادات'), findsOneWidget);
+    expect(find.text('المنتجات'), findsNothing);
+
+    await tester.tap(find.text('العرض'));
+    await tester.pumpAndSettle();
+    expect(find.text('محتوى العرض'), findsOneWidget);
+    expect(find.text('استيراد صور'), findsOneWidget);
+    expect(find.text('إضافة منتج'), findsOneWidget);
+
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pumpAndSettle();
+    expect(find.text('شعار المحل'), findsOneWidget);
+
+    await tester.tap(find.text('العرض'));
+    await tester.pumpAndSettle();
+    expect(find.text('تشغيل العرض'), findsOneWidget);
+  });
+
+  testWidgets('add product action is available in the display content section',
+      (tester) async {
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FloatingActionButton), findsNothing);
+    await tester.tap(find.text('العرض'));
+    await tester.pumpAndSettle();
+    expect(find.text('إضافة منتج'), findsOneWidget);
+    expect(find.text('استيراد صور'), findsOneWidget);
+    expect(find.text('المنتجات'), findsNothing);
+  });
+
+  testWidgets('store name field keeps its entered value when changing sections',
+      (tester) async {
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField).first;
+    await tester.enterText(field, 'متجر الاختبار');
+
+    await tester.tap(find.text('الرئيسية'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        'متجر الاختبار');
+  });
+  testWidgets('home removes Firebase and paired-screen cards and shows preview',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_store_name_v1': 'متجر الاختبار',
+      'smart_shop_display_products_v1':
+          '[{"name":"منتج حقيقي","price":70,"currency":"MAD","imagePaths":[]}]',
+    });
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Firebase'), findsNothing);
+    expect(find.text('الشاشات'), findsNothing);
+    expect(find.text('لا توجد شاشة مقترنة بعد'), findsNothing);
+    expect(find.text('معاينة شاشة العرض'), findsOneWidget);
+    expect(find.text('متجر الاختبار'), findsWidgets);
+    expect(find.text('منتج حقيقي'), findsOneWidget);
+    expect(find.text('70 درهم'), findsOneWidget);
+  });
+
+  testWidgets('changing display template updates the home preview immediately',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_template_v1': 'full_screen',
+      'smart_shop_display_products_v1':
+          '[{"name":"Preview item","price":75,"currency":"MAD","imagePaths":["/unused/preview.jpg"]}]',
+    });
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+
+    final image = find.byKey(const ValueKey('home-preview-image'));
+    expect(image, findsOneWidget);
+    expect(tester.widget<Image>(image).fit, BoxFit.cover);
+
+    await tester.tap(find.text('العرض'));
+    await tester.pumpAndSettle();
+    final selector = find.byKey(const ValueKey('display-template-selector'));
+    await tester.ensureVisible(selector);
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('خلفية ضبابية').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('الرئيسية'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Image>(image).fit, BoxFit.contain);
+    expect(find.byType(ImageFiltered), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('home preview with no products shows store identity only',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_store_name_v1': 'متجر بلا منتجات',
+      'smart_shop_display_products_v1': '[]',
+    });
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+
+    expect(find.text('معاينة شاشة العرض'), findsOneWidget);
+    expect(find.text('متجر بلا منتجات'), findsWidgets);
+    expect(find.text('قميص رجالي'), findsNothing);
+    expect(find.text('سروال كلاسيكي'), findsNothing);
+    expect(find.text('درهم'), findsNothing);
+  });
+
+  testWidgets('home still exposes active display and display-content actions',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1':
+          '[{"name":"عنصر العرض","price":149,"currency":"MAD","imagePaths":[]}]',
+    });
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+
+    expect(find.text('تشغيل العرض'), findsOneWidget);
+    expect(find.text('محتوى العرض'), findsOneWidget);
+
+    await tester.tap(find.text('تشغيل العرض'));
+    await tester.pumpAndSettle();
+    expect(find.text('عنصر العرض'), findsOneWidget);
+  });
+
+}

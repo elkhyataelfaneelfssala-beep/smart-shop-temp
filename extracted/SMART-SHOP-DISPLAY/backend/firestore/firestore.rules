@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Secure-by-default foundation. Replace only after implementing and testing
+    // the complete shop membership, role and device authorization model.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

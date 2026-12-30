@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "shopId": "demo-shop",
+  "screenId": "demo-screen-01",
+  "revision": 1,
+  "generatedAt": "2026-12-25T09:00:00Z",
+  "items": [
+    {"id": "item-001", "type": "product", "durationSeconds": 8, "title": "قميص رجالي", "price": 180, "promoPrice": 149},
+    {"id": "item-002", "type": "announcement", "durationSeconds": 6, "title": "مرحبا بكم في متجرنا"}
+  ]
+}

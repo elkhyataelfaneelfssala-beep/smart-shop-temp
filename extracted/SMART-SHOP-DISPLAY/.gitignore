@@ -1,0 +1,14 @@
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.build/
+build/
+.gradle/
+.idea/
+*.iml
+.env
+.env.*
+!.env.example
+service-account*.json
+ GoogleService-Info.plist
+ google-services.json
