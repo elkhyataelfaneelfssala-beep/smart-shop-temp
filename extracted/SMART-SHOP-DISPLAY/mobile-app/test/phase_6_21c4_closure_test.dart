@@ -253,7 +253,7 @@ void main() {
     await tester.tap(playlistTile);
     await tester.pumpAndSettle();
     final productChoice = find.descendant(
-      of: find.byKey(ValueKey('product-playlist-${savedList['id']}')),
+      of: playlistTile,
       matching: find.text('منتج اختبار'),
     );
     expect(productChoice, findsOneWidget);
