@@ -154,7 +154,7 @@ class StoreDisplaySettings {
     this.productInfoPosition = ProductInfoPosition.togetherBottom,
     this.productNameBar = const ProductInfoBarSettings(background: ProductInfoBackground.translucent, positionX: 0.5, positionY: 0.88),
     this.productPriceBar = const ProductInfoBarSettings(background: ProductInfoBackground.red, positionX: 0.12, positionY: 0.12),
-  );
+  });
 
   static const storeNameKey = 'smart_shop_display_store_name_v1';
   static const showStoreNameKey = 'smart_shop_display_show_store_name_v1';
