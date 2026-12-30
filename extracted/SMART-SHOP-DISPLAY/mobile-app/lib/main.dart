@@ -832,7 +832,11 @@ class _SmartShopDisplayAppState extends State<SmartShopDisplayApp> {
     home: !_storeTypeResolved
         ? const Scaffold(body: Center(child: CircularProgressIndicator()))
         : _needsStoreTypeSelection
-            ? _StoreTypeSelectionScreen(onSelected: _selectStoreType)
+            ? _StoreTypeSelectionScreen(
+                initialType: null,
+                canCancel: false,
+                onSelected: _selectStoreType,
+              )
             : DashboardScreen(
                 mediaStorageBootstrap: widget.mediaStorageBootstrap,
                 onLocaleChanged: _selectLocale,
@@ -841,88 +845,172 @@ class _SmartShopDisplayAppState extends State<SmartShopDisplayApp> {
 }
 
 class _StoreTypeSelectionScreen extends StatelessWidget {
-  const _StoreTypeSelectionScreen({required this.onSelected});
+  const _StoreTypeSelectionScreen({
+    required this.initialType,
+    required this.canCancel,
+    required this.onSelected,
+  });
 
-  final ValueChanged<String> onSelected;
+  final String? initialType;
+  final bool canCancel;
+  final Future<void> Function(String type) onSelected;
 
-  static const _types = <(String, String, IconData)>[
-    ('clothing', 'storeTypeChoiceClothing', Icons.checkroom_outlined),
-    ('barber_beauty', 'storeTypeChoiceBarberBeauty', Icons.content_cut_outlined),
-    ('perfumes', 'storeTypeChoicePerfumes', Icons.local_florist_outlined),
-    ('sports', 'storeTypeChoiceSports', Icons.sports_soccer_outlined),
-    ('travel', 'storeTypeChoiceTravel', Icons.flight_takeoff_outlined),
-    ('grocery', 'storeTypeChoiceGrocery', Icons.local_grocery_store_outlined),
-    ('electronics', 'storeTypeChoiceElectronics', Icons.phone_iphone_outlined),
-    ('furniture', 'storeTypeChoiceFurniture', Icons.chair_outlined),
-    ('other', 'storeTypeChoiceOther', Icons.storefront_outlined),
-  ];
+  static IconData _iconFor(String value) => switch (value) {
+    'grocery' => Icons.storefront,
+    'butcher' => Icons.restaurant_menu,
+    'produce' => Icons.eco,
+    'fishmonger' => Icons.set_meal,
+    'bakery' => Icons.bakery_dining,
+    'cafe' => Icons.coffee,
+    'restaurant' => Icons.restaurant,
+    'juice_shop' => Icons.local_drink,
+    'spices_natural' => Icons.spa,
+    'mens_clothing' => Icons.checkroom,
+    'womens_clothing' => Icons.woman,
+    'kids_clothing' => Icons.child_care,
+    'shoes_bags' => Icons.shopping_bag,
+    'perfumes' => Icons.local_florist,
+    'jewelry_watches' => Icons.diamond,
+    'optical' => Icons.visibility,
+    'barber_men' => Icons.content_cut,
+    'beauty_salon' => Icons.face_retouching_natural,
+    'tailoring' => Icons.design_services,
+    'phones_electronics' => Icons.phone_iphone,
+    'phone_repair' => Icons.build,
+    'furniture' => Icons.chair,
+    'decor' => Icons.home,
+    'home_goods' => Icons.kitchen,
+    'electrical_plumbing' => Icons.electrical_services,
+    'books_stationery' => Icons.menu_book,
+    'toys' => Icons.toys,
+    'sports' => Icons.sports_soccer,
+    'pharmacy' => Icons.local_pharmacy,
+    'travel_tourism' => Icons.flight,
+    'car_rental' => Icons.directions_car,
+    'real_estate' => Icons.apartment,
+    _ => Icons.category,
+  };
 
   @override
   Widget build(BuildContext context) {
     final t = AppTranslations.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(t.get('appTitle'))),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                t.get('storeTypeSelectionTitle'),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
+    return PopScope(
+      canPop: canCancel,
+      child: Scaffold(
+        appBar: AppBar(title: Text(t.get('storeTypeSelectionTitle'))),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  t.get('storeTypeSelectionSubtitle'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+                const SizedBox(height: 20),
+                for (final category in StoreTypeCatalog.categories.entries) ...[
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 4,
+                      bottom: 10,
+                      top: 8,
                     ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                t.get('storeTypeSelectionSubtitle'),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
-              const SizedBox(height: 20),
-              Expanded(
-                child: GridView.builder(
-                  key: const ValueKey('store-type-selection-grid'),
-                  itemCount: _types.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    childAspectRatio: 0.92,
-                  ),
-                  itemBuilder: (context, index) {
-                    final (value, labelKey, icon) = _types[index];
-                    return Card(
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        key: ValueKey('store-type-$value'),
-                        onTap: () => onSelected(value),
-                        child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(icon, size: 34),
-                              const SizedBox(height: 8),
-                              Text(
-                                t.get(labelKey),
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                              ),
-                            ],
-                          ),
-                        ),
+                    child: Text(
+                      t.get(category.key),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
                       ),
-                    );
-                  },
+                    ),
+                  ),
+                  GridView.count(
+                    key: ValueKey('store-type-category-${category.key}'),
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: 1.18,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: [
+                      for (final type in category.value)
+                        _StoreTypeCard(
+                          key: ValueKey('store-type-${type.value}'),
+                          label: t.get(type.translationKey),
+                          icon: _iconFor(type.value),
+                          selected: initialType == type.value,
+                          onTap: () => onSelected(type.value),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StoreTypeCard extends StatelessWidget {
+  const _StoreTypeCard({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final borderColor = selected ? Colors.green : colors.outlineVariant;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: borderColor, width: selected ? 3 : 1),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: Stack(
+          children: [
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 38, color: selected ? Colors.green : colors.primary),
+                    const SizedBox(height: 10),
+                    Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+            if (selected)
+              const PositionedDirectional(
+                top: 6,
+                end: 6,
+                child: Icon(Icons.check_circle, color: Colors.green, size: 22),
+              ),
+          ],
         ),
       ),
     );
@@ -1050,6 +1138,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (mounted) _showStoreSettingsMessage(
         AppTranslations.of(context).get('storeNameSaveFailed'),
       );
+    }
+  }
+
+  Future<void> _openStoreTypeSelection() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => _StoreTypeSelectionScreen(
+          initialType: _storeSettings.storeType,
+          canCancel: true,
+          onSelected: _saveSelectedStoreType,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _saveSelectedStoreType(String type) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final savedType = await preferences.setString(
+        StoreDisplaySettings.storeTypeKey,
+        type,
+      );
+      final savedCompletion = await preferences.setBool(
+        StoreDisplaySettings.storeTypeSelectionCompletedKey,
+        true,
+      );
+      if (!savedType || !savedCompletion) {
+        throw StateError('Store type preference save failed');
+      }
+      if (!mounted) throw StateError('Settings screen is no longer available');
+      setState(() {
+        _storeSettings = _storeSettings.copyWith(storeType: type);
+      });
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        _showStoreSettingsMessage(
+          AppTranslations.of(context).get('storeTypeSaveFailed'),
+        );
+      }
+      rethrow;
     }
   }
 
@@ -1967,28 +2096,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: [
           Text(t.get('storeDisplaySettings'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            value: StoreTypeCatalog.all.any(
-              (type) => type.value == _storeSettings.storeType,
-            )
-                ? _storeSettings.storeType
-                : 'other',
-            decoration: InputDecoration(labelText: t.get('storeType')),
-            itemHeight: 56,
-            items: [
-              for (final category in StoreTypeCatalog.categories.entries)
-                for (var index = 0; index < category.value.length; index++)
-                  DropdownMenuItem<String>(
-                    value: category.value[index].value,
-                    child: Text(
-                      t.get(category.value[index].translationKey),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+Builder(
+            builder: (context) {
+              final selected = StoreTypeCatalog.all.where(
+                (type) => type.value == _storeSettings.storeType,
+              );
+              final selectedType = selected.isEmpty ? null : selected.first;
+              return Card(
+                key: const ValueKey('store-type-settings-entry'),
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  title: Text(t.get('storeType')),
+                  subtitle: Text(
+                    selectedType == null
+                        ? t.get('storeTypeSelectionTitle')
+                        : t.get(selectedType.translationKey),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-            ],
-            onChanged: (value) {
-              if (value != null) _saveStoreSettings(storeType: value);
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _openStoreTypeSelection,
+                ),
+              );
             },
           ),
           const SizedBox(height: 12),
