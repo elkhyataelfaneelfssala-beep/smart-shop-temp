@@ -141,7 +141,7 @@ Future<void> _openHomeCard(WidgetTester tester, String key) async {
   final card = find.byKey(ValueKey(key));
   await tester.ensureVisible(card);
   await tester.pumpAndSettle();
-  await tester.tap(find.descendant(of: card, matching: find.byType(InkWell)));
+  await tester.tap(card);
   await tester.pumpAndSettle();
 }
 
