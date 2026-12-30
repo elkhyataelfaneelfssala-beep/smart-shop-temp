@@ -2540,9 +2540,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     required VoidCallback onTap,
     Key? key,
   }) => Card(
-    key: key,
     clipBehavior: Clip.antiAlias,
     child: InkWell(
+      key: key,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.all(10),
