@@ -33,7 +33,9 @@ void main() {
 
     expect(find.text('الرئيسية'), findsOneWidget);
     expect(find.text('العرض'), findsOneWidget);
+    expect(find.text('متجري'), findsOneWidget);
     expect(find.text('الإعدادات'), findsOneWidget);
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
     expect(find.text('المنتجات'), findsNothing);
 
     await tester.tap(find.text('العرض'));
@@ -41,6 +43,10 @@ void main() {
     expect(find.text('محتوى العرض'), findsOneWidget);
     expect(find.text('استيراد صور'), findsOneWidget);
     expect(find.text('إضافة منتج'), findsOneWidget);
+
+    await tester.tap(find.text('متجري'));
+    await tester.pumpAndSettle();
+    expect(find.text('متجري'), findsWidgets);
 
     await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
@@ -115,7 +121,7 @@ void main() {
     expect(image, findsOneWidget);
     expect(tester.widget<Image>(image).fit, BoxFit.cover);
 
-    await tester.tap(find.text('العرض'));
+    await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
     final selector = find.byKey(const ValueKey('display-template-selector'));
     await tester.ensureVisible(selector);
@@ -158,6 +164,7 @@ void main() {
 
     expect(find.text('تشغيل العرض'), findsOneWidget);
     expect(find.text('محتوى العرض'), findsOneWidget);
+    expect(find.text('قوائم العرض'), findsOneWidget);
 
     await tester.tap(find.text('تشغيل العرض'));
     await tester.pumpAndSettle();
