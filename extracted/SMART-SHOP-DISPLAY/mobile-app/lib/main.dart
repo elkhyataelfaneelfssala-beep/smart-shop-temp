@@ -1966,8 +1966,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: GestureDetector(
                   onLongPress: () => refresh(() => selected = key),
                   onPanUpdate: (details) {
-                    final box = context.findRenderObject() as RenderBox?;
-                    final size = box?.size ?? Size(constraints.maxWidth, constraints.maxHeight);
+
                     final dx = details.delta.dx / constraints.maxWidth;
                     final dy = details.delta.dy / constraints.maxHeight;
                     refresh(() {
