@@ -68,6 +68,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('لا توجد منتجات بعد. أضف أول منتج للبدء.'), findsOneWidget);
     expect(find.text('محتوى العرض'), findsNothing);
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
 
     final home_card_templates = find.byKey(const ValueKey('home-card-templates'));
     await tester.ensureVisible(home_card_templates);
@@ -77,6 +79,8 @@ void main() {
     expect(find.text('قوالب العرض'), findsWidgets);
     expect(find.text('تغيير القالب من الإعدادات'), findsOneWidget);
     expect(find.text('محتوى العرض'), findsNothing);
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
 
     final home_card_media = find.byKey(const ValueKey('home-card-media'));
     await tester.ensureVisible(home_card_media);
@@ -86,6 +90,8 @@ void main() {
     expect(find.text('الفيديوهات والوسائط'), findsWidgets);
     expect(find.text('لا توجد وسائط بعد. أضف الصور من المعرض للبدء.'), findsOneWidget);
     expect(find.text('محتوى العرض'), findsNothing);
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
 
     final home_card_playlists = find.byKey(const ValueKey('home-card-playlists'));
     await tester.ensureVisible(home_card_playlists);
