@@ -1968,22 +1968,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Text(t.get('storeDisplaySettings'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: _storeSettings.storeType ?? 'other',
+            value: StoreTypeCatalog.all.any(
+              (type) => type.value == _storeSettings.storeType,
+            )
+                ? _storeSettings.storeType
+                : 'other',
             decoration: InputDecoration(labelText: t.get('storeType')),
-            items: const <(String, String)>[
-              ('clothing', 'storeTypeChoiceClothing'),
-              ('barber_beauty', 'storeTypeChoiceBarberBeauty'),
-              ('perfumes', 'storeTypeChoicePerfumes'),
-              ('sports', 'storeTypeChoiceSports'),
-              ('travel', 'storeTypeChoiceTravel'),
-              ('grocery', 'storeTypeChoiceGrocery'),
-              ('electronics', 'storeTypeChoiceElectronics'),
-              ('furniture', 'storeTypeChoiceFurniture'),
-              ('other', 'storeTypeChoiceOther'),
-            ].map((entry) => DropdownMenuItem<String>(
-              value: entry.$1,
-              child: Text(t.get(entry.$2)),
-            )).toList(),
+            items: [
+              for (final category in StoreTypeCatalog.categories.entries)
+                for (var index = 0; index < category.value.length; index++)
+                  DropdownMenuItem<String>(
+                    value: category.value[index].value,
+                    child: index == 0
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                t.get(category.key),
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                              Text(t.get(category.value[index].translationKey)),
+                            ],
+                          )
+                        : Text(t.get(category.value[index].translationKey)),
+                  ),
+            ],
             onChanged: (value) {
               if (value != null) _saveStoreSettings(storeType: value);
             },
