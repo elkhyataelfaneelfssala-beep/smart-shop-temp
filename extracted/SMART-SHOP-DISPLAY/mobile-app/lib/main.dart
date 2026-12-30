@@ -1866,16 +1866,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _homeSection(AppTranslations t) {
-    final city = _weatherRepository?.selectedCity ?? MoroccanCity.cities.first;
-    final next = MoroccanPrayerTimes.nextPrayer(city, _now);
-    String prayerKey(MoroccanPrayer prayer) => switch (prayer) {
-      MoroccanPrayer.fajr => 'prayerFajr',
-      MoroccanPrayer.sunrise => 'prayerSunrise',
-      MoroccanPrayer.dhuhr => 'prayerDhuhr',
-      MoroccanPrayer.asr => 'prayerAsr',
-      MoroccanPrayer.maghrib => 'prayerMaghrib',
-      MoroccanPrayer.isha => 'prayerIsha',
-    };
     return ListView(
       key: const PageStorageKey('home-section'),
       padding: const EdgeInsets.all(16),
@@ -1892,39 +1882,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             label: Text(t.get('startUnifiedDisplay'), style: const TextStyle(fontSize: 17)),
           ),
         ),
-        _sectionCard(
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.view_carousel_outlined),
-            title: Text(t.get('displayContent')),
-            subtitle: Text('${products.length}'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => setState(() => _selectedSection = 1),
-          ),
-        ),
-        _sectionCard(Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            WeatherCard(
-              snapshot: _weatherSnapshot,
-              city: city,
-              enabled: _weatherEnabled,
-              loading: _weatherLoading,
-              onEnabledChanged: _setWeatherEnabled,
-              onRefresh: _refreshWeather,
-              onCityChanged: (selected) => _refreshWeather(selected),
-            ),
-            if (_weatherEnabled && _weatherRefreshFailed)
-              Text(t.get('weatherOffline'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          ],
-        )),
-        if (_storeSettings.showPrayerTimes)
-          _sectionCard(ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.mosque),
-            title: Text(t.get('nextPrayer')),
-            subtitle: Text('${t.get(prayerKey(next.prayer))} · ${next.formattedTime}'),
-          )),
       ],
     );
   }
