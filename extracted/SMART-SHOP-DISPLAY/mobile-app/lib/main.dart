@@ -1989,8 +1989,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 onLongPress: () => refresh(() => selected = key),
                 onPanStart: (_) => refresh(() => selected = key),
                 onPanUpdate: (details) {
-                  final box = context.findRenderObject() as RenderBox?;
-                  if (box == null || box.size.isEmpty) return;
+                  if (width <= 0 || height <= 0) return;
                   final dx = details.delta.dx / width;
                   final dy = details.delta.dy / height;
                   final next = settings.copyWith(
@@ -2207,6 +2206,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       Text(t.get('displayPreview'), style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 12),
       GestureDetector(
+        key: const ValueKey('home-display-preview-tap-target'),
         onTap: firstProduct == null ? null : _openProductBarLayoutEditor,
         child: Container(
           height: 190,
