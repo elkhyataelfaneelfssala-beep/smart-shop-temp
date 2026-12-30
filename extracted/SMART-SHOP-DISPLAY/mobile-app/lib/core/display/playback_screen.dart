@@ -138,78 +138,146 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
 
   String _catalogAssetId(int index) => '__catalog_product__$index';
 
-  Widget _catalogProductInfo(CatalogDisplayItem product, {required bool compact}) {
-    final nameStyle = TextStyle(
-      color: Colors.white,
-      fontSize: compact ? 27 : 32,
-      fontWeight: FontWeight.bold,
-    );
-    final priceStyle = TextStyle(
-      color: Colors.white,
-      fontSize: compact ? 25 : 29,
-      fontWeight: FontWeight.w700,
-    );
-    return Container(
-      width: double.infinity,
+  Color? _productInfoBackgroundColor() =>
+      switch (widget.storeSettings.productInfoBackground) {
+        ProductInfoBackground.none => null,
+        ProductInfoBackground.translucent => Colors.black.withValues(alpha: 0.76),
+        ProductInfoBackground.red => Colors.red,
+        ProductInfoBackground.yellow => Colors.yellow,
+        ProductInfoBackground.green => Colors.green,
+        ProductInfoBackground.black => Colors.black,
+        ProductInfoBackground.white => Colors.white,
+      };
+
+  Color _productInfoTextColor() =>
+      switch (widget.storeSettings.productInfoBackground) {
+        ProductInfoBackground.yellow || ProductInfoBackground.white => Colors.black,
+        _ => Colors.white,
+      };
+
+  Widget _productInfoLabel(
+    Widget child, {
+    required EdgeInsets padding,
+    BorderRadius? radius,
+  }) {
+    final background = _productInfoBackgroundColor();
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xE610141B),
-        borderRadius: compact ? BorderRadius.zero : BorderRadius.circular(12),
-        border: Border(
-          top: BorderSide(color: Colors.white.withValues(alpha: 0.16), width: 1),
-        ),
+        color: background,
+        borderRadius: radius,
+        boxShadow: background == null
+            ? const [
+                BoxShadow(color: Colors.black54, blurRadius: 4, offset: Offset(1, 1)),
+              ]
+            : null,
       ),
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 20 : 24,
-        vertical: compact ? 13 : 16,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (product.badgeText != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(
-                product.badgeText!,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: const Color(0xFFFFD36A),
-                  fontSize: compact ? 19 : 22,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          Text(
-            product.name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: nameStyle,
-          ),
-          const SizedBox(height: 3),
-          Text(
-            product.priceText,
-            textAlign: TextAlign.center,
-            style: priceStyle,
-          ),
-          if (product.originalPriceText != null)
-            Text(
-              product.originalPriceText!,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white70,
-                fontSize: compact ? 19 : 22,
-                decoration: TextDecoration.lineThrough,
-                decorationColor: Colors.white70,
-              ),
-            ),
-        ],
-      ),
+      child: Padding(padding: padding, child: child),
     );
   }
+
+  Widget _catalogProductInfo(CatalogDisplayItem product, {required bool compact}) {
+    final textColor = _productInfoTextColor();
+    final nameStyle = TextStyle(
+      color: textColor,
+      fontSize: compact ? 27 : 32,
+      fontWeight: FontWeight.bold,
+      shadows: widget.storeSettings.productInfoBackground == ProductInfoBackground.none
+          ? const [Shadow(color: Colors.black87, blurRadius: 4)]
+          : null,
+    );
+    final priceStyle = TextStyle(
+      color: textColor,
+      fontSize: compact ? 25 : 29,
+      fontWeight: FontWeight.w700,
+      shadows: widget.storeSettings.productInfoBackground == ProductInfoBackground.none
+          ? const [Shadow(color: Colors.black87, blurRadius: 4)]
+          : null,
+    );
+    final padding = EdgeInsets.symmetric(
+      horizontal: compact ? 20 : 24,
+      vertical: compact ? 13 : 16,
+    );
+    final radius = compact ? BorderRadius.zero : BorderRadius.circular(12);
+
+    Widget name = _productInfoLabel(
+      Column(mainAxisSize: MainAxisSize.min, children: [
+        if (product.badgeText != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              product.badgeText!,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: const Color(0xFFFFD36A),
+                fontSize: compact ? 19 : 22,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        Text(
+          product.name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: nameStyle,
+        ),
+      ]),
+      padding: padding,
+      radius: radius,
+    );
+    Widget price = _productInfoLabel(
+      Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(product.priceText, textAlign: TextAlign.center, style: priceStyle),
+        if (product.originalPriceText != null)
+          Text(
+            product.originalPriceText!,
+            style: TextStyle(
+              color: textColor.withValues(alpha: 0.75),
+              fontSize: compact ? 19 : 22,
+              decoration: TextDecoration.lineThrough,
+              decorationColor: textColor.withValues(alpha: 0.75),
+            ),
+          ),
+      ]),
+      padding: padding,
+      radius: radius,
+    );
+
+    final position = widget.storeSettings.productInfoPosition;
+    if (position == ProductInfoPosition.togetherTop ||
+        position == ProductInfoPosition.togetherBottom) {
+      final together = _productInfoLabel(
+        Column(mainAxisSize: MainAxisSize.min, children: [
+          name,
+          const SizedBox(height: 3),
+          price,
+        ]),
+        padding: EdgeInsets.zero,
+        radius: radius,
+      );
+      return together;
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: position == ProductInfoPosition.nameTopPriceBottom
+          ? [name, price]
+          : [price, name],
+    );
+  }
+
+  bool get _catalogInfoAtTop =>
+      widget.storeSettings.productInfoPosition == ProductInfoPosition.togetherTop ||
+      widget.storeSettings.productInfoPosition == ProductInfoPosition.nameTopPriceBottom;
 
   Widget _catalogProductContent(CatalogDisplayItem product) {
     final template = widget.storeSettings.displayTemplate;
     final imagePath = product.imagePath;
+    final atTop = _catalogInfoAtTop;
+    final info = _catalogProductInfo(
+      product,
+      compact: template == StoreDisplayTemplate.infoBar,
+    );
     return Stack(fit: StackFit.expand, children: [
       if (imagePath == null || imagePath.isEmpty)
         const ColoredBox(color: Color(0xFF20242B),
@@ -218,11 +286,22 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         StoreDisplayImage(imagePath: imagePath, template: template,
           imageKey: ValueKey(imagePath)),
       if (template == StoreDisplayTemplate.infoBar)
-        Align(alignment: Alignment.bottomCenter,
-          child: SafeArea(top: false, child: _catalogProductInfo(product, compact: true)))
+        Align(
+          alignment: atTop ? Alignment.topCenter : Alignment.bottomCenter,
+          child: SafeArea(
+            top: atTop,
+            bottom: !atTop,
+            child: info,
+          ),
+        )
       else
-        Positioned(left: 20, right: 20, bottom: 28,
-          child: _catalogProductInfo(product, compact: false)),
+        Positioned(
+          left: 20,
+          right: 20,
+          top: atTop ? 28 : null,
+          bottom: atTop ? null : 28,
+          child: SafeArea(top: atTop, bottom: !atTop, child: info),
+        ),
     ]);
   }
 
