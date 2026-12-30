@@ -305,7 +305,7 @@ void main() {
       expect(tester.getTopLeft(name).dy, lessThan(100));
       expect(
         tester.getCenter(name).dx,
-        greaterThan(tester.view.physicalSize.width /
+        lessThan(tester.view.physicalSize.width /
             tester.view.devicePixelRatio / 2),
       );
       expect(
