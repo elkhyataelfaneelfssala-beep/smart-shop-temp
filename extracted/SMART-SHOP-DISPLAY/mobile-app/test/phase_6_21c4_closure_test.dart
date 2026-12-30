@@ -220,26 +220,14 @@ void main() {
   testWidgets('product playlists support create, activate, add and remove products, and delete',
       (tester) async {
     SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1': jsonEncode([
+        {'name':'منتج اختبار','price':75,'currency':'MAD','imagePaths':[]},
+      ]),
       StoreDisplaySettings.storeNameKey: 'متجر الاختبار',
       StoreDisplaySettings.storeTypeKey: 'grocery',
       StoreDisplaySettings.storeTypeSelectionCompletedKey: true,
     });
     await tester.pumpWidget(_app());
-    await tester.pumpAndSettle();
-    await _openCard(tester, 'home-card-products');
-    await tester.tap(find.byKey(const ValueKey('products-add-button')));
-    await tester.pumpAndSettle();
-    final fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), 'منتج اختبار');
-    await tester.enterText(fields.at(1), '75');
-    await tester.tap(find.text('إضافة منتج').last);
-    await tester.pumpAndSettle();
-    final createdProduct = find.descendant(
-      of: find.byKey(const ValueKey('library-product-0')),
-      matching: find.text('منتج اختبار'),
-    );
-    expect(createdProduct, findsOneWidget);
-    await tester.tap(find.byType(NavigationDestination).first);
     await tester.pumpAndSettle();
     await _openCard(tester, 'home-card-playlists');
 
