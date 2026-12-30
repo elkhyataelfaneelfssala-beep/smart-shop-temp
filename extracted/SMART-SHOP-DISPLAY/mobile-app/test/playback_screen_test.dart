@@ -136,6 +136,9 @@ void main() {
           home: PlaybackScreen(
             items: [_item('fit-image', durationMs: null)],
             baseDirectory: '/unused/injected/base',
+            storeSettings: const StoreDisplaySettings(
+              displayTemplate: StoreDisplayTemplate.blurredBackground,
+            ),
           ),
         ),
       );
