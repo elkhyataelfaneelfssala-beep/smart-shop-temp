@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use, prefer_const_constructors
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -5,16 +7,16 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../lib/core/display/active_playlist_playback_loader.dart';
-import '../lib/core/display/playback_plan.dart';
-import '../lib/core/display/playback_screen.dart';
-import '../lib/core/display/store_display_settings.dart';
-import '../lib/core/identity/display_identity.dart';
-import '../lib/core/localization/app_translations.dart';
-import '../lib/core/storage/media_storage_bootstrap.dart';
-import '../lib/core/storage/storage_models.dart';
-import '../lib/main.dart';
-import 'fakes/fake_media_storage_adapter.dart';
+import 'package:smart_shop_display/core/display/active_playlist_playback_loader.dart';
+import 'package:smart_shop_display/core/display/playback_plan.dart';
+import 'package:smart_shop_display/core/display/playback_screen.dart';
+import 'package:smart_shop_display/core/display/store_display_settings.dart';
+import 'package:smart_shop_display/core/identity/display_identity.dart';
+import 'package:smart_shop_display/core/localization/app_translations.dart';
+import 'package:smart_shop_display/core/storage/media_storage_bootstrap.dart';
+import 'package:smart_shop_display/core/storage/storage_models.dart';
+import 'package:smart_shop_display/main.dart';
+import 'package:smart_shop_display/test/fakes/fake_media_storage_adapter.dart';
 
 class _Identity implements DisplayIdentityProvider {
   @override
