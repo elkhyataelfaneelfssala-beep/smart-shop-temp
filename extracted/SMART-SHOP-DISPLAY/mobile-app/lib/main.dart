@@ -2779,7 +2779,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 key: const ValueKey('display-open-products'),
                 onPressed: () => setState(() => _selectedSection = 4),
                 icon: const Icon(Icons.add),
-                label: Text(t.get('addProduct')),
+                label: Text(t.get('displayManageProducts')),
               ),
               OutlinedButton.icon(
                 key: const ValueKey('display-open-media'),
