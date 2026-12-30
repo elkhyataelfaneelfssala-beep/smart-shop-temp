@@ -64,7 +64,7 @@ void main() {
     final home_card_products = find.byKey(const ValueKey('home-card-products'));
     await tester.ensureVisible(home_card_products);
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: home_card_products, matching: find.byType(InkWell)));
+    await tester.tap(home_card_products);
     await tester.pumpAndSettle();
     expect(find.text('لا توجد منتجات بعد. أضف أول منتج للبدء.'), findsOneWidget);
     expect(find.text('محتوى العرض'), findsNothing);
@@ -74,7 +74,7 @@ void main() {
     final home_card_templates = find.byKey(const ValueKey('home-card-templates'));
     await tester.ensureVisible(home_card_templates);
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: home_card_templates, matching: find.byType(InkWell)));
+    await tester.tap(home_card_templates);
     await tester.pumpAndSettle();
     expect(find.text('قوالب العرض'), findsWidgets);
     expect(find.text('تغيير القالب من الإعدادات'), findsOneWidget);
@@ -85,7 +85,7 @@ void main() {
     final home_card_media = find.byKey(const ValueKey('home-card-media'));
     await tester.ensureVisible(home_card_media);
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: home_card_media, matching: find.byType(InkWell)));
+    await tester.tap(home_card_media);
     await tester.pumpAndSettle();
     expect(find.text('الفيديوهات والوسائط'), findsWidgets);
     expect(find.text('لا توجد وسائط بعد. أضف الصور من المعرض للبدء.'), findsOneWidget);
@@ -96,7 +96,7 @@ void main() {
     final home_card_playlists = find.byKey(const ValueKey('home-card-playlists'));
     await tester.ensureVisible(home_card_playlists);
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: home_card_playlists, matching: find.byType(InkWell)));
+    await tester.tap(home_card_playlists);
     await tester.pumpAndSettle();
     expect(find.text('قوائم العرض'), findsWidgets);
     expect(find.text('لا توجد قوائم بعد. أنشئ قائمة جديدة للبدء.'), findsOneWidget);
