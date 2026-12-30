@@ -103,17 +103,21 @@ void main() {
     expect(find.text('محتوى العرض'), findsNothing);
   });
 
-  testWidgets('add product action is available in the display content section',
+  testWidgets('display section links to the single product and media management sections',
       (tester) async {
     await tester.pumpWidget(buildDashboard());
     await tester.pumpAndSettle();
 
-    expect(find.byType(FloatingActionButton), findsNothing);
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
+    expect(find.text('محتوى العرض'), findsOneWidget);
     expect(find.text('إضافة منتج'), findsOneWidget);
-    expect(find.text('استيراد صور'), findsOneWidget);
-    expect(find.text('المنتجات'), findsNothing);
+    expect(find.text('الفيديوهات والوسائط'), findsOneWidget);
+
+    await tester.tap(find.text('إضافة منتج'));
+    await tester.pumpAndSettle();
+    expect(find.text('لا توجد منتجات بعد. أضف أول منتج للبدء.'), findsOneWidget);
+    expect(find.text('محتوى العرض'), findsNothing);
   });
 
   testWidgets('store name field keeps its entered value when changing sections',
