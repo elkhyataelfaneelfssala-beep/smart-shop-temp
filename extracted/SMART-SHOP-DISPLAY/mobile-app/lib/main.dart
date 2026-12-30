@@ -1318,7 +1318,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             DropdownMenuItem(value: value, child: Text(shapeLabel(value))),
           ).toList(),
           onChanged: (value) {
-            if (value != null) _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(shape: value));
+            if (value != null) save(settings.copyWith(shape: value));
           },
         ),
         SwitchListTile(
@@ -1326,7 +1326,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           contentPadding: EdgeInsets.zero,
           title: Text(language == 'fr' ? 'Afficher le bandeau' : language == 'en' ? 'Show bar' : 'إظهار الشريط'),
           value: settings.visible,
-          onChanged: (value) => _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(visible: value)),
+          onChanged: (value) => save(settings.copyWith(visible: value)),
         ),
         ExpansionTile(
           key: PageStorageKey(isPrice ? 'price-bar-advanced' : 'name-bar-advanced'),
@@ -1338,7 +1338,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               subtitle: Slider(
                 value: settings.opacity.clamp(0.2, 1.0).toDouble(),
                 min: 0.2, max: 1.0, divisions: 8,
-                onChanged: (value) => _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(opacity: value)),
+                onChanged: (value) => save(settings.copyWith(opacity: value)),
               ),
             ),
             DropdownButtonFormField<String>(
@@ -1346,14 +1346,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
               decoration: InputDecoration(labelText: language == 'fr' ? 'Couleur du texte' : language == 'en' ? 'Text color' : 'لون النص'),
               items: colors.map((value) => DropdownMenuItem(value: value, child: Text(colorLabel(value)))).toList(),
               onChanged: (value) {
-                if (value != null) _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(textColor: value));
+                if (value != null) save(settings.copyWith(textColor: value));
               },
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(language == 'fr' ? 'Contour' : language == 'en' ? 'Border' : 'إطار'),
               value: settings.showBorder,
-              onChanged: (value) => _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(showBorder: value)),
+              onChanged: (value) => save(settings.copyWith(showBorder: value)),
             ),
             if (settings.showBorder)
               DropdownButtonFormField<String>(
@@ -1361,20 +1361,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 decoration: InputDecoration(labelText: language == 'fr' ? 'Couleur du contour' : language == 'en' ? 'Border color' : 'لون الإطار'),
                 items: const ['red', 'yellow', 'green', 'black', 'white'].map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
                 onChanged: (value) {
-                  if (value != null) _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(borderColor: value));
+                  if (value != null) save(settings.copyWith(borderColor: value));
                 },
               ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(language == 'fr' ? 'Ombre' : language == 'en' ? 'Shadow' : 'الظل'),
               value: settings.shadowEnabled,
-              onChanged: (value) => _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(shadowEnabled: value)),
+              onChanged: (value) => save(settings.copyWith(shadowEnabled: value)),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(language == 'fr' ? 'Texte en gras' : language == 'en' ? 'Bold text' : 'خط عريض'),
               value: settings.bold,
-              onChanged: (value) => _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(bold: value)),
+              onChanged: (value) => save(settings.copyWith(bold: value)),
             ),
           ],
         ),
