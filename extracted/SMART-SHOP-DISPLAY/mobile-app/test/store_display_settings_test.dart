@@ -130,7 +130,13 @@ void main() {
       expect(find.text('ما نوع محلك؟'), findsOneWidget);
       expect(find.byType(DashboardScreen), findsNothing);
 
-      await tester.tap(find.text('ملابس').last);
+      await tester.scrollUntilVisible(
+        find.text('ملابس رجالية'),
+        160,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ملابس رجالية').last);
       await tester.pumpAndSettle();
 
       final preferences = await SharedPreferences.getInstance();
@@ -197,7 +203,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('رياضة'),
         180,
-        scrollable: find.byType(SingleChildScrollView).last,
+        scrollable: find.byType(Scrollable).last,
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('رياضة'));
