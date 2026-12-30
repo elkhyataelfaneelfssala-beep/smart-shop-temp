@@ -539,8 +539,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                     ? Colors.white
                     : const Color(0xFFFFE7A0);
 
-    Widget caption(String value, {double size = 10, bool strong = false}) =>
-        Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
+    Widget caption(String value, {double size = 10, bool strong = false, Key? key}) =>
+        Text(value, key: key, maxLines: 1, overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: TextStyle(color: strong ? foreground : muted, fontSize: size,
             height: 1.05, fontWeight: strong ? FontWeight.w700 : FontWeight.w500));
@@ -611,8 +611,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                           style: TextStyle(color: foreground, fontSize: 18,
                             height: 1.0, fontWeight: FontWeight.w900)),
                         if (settings.showGregorianDate) ...[
-                          caption(_weekdayLabel(_now), size: 9),
-                          caption(_gregorianDate(_now), size: 9, strong: true),
+                          caption(_weekdayLabel(_now), size: 9, key: const ValueKey('playback-gregorian-weekday')),
+                          caption(_gregorianDate(_now), size: 9, strong: true, key: const ValueKey('playback-gregorian-date')),
                         ],
                       ],
                     )),
@@ -642,7 +642,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                           maxLines: 1, overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
                           style: TextStyle(color: foreground, fontSize: 10, fontWeight: FontWeight.w800)),
-                        if (settings.showHijriDate) caption(_hijriDate(_now), size: 9, strong: true),
+                        if (settings.showHijriDate) caption(_hijriDate(_now), size: 9, strong: true, key: const ValueKey('playback-hijri-date')),
                       ],
                     )),
                 ],
