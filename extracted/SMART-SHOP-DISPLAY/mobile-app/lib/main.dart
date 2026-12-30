@@ -1878,6 +1878,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
             label: Text(t.get('startUnifiedDisplay'), style: const TextStyle(fontSize: 17)),
           ),
         ),
+        _sectionCard(
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.view_carousel_outlined),
+            title: Text(t.get('displayContent')),
+            subtitle: Text('${products.length}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => setState(() => _selectedSection = 1),
+          ),
+        ),
       ],
     );
   }
