@@ -2244,6 +2244,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   });
                 },
                 child: DecoratedBox(
+                  key: ValueKey(key == 'name' ? 'editor-name-selection-frame' : 'editor-price-selection-frame'),
                   decoration: BoxDecoration(
                     border: Border.all(
                       color: isSelected ? Colors.amber : Colors.transparent,
