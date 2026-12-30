@@ -90,7 +90,9 @@ class StoreDisplaySettings {
   final bool showStoreLogo;
   final String? storeType;
   final StoreDisplayTemplate displayTemplate;
-  final bool displayTemplateManuallySelected;\n  final ProductInfoBackground productInfoBackground;\n  final ProductInfoPosition productInfoPosition;
+  final bool displayTemplateManuallySelected;
+  final ProductInfoBackground productInfoBackground;
+  final ProductInfoPosition productInfoPosition;
 
   StoreDisplaySettings copyWith({
     String? storeName,
