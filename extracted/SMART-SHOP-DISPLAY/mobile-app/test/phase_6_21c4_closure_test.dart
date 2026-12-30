@@ -16,7 +16,7 @@ import 'package:smart_shop_display/core/localization/app_translations.dart';
 import 'package:smart_shop_display/core/storage/media_storage_bootstrap.dart';
 import 'package:smart_shop_display/core/storage/storage_models.dart';
 import 'package:smart_shop_display/main.dart';
-import 'package:smart_shop_display/test/fakes/fake_media_storage_adapter.dart';
+import 'fakes/fake_media_storage_adapter.dart';
 
 class _Identity implements DisplayIdentityProvider {
   @override
