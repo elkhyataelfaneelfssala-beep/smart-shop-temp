@@ -142,3 +142,67 @@ class StoreDisplaySettings {
       '${value.hour.toString().padLeft(2, '0')}:'
       '${value.minute.toString().padLeft(2, '0')}';
 }
+
+
+/// A single approved store activity type and its localized display key.
+class StoreTypeDefinition {
+  const StoreTypeDefinition({
+    required this.value,
+    required this.translationKey,
+  });
+
+  final String value;
+  final String translationKey;
+}
+
+/// The canonical 33 store types, grouped into the four approved categories.
+class StoreTypeCatalog {
+  const StoreTypeCatalog._();
+
+  static const Map<String, List<StoreTypeDefinition>> categories = {
+    'storeCategoryFood': [
+      StoreTypeDefinition(value: 'grocery', translationKey: 'storeTypeGroceryNew'),
+      StoreTypeDefinition(value: 'butcher', translationKey: 'storeTypeButcher'),
+      StoreTypeDefinition(value: 'produce', translationKey: 'storeTypeProduceNew'),
+      StoreTypeDefinition(value: 'fishmonger', translationKey: 'storeTypeFishmonger'),
+      StoreTypeDefinition(value: 'bakery', translationKey: 'storeTypeBakeryNew'),
+      StoreTypeDefinition(value: 'cafe', translationKey: 'storeTypeCafeNew'),
+      StoreTypeDefinition(value: 'restaurant', translationKey: 'storeTypeRestaurantNew'),
+      StoreTypeDefinition(value: 'juice_shop', translationKey: 'storeTypeJuiceShop'),
+      StoreTypeDefinition(value: 'spices_natural', translationKey: 'storeTypeSpicesNatural'),
+    ],
+    'storeCategoryClothing': [
+      StoreTypeDefinition(value: 'mens_clothing', translationKey: 'storeTypeMensClothing'),
+      StoreTypeDefinition(value: 'womens_clothing', translationKey: 'storeTypeWomensClothing'),
+      StoreTypeDefinition(value: 'kids_clothing', translationKey: 'storeTypeKidsClothing'),
+      StoreTypeDefinition(value: 'shoes_bags', translationKey: 'storeTypeShoesBags'),
+      StoreTypeDefinition(value: 'perfumes', translationKey: 'storeTypePerfumes'),
+      StoreTypeDefinition(value: 'jewelry_watches', translationKey: 'storeTypeJewelryWatches'),
+      StoreTypeDefinition(value: 'optical', translationKey: 'storeTypeOptical'),
+      StoreTypeDefinition(value: 'barber_men', translationKey: 'storeTypeBarberMen'),
+      StoreTypeDefinition(value: 'beauty_salon', translationKey: 'storeTypeBeautySalonWomen'),
+      StoreTypeDefinition(value: 'tailoring', translationKey: 'storeTypeTailoring'),
+    ],
+    'storeCategoryHomeTech': [
+      StoreTypeDefinition(value: 'phones_electronics', translationKey: 'storeTypePhonesElectronics'),
+      StoreTypeDefinition(value: 'phone_repair', translationKey: 'storeTypePhoneRepair'),
+      StoreTypeDefinition(value: 'furniture', translationKey: 'storeTypeFurniture'),
+      StoreTypeDefinition(value: 'decor', translationKey: 'storeTypeDecor'),
+      StoreTypeDefinition(value: 'home_goods', translationKey: 'storeTypeHomeGoods'),
+      StoreTypeDefinition(value: 'electrical_plumbing', translationKey: 'storeTypeElectricalPlumbing'),
+      StoreTypeDefinition(value: 'books_stationery', translationKey: 'storeTypeBooksStationery'),
+      StoreTypeDefinition(value: 'toys', translationKey: 'storeTypeToys'),
+    ],
+    'storeCategoryOther': [
+      StoreTypeDefinition(value: 'sports', translationKey: 'storeTypeSports'),
+      StoreTypeDefinition(value: 'pharmacy', translationKey: 'storeTypePharmacy'),
+      StoreTypeDefinition(value: 'travel_tourism', translationKey: 'storeTypeTravelTourism'),
+      StoreTypeDefinition(value: 'car_rental', translationKey: 'storeTypeCarRental'),
+      StoreTypeDefinition(value: 'real_estate', translationKey: 'storeTypeRealEstate'),
+      StoreTypeDefinition(value: 'other', translationKey: 'storeTypeOther'),
+    ],
+  };
+
+  static List<StoreTypeDefinition> get all =>
+      categories.values.expand((types) => types).toList(growable: false);
+}
