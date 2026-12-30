@@ -41,8 +41,8 @@ void main() {
     await tester.tap(find.byType(NavigationDestination).at(1));
     await tester.pumpAndSettle();
     expect(find.text('محتوى العرض'), findsOneWidget);
-    expect(find.text('استيراد صور'), findsOneWidget);
-    expect(find.text('إدارة المنتجات'), findsOneWidget);
+    expect(find.byKey(const ValueKey('display-open-products')), findsNothing);
+    expect(find.byKey(const ValueKey('display-open-media')), findsNothing);
 
     await tester.tap(find.byType(NavigationDestination).at(2));
     await tester.pumpAndSettle();
