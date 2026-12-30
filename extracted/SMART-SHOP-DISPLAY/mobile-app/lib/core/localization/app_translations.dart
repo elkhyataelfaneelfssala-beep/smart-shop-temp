@@ -405,7 +405,7 @@ class AppTranslations {
       'templatesLibraryDescription': 'Modèles disponibles pour l’affichage des produits.',
       'templateSelected': 'Modèle actuellement sélectionné',
       'templateAvailable': 'Disponible dans les paramètres',
-      'templateChangeInSettings': 'Modifier le modèle dans les paramètres'
+      'templateChangeInSettings': 'Modifier le modèle dans les paramètres',
       'mediaLibraryTitle': 'Vidéos et médias',
       'mediaLibraryDescription': 'Choisissez les images et vidéos à afficher sur l’écran.',
       'mediaAddFromGallery': 'Ajouter depuis la galerie',
@@ -423,7 +423,7 @@ class AppTranslations {
       'playlistDeleteConfirm': 'Voulez-vous supprimer cette liste ?',
       'playlistAddProductsEmpty': 'Ajoutez d’abord des produits dans la section Produits.',
       'playlistShowAllProducts': 'Afficher tous les produits',
-      'refresh': 'Actualiser'
+      'refresh': 'Actualiser',
       'navSettings': 'Paramètres',
       'productImage': 'Image du produit',
       'chooseProductImage': 'Choisir une image depuis la galerie',
@@ -615,7 +615,7 @@ class AppTranslations {
       'templatesLibraryDescription': 'Available templates for displaying your products.',
       'templateSelected': 'Currently selected template',
       'templateAvailable': 'Available in settings',
-      'templateChangeInSettings': 'Change template in settings'
+      'templateChangeInSettings': 'Change template in settings',
       'mediaLibraryTitle': 'Videos and media',
       'mediaLibraryDescription': 'Choose the photos and videos to show on the display.',
       'mediaAddFromGallery': 'Add from gallery',
@@ -633,7 +633,7 @@ class AppTranslations {
       'playlistDeleteConfirm': 'Delete this playlist?',
       'playlistAddProductsEmpty': 'Add products first in the Products section.',
       'playlistShowAllProducts': 'Show all products',
-      'refresh': 'Refresh'
+      'refresh': 'Refresh',
       'navSettings': 'Settings',
       'productImage': 'Product image',
       'chooseProductImage': 'Choose image from gallery',
