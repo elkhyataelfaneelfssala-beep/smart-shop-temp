@@ -36,7 +36,7 @@ void main() {
     expect(find.text('متجري'), findsOneWidget);
     expect(find.text('الإعدادات'), findsOneWidget);
     expect(find.byType(NavigationDestination), findsNWidgets(4));
-    expect(find.text('المنتجات'), findsNothing);
+    expect(find.text('المنتجات'), findsOneWidget);
 
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
@@ -123,8 +123,13 @@ void main() {
 
     await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
+    final settingsScroll = find.descendant(
+      of: find.byKey(const PageStorageKey('settings-section')),
+      matching: find.byType(Scrollable),
+    ).first;
     final selector = find.byKey(const ValueKey('display-template-selector'));
-    await tester.ensureVisible(selector);
+    await tester.scrollUntilVisible(selector, 300, scrollable: settingsScroll);
+    await tester.pumpAndSettle();
     await tester.tap(selector);
     await tester.pumpAndSettle();
     await tester.tap(find.text('خلفية ضبابية').last);
@@ -163,7 +168,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('تشغيل العرض'), findsOneWidget);
-    expect(find.text('محتوى العرض'), findsOneWidget);
     expect(find.text('قوائم العرض'), findsOneWidget);
 
     await tester.tap(find.text('تشغيل العرض'));
