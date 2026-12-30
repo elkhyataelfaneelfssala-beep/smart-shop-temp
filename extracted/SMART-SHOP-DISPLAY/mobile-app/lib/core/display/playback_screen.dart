@@ -659,7 +659,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     if (item.mediaType == PlaybackMediaType.image) {
       return _scaffoldWithExitControls(SizedBox.expand(
         child: StoreDisplayImage(imagePath: _fileFor(item).path, template: template,
-          imageKey: ValueKey('playlist-image-' + item.assetId)),
+          imageKey: ValueKey(_fileFor(item).path)),
       ));
     }
     final videoController = _videoController;
