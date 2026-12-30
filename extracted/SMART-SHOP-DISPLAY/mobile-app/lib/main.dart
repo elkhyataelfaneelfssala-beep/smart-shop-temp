@@ -1199,6 +1199,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     bool? showStoreLogo,
     String? storeType,
     StoreDisplayTemplate? displayTemplate,
+    ProductInfoBackground? productInfoBackground,
+    ProductInfoPosition? productInfoPosition,
   }) async {
     final updated = _storeSettings.copyWith(
       storeName: storeName,
@@ -1208,6 +1210,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       showStoreLogo: showStoreLogo,
       storeType: storeType,
       displayTemplate: displayTemplate,
+      productInfoBackground: productInfoBackground,
+      productInfoPosition: productInfoPosition,
       displayTemplateManuallySelected:
           displayTemplate == null ? null : true,
     );
@@ -1759,27 +1763,69 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final firstProduct = products.isEmpty ? null : products.first;
     final imagePath = firstProduct?.mainImagePath;
     final template = _storeSettings.displayTemplate;
+    final background = _storeSettings.productInfoBackground;
+    final position = _storeSettings.productInfoPosition;
     final priceText = firstProduct == null ? null :
       formatMoroccanPrice(firstProduct.price, Localizations.localeOf(context), unit: firstProduct.unit);
     final oldPriceText = firstProduct?.oldPrice == null ? null :
       formatMoroccanPrice(firstProduct!.oldPrice!, Localizations.localeOf(context));
-    Widget productInfo({required bool compact}) => DecoratedBox(
-      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.76),
-        borderRadius: compact ? BorderRadius.zero : BorderRadius.circular(10)),
+    final backgroundColor = switch (background) {
+      ProductInfoBackground.none => null,
+      ProductInfoBackground.translucent => Colors.black.withValues(alpha: 0.76),
+      ProductInfoBackground.red => Colors.red,
+      ProductInfoBackground.yellow => Colors.yellow,
+      ProductInfoBackground.green => Colors.green,
+      ProductInfoBackground.black => Colors.black,
+      ProductInfoBackground.white => Colors.white,
+    };
+    final textColor = background == ProductInfoBackground.yellow ||
+            background == ProductInfoBackground.white
+        ? Colors.black
+        : Colors.white;
+    Widget label(Widget child, {bool compact = false}) => DecoratedBox(
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: compact ? BorderRadius.zero : BorderRadius.circular(10),
+        boxShadow: background == ProductInfoBackground.none
+            ? const [BoxShadow(color: Colors.black54, blurRadius: 4)]
+            : null,
+      ),
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: 10, vertical: compact ? 7 : 10),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (firstProduct!.badge != null)
-            Text(t.get(_productBadgeKey(firstProduct.badge!)), style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
-          Text(firstProduct.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white, fontSize: compact ? 14 : 18, fontWeight: FontWeight.bold)),
-          if (priceText != null) Text(priceText,
-            style: TextStyle(color: Colors.white, fontSize: compact ? 13 : 16, fontWeight: FontWeight.bold)),
-          if (oldPriceText != null) Text(oldPriceText,
-            style: const TextStyle(color: Colors.white70, decoration: TextDecoration.lineThrough)),
-        ]),
+        child: child,
       ),
     );
+    Widget nameLabel({bool compact = false}) => label(Column(mainAxisSize: MainAxisSize.min, children: [
+      if (firstProduct!.badge != null)
+        Text(t.get(_productBadgeKey(firstProduct.badge!)), style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
+      Text(firstProduct.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+        style: TextStyle(color: textColor, fontSize: compact ? 14 : 18, fontWeight: FontWeight.bold,
+          shadows: background == ProductInfoBackground.none ? const [Shadow(color: Colors.black87, blurRadius: 4)] : null)),
+    ]), compact: compact);
+    Widget priceLabel({bool compact = false}) => label(Column(mainAxisSize: MainAxisSize.min, children: [
+      if (priceText != null) Text(priceText,
+        style: TextStyle(color: textColor, fontSize: compact ? 13 : 16, fontWeight: FontWeight.bold,
+          shadows: background == ProductInfoBackground.none ? const [Shadow(color: Colors.black87, blurRadius: 4)] : null)),
+      if (oldPriceText != null) Text(oldPriceText,
+        style: TextStyle(color: textColor.withValues(alpha: 0.75), decoration: TextDecoration.lineThrough)),
+    ]), compact: compact);
+    Widget productInfo({required bool compact}) {
+      final together = position == ProductInfoPosition.togetherTop ||
+          position == ProductInfoPosition.togetherBottom;
+      if (together) {
+        return label(Column(mainAxisSize: MainAxisSize.min, children: [
+          nameLabel(compact: compact),
+          const SizedBox(height: 3),
+          priceLabel(compact: compact),
+        ]), compact: compact);
+      }
+      final children = position == ProductInfoPosition.nameTopPriceBottom
+          ? [nameLabel(compact: compact), priceLabel(compact: compact)]
+          : [priceLabel(compact: compact), nameLabel(compact: compact)];
+      return Column(mainAxisSize: MainAxisSize.min, children: children);
+    }
+    final atTop = position == ProductInfoPosition.togetherTop ||
+        position == ProductInfoPosition.nameTopPriceBottom;
     return _sectionCard(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(t.get('displayPreview'), style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 12),
@@ -1805,11 +1851,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (firstProduct == null)
             Center(child: Text(t.get('previewAddFirstProduct'), textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)))
-          else if (template == StoreDisplayTemplate.infoBar)
-            Align(alignment: Alignment.bottomCenter, child: productInfo(compact: true))
           else
-            Align(alignment: Alignment.bottomCenter, child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 48, 8, 8), child: productInfo(compact: false))),
+            Align(
+              alignment: atTop ? Alignment.topCenter : Alignment.bottomCenter,
+              child: SafeArea(
+                top: atTop,
+                bottom: !atTop,
+                child: productInfo(compact: template == StoreDisplayTemplate.infoBar),
+              ),
+            ),
         ]),
       ),
     ]));
@@ -2014,6 +2064,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ).toList(),
           onChanged: (value) {
             if (value != null) _saveStoreSettings(displayTemplate: value);
+          },
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<ProductInfoBackground>(
+          key: const ValueKey('product-info-background-selector'),
+          value: _storeSettings.productInfoBackground,
+          decoration: const InputDecoration(labelText: 'خلفية شريط المنتج'),
+          items: ProductInfoBackground.values.map((value) {
+            final language = Localizations.localeOf(context).languageCode;
+            final label = switch (value) {
+              ProductInfoBackground.none => language == 'fr' ? 'Sans fond' : language == 'en' ? 'No background' : 'بدون خلفية',
+              ProductInfoBackground.translucent => language == 'fr' ? 'Translucide' : language == 'en' ? 'Translucent' : 'نصف شفاف',
+              ProductInfoBackground.red => language == 'fr' ? 'Rouge' : language == 'en' ? 'Red' : 'أحمر',
+              ProductInfoBackground.yellow => language == 'fr' ? 'Jaune' : language == 'en' ? 'Yellow' : 'أصفر',
+              ProductInfoBackground.green => language == 'fr' ? 'Vert' : language == 'en' ? 'Green' : 'أخضر',
+              ProductInfoBackground.black => language == 'fr' ? 'Noir' : language == 'en' ? 'Black' : 'أسود',
+              ProductInfoBackground.white => language == 'fr' ? 'Blanc' : language == 'en' ? 'White' : 'أبيض',
+            };
+            return DropdownMenuItem(value: value, child: Text(label));
+          }).toList(),
+          onChanged: (value) {
+            if (value != null) _saveStoreSettings(productInfoBackground: value);
+          },
+        ),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<ProductInfoPosition>(
+          key: const ValueKey('product-info-position-selector'),
+          value: _storeSettings.productInfoPosition,
+          decoration: const InputDecoration(labelText: 'موضع اسم المنتج والثمن'),
+          items: ProductInfoPosition.values.map((value) {
+            final language = Localizations.localeOf(context).languageCode;
+            final label = switch (value) {
+              ProductInfoPosition.togetherTop => language == 'fr' ? 'Ensemble en haut' : language == 'en' ? 'Together at top' : 'معًا في الأعلى',
+              ProductInfoPosition.togetherBottom => language == 'fr' ? 'Ensemble en bas' : language == 'en' ? 'Together at bottom' : 'معًا في الأسفل',
+              ProductInfoPosition.nameTopPriceBottom => language == 'fr' ? 'Nom en haut, prix en bas' : language == 'en' ? 'Name top, price bottom' : 'الاسم أعلى والثمن أسفل',
+              ProductInfoPosition.priceTopNameBottom => language == 'fr' ? 'Prix en haut, nom en bas' : language == 'en' ? 'Price top, name bottom' : 'الثمن أعلى والاسم أسفل',
+            };
+            return DropdownMenuItem(value: value, child: Text(label));
+          }).toList(),
+          onChanged: (value) {
+            if (value != null) _saveStoreSettings(productInfoPosition: value);
           },
         ),
         const SizedBox(height: 8),
