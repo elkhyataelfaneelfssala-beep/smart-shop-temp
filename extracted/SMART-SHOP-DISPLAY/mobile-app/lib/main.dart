@@ -2771,27 +2771,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: [
           Text(t.get('displayContent'), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                key: const ValueKey('display-open-products'),
-                onPressed: () => setState(() => _selectedSection = 4),
-                icon: const Icon(Icons.add),
-                label: Text(t.get('displayManageProducts')),
-              ),
-              OutlinedButton.icon(
-                key: const ValueKey('display-open-media'),
-                onPressed: () {
-                  setState(() => _selectedSection = 6);
-                  unawaited(_loadMediaLibrary());
-                },
-                icon: const Icon(Icons.photo_library_outlined),
-                label: Text(t.get('importDisplayImages')),
-              ),
-            ],
-          ),
           const SizedBox(height: 12),
           if (products.isNotEmpty)
             ...products.asMap().entries.map((entry) => Card(
@@ -2831,27 +2810,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             products.isEmpty && !_hasActivePlaylist
                 ? t.get('displayAddProductOrImport')
                 : t.get('unifiedDisplayDescription'),
-          ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                key: const ValueKey('display-open-products'),
-                onPressed: () => setState(() => _selectedSection = 4),
-                icon: const Icon(Icons.inventory_2_outlined),
-                label: Text(t.get('addProduct')),
-              ),
-              OutlinedButton.icon(
-                key: const ValueKey('display-open-media'),
-                onPressed: () {
-                  setState(() => _selectedSection = 6);
-                  unawaited(_loadMediaLibrary());
-                },
-                icon: const Icon(Icons.video_library_outlined),
-                label: Text(t.get('mediaLibraryTitle')),
-              ),
-            ],
           ),
           const SizedBox(height: 12),
           const SizedBox(height: 16),
