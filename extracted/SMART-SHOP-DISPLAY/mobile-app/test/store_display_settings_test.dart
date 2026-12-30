@@ -193,7 +193,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButtonFormField<String>));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('رياضة').last);
+      final sportsOption = find.text('رياضة').last;
+      final dropdownScroll = find.byType(Scrollable).last;
+      await tester.scrollUntilVisible(
+        sportsOption,
+        150,
+        scrollable: dropdownScroll,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(sportsOption);
       await tester.pumpAndSettle();
 
       final preferences = await SharedPreferences.getInstance();
