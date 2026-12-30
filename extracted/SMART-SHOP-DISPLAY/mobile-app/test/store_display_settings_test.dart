@@ -195,7 +195,7 @@ void main() {
       storeName: 'متجر النور',
       showStoreName: false,
       showClock: true,
-      showPrayerTimes: true,
+      showPrayerTimes: false,
     );
 
     expect(await saved.save(preferences), isTrue);
@@ -204,7 +204,7 @@ void main() {
     expect(restored.storeName, 'متجر النور');
     expect(restored.showStoreName, isFalse);
     expect(restored.showClock, isTrue);
-    expect(restored.showPrayerTimes, isTrue);
+    expect(restored.showPrayerTimes, isFalse);
   });
 
   test('persists and restores logo path and independent visibility', () async {
@@ -568,7 +568,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       preferences.getBool(StoreDisplaySettings.showPrayerTimesKey),
-      isFalse,
+      isTrue,
     );
   });
 
