@@ -1,5 +1,40 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum ProductInfoBackground {
+  none('none'),
+  translucent('translucent'),
+  red('red'),
+  yellow('yellow'),
+  green('green'),
+  black('black'),
+  white('white');
+
+  const ProductInfoBackground(this.storageValue);
+  final String storageValue;
+
+  static ProductInfoBackground fromStorage(String? value) =>
+      ProductInfoBackground.values.firstWhere(
+        (item) => item.storageValue == value,
+        orElse: () => ProductInfoBackground.translucent,
+      );
+}
+
+enum ProductInfoPosition {
+  togetherTop('together_top'),
+  togetherBottom('together_bottom'),
+  nameTopPriceBottom('name_top_price_bottom'),
+  priceTopNameBottom('price_top_name_bottom');
+
+  const ProductInfoPosition(this.storageValue);
+  final String storageValue;
+
+  static ProductInfoPosition fromStorage(String? value) =>
+      ProductInfoPosition.values.firstWhere(
+        (item) => item.storageValue == value,
+        orElse: () => ProductInfoPosition.togetherBottom,
+      );
+}
+
 enum StoreDisplayTemplate {
   fullScreen('full_screen'),
   blurredBackground('blurred_background'),
@@ -49,7 +84,7 @@ class StoreDisplaySettings {
   final bool showStoreLogo;
   final String? storeType;
   final StoreDisplayTemplate displayTemplate;
-  final bool displayTemplateManuallySelected;
+  final bool displayTemplateManuallySelected;\n  final ProductInfoBackground productInfoBackground;\n  final ProductInfoPosition productInfoPosition;
 
   StoreDisplaySettings copyWith({
     String? storeName,
