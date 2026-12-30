@@ -26,6 +26,7 @@ class StoreDisplaySettings {
     this.showStoreLogo = true,
     this.storeType,
     this.displayTemplate = StoreDisplayTemplate.fullScreen,
+    this.displayTemplateManuallySelected = false,
   });
 
   static const storeNameKey = 'smart_shop_display_store_name_v1';
@@ -37,6 +38,8 @@ class StoreDisplaySettings {
   static const storeTypeKey = 'smart_shop_display_store_type_v1';
   static const storeTypeSelectionCompletedKey = 'smart_shop_display_store_type_selection_completed_v1';
   static const displayTemplateKey = 'smart_shop_display_template_v1';
+  static const displayTemplateManualSelectionKey =
+      'smart_shop_display_template_manual_selection_v1';
 
   final String storeName;
   final bool showStoreName;
@@ -46,6 +49,7 @@ class StoreDisplaySettings {
   final bool showStoreLogo;
   final String? storeType;
   final StoreDisplayTemplate displayTemplate;
+  final bool displayTemplateManuallySelected;
 
   StoreDisplaySettings copyWith({
     String? storeName,
@@ -58,6 +62,7 @@ class StoreDisplaySettings {
     String? storeType,
     bool clearStoreType = false,
     StoreDisplayTemplate? displayTemplate,
+    bool? displayTemplateManuallySelected,
   }) =>
       StoreDisplaySettings(
         storeName: storeName ?? this.storeName,
@@ -68,6 +73,8 @@ class StoreDisplaySettings {
         showStoreLogo: showStoreLogo ?? this.showStoreLogo,
         storeType: clearStoreType ? null : storeType ?? this.storeType,
         displayTemplate: displayTemplate ?? this.displayTemplate,
+        displayTemplateManuallySelected:
+            displayTemplateManuallySelected ?? this.displayTemplateManuallySelected,
       );
 
   static Future<StoreDisplaySettings> load(
@@ -82,6 +89,8 @@ class StoreDisplaySettings {
       showStoreLogo: preferences.getBool(showStoreLogoKey) ?? true,
       storeType: _normalizeStoreType(preferences.getString(storeTypeKey)),
       displayTemplate: StoreDisplayTemplate.fromStorage(preferences.getString(displayTemplateKey)),
+      displayTemplateManuallySelected:
+          preferences.getBool(displayTemplateManualSelectionKey) ?? false,
     );
   }
 
@@ -127,6 +136,10 @@ class StoreDisplaySettings {
         ? await preferences.setBool(storeTypeSelectionCompletedKey, false)
         : await preferences.setBool(storeTypeSelectionCompletedKey, true);
     final displayTemplateSaved = await preferences.setString(displayTemplateKey, displayTemplate.storageValue);
+    final displayTemplateManualSelectionSaved = await preferences.setBool(
+      displayTemplateManualSelectionKey,
+      displayTemplateManuallySelected,
+    );
     return nameSaved &&
         nameVisibilitySaved &&
         clockVisibilitySaved &&
@@ -135,7 +148,38 @@ class StoreDisplaySettings {
         logoVisibilitySaved &&
         storeTypeSaved &&
         storeTypeCompletionSaved &&
-        displayTemplateSaved;
+        displayTemplateSaved &&
+        displayTemplateManualSelectionSaved;
+  }
+
+  /// Returns the approved automatic display template for a canonical store type.
+  static StoreDisplayTemplate? templateForStoreType(String? storeType) =>
+      switch (storeType) {
+        'grocery' || 'butcher' || 'produce' || 'fishmonger' || 'bakery' ||
+        'spices_natural' || 'pharmacy' || 'electrical_plumbing' ||
+        'phone_repair' || 'travel_tourism' || 'car_rental' ||
+        'real_estate' || 'other' => StoreDisplayTemplate.infoBar,
+        'cafe' || 'restaurant' || 'juice_shop' || 'barber_men' ||
+        'beauty_salon' || 'tailoring' => StoreDisplayTemplate.fullScreen,
+        'mens_clothing' || 'womens_clothing' || 'kids_clothing' ||
+        'shoes_bags' || 'perfumes' || 'jewelry_watches' || 'optical' ||
+        'phones_electronics' || 'furniture' || 'decor' || 'home_goods' ||
+        'books_stationery' || 'toys' || 'sports' =>
+          StoreDisplayTemplate.blurredBackground,
+        _ => null,
+      };
+
+  /// Applies the type default only until the owner explicitly chooses a template.
+  static Future<bool> applyTemplateForStoreType(
+    SharedPreferences preferences,
+    String storeType,
+  ) async {
+    if (preferences.getBool(displayTemplateManualSelectionKey) ?? false) {
+      return true;
+    }
+    final template = templateForStoreType(storeType);
+    if (template == null) return true;
+    return preferences.setString(displayTemplateKey, template.storageValue);
   }
 
   static String formatClock(DateTime value) =>
