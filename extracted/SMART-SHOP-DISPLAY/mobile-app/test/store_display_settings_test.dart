@@ -531,7 +531,7 @@ void main() {
       matching: find.byType(SwitchListTile),
     );
     await tester.scrollUntilVisible(
-      find.text('إظهار الساعة'),
+      find.text('إظهار الساعة والتاريخ الميلادي'),
       300,
       scrollable: displayScrollable,
     );
@@ -559,7 +559,7 @@ void main() {
       matching: find.byType(SwitchListTile),
     );
     await tester.scrollUntilVisible(
-      find.text('إظهار أوقات الصلاة'),
+      find.text('إظهار الصلاة والتاريخ الهجري'),
       300,
       scrollable: displayScrollable,
     );
