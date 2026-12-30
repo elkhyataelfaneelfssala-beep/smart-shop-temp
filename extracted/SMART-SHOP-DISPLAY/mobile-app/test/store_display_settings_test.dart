@@ -51,6 +51,92 @@ void main() {
     );
   });
 
+  test('automatic template mapping selects the approved template for each group', () {
+    expect(
+      StoreDisplaySettings.templateForStoreType('grocery'),
+      StoreDisplayTemplate.infoBar,
+    );
+    expect(
+      StoreDisplaySettings.templateForStoreType('cafe'),
+      StoreDisplayTemplate.fullScreen,
+    );
+    expect(
+      StoreDisplaySettings.templateForStoreType('mens_clothing'),
+      StoreDisplayTemplate.blurredBackground,
+    );
+  });
+
+  test('changing store type updates the template before a manual choice', () async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(
+      StoreDisplaySettings.displayTemplateKey,
+      StoreDisplayTemplate.fullScreen.storageValue,
+    );
+
+    expect(
+      await StoreDisplaySettings.applyTemplateForStoreType(preferences, 'grocery'),
+      isTrue,
+    );
+    expect(
+      preferences.getString(StoreDisplaySettings.displayTemplateKey),
+      StoreDisplayTemplate.infoBar.storageValue,
+    );
+
+    expect(
+      await StoreDisplaySettings.applyTemplateForStoreType(preferences, 'cafe'),
+      isTrue,
+    );
+    expect(
+      preferences.getString(StoreDisplaySettings.displayTemplateKey),
+      StoreDisplayTemplate.fullScreen.storageValue,
+    );
+  });
+
+  test('manual template choice prevents later store type changes from replacing it', () async {
+    final preferences = await SharedPreferences.getInstance();
+    const manuallySelected = StoreDisplaySettings(
+      displayTemplate: StoreDisplayTemplate.blurredBackground,
+      displayTemplateManuallySelected: true,
+    );
+    expect(await manuallySelected.save(preferences), isTrue);
+
+    expect(
+      await StoreDisplaySettings.applyTemplateForStoreType(preferences, 'grocery'),
+      isTrue,
+    );
+    expect(
+      preferences.getString(StoreDisplaySettings.displayTemplateKey),
+      StoreDisplayTemplate.blurredBackground.storageValue,
+    );
+    expect(
+      preferences.getBool(StoreDisplaySettings.displayTemplateManualSelectionKey),
+      isTrue,
+    );
+  });
+
+  testWidgets('opening the app preserves an existing saved template without a type change',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      StoreDisplaySettings.storeTypeKey: 'grocery',
+      StoreDisplaySettings.storeTypeSelectionCompletedKey: true,
+      StoreDisplaySettings.displayTemplateKey:
+          StoreDisplayTemplate.blurredBackground.storageValue,
+    });
+
+    await tester.pumpWidget(const SmartShopDisplayApp());
+    await tester.pumpAndSettle();
+
+    final preferences = await SharedPreferences.getInstance();
+    expect(
+      preferences.getString(StoreDisplaySettings.displayTemplateKey),
+      StoreDisplayTemplate.blurredBackground.storageValue,
+    );
+    expect(
+      (await StoreDisplaySettings.load(preferences)).displayTemplate,
+      StoreDisplayTemplate.blurredBackground,
+    );
+  });
+
   test('persists and restores store name and independent visibility settings',
       () async {
     final preferences = await SharedPreferences.getInstance();
