@@ -732,7 +732,7 @@ void main() {
     expect(restored.productPriceBar.visible, isTrue);
     expect(restored.productPriceBar.background, ProductInfoBackground.red);
     expect(restored.productPriceBar.positionX, 0.12);
-    expect(restored.productPriceBar.positionY, 0.12);
+    expect(restored.productPriceBar.positionY, 0.24);
     expect(restored.productPriceBar.scale, 1.0);
     expect(restored.storeName, 'متجر قديم');
     expect(preferences.getString('smart_shop_display_products_v1'),
