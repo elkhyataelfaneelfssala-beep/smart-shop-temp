@@ -50,6 +50,94 @@ enum StoreDisplayTemplate {
       );
 }
 
+
+enum ProductInfoBarShape {
+  rounded('rounded'), softCorners('soft_corners'), square('square'),
+  fullWidth('full_width'), discountStar('discount_star');
+  const ProductInfoBarShape(this.storageValue);
+  final String storageValue;
+  static ProductInfoBarShape fromStorage(String? value) =>
+      ProductInfoBarShape.values.firstWhere((item) => item.storageValue == value,
+        orElse: () => ProductInfoBarShape.rounded);
+}
+
+/// Independent, locally persisted settings for one product-information bar.
+class ProductInfoBarSettings {
+  const ProductInfoBarSettings({
+    this.background = ProductInfoBackground.translucent,
+    this.shape = ProductInfoBarShape.rounded, this.visible = true,
+    this.opacity = 0.65, this.textColor = 'auto', this.showBorder = false,
+    this.borderColor = 'white', this.shadowEnabled = true, this.bold = false,
+    this.positionX = 0.5, this.positionY = 0.5, this.scale = 1.0,
+  });
+  final ProductInfoBackground background;
+  final ProductInfoBarShape shape;
+  final bool visible;
+  final double opacity;
+  final String textColor;
+  final bool showBorder;
+  final String borderColor;
+  final bool shadowEnabled;
+  final bool bold;
+  /// Normalized center coordinates, independent of display pixel dimensions.
+  final double positionX;
+  final double positionY;
+  final double scale;
+
+  ProductInfoBarSettings copyWith({
+    ProductInfoBackground? background, ProductInfoBarShape? shape,
+    bool? visible, double? opacity, String? textColor, bool? showBorder,
+    String? borderColor, bool? shadowEnabled, bool? bold,
+    double? positionX, double? positionY, double? scale,
+  }) => ProductInfoBarSettings(
+    background: background ?? this.background, shape: shape ?? this.shape,
+    visible: visible ?? this.visible,
+    opacity: opacity == null ? this.opacity : opacity.clamp(0.2, 1.0).toDouble(),
+    textColor: textColor ?? this.textColor, showBorder: showBorder ?? this.showBorder,
+    borderColor: borderColor ?? this.borderColor,
+    shadowEnabled: shadowEnabled ?? this.shadowEnabled, bold: bold ?? this.bold,
+    positionX: positionX == null ? this.positionX : positionX.clamp(0.0, 1.0).toDouble(),
+    positionY: positionY == null ? this.positionY : positionY.clamp(0.0, 1.0).toDouble(),
+    scale: scale == null ? this.scale : scale.clamp(0.7, 1.6).toDouble(),
+  );
+
+  static ProductInfoBarSettings load(SharedPreferences p, String prefix, {
+    required ProductInfoBackground defaultBackground,
+    required double defaultX, required double defaultY,
+  }) => ProductInfoBarSettings(
+    background: ProductInfoBackground.fromStorage(p.getString('${prefix}_background') ?? defaultBackground.storageValue),
+    shape: ProductInfoBarShape.fromStorage(p.getString('${prefix}_shape')),
+    visible: p.getBool('${prefix}_visible') ?? true,
+    opacity: (p.getDouble('${prefix}_opacity') ?? 0.65).clamp(0.2, 1.0).toDouble(),
+    textColor: p.getString('${prefix}_text_color') ?? 'auto',
+    showBorder: p.getBool('${prefix}_show_border') ?? false,
+    borderColor: p.getString('${prefix}_border_color') ?? 'white',
+    shadowEnabled: p.getBool('${prefix}_shadow') ?? true,
+    bold: p.getBool('${prefix}_bold') ?? false,
+    positionX: (p.getDouble('${prefix}_position_x') ?? defaultX).clamp(0.0, 1.0).toDouble(),
+    positionY: (p.getDouble('${prefix}_position_y') ?? defaultY).clamp(0.0, 1.0).toDouble(),
+    scale: (p.getDouble('${prefix}_scale') ?? 1.0).clamp(0.7, 1.6).toDouble(),
+  );
+
+  Future<bool> save(SharedPreferences p, String prefix) async {
+    final results = await Future.wait([
+      p.setString('${prefix}_background', background.storageValue),
+      p.setString('${prefix}_shape', shape.storageValue),
+      p.setBool('${prefix}_visible', visible),
+      p.setDouble('${prefix}_opacity', opacity.clamp(0.2, 1.0).toDouble()),
+      p.setString('${prefix}_text_color', textColor),
+      p.setBool('${prefix}_show_border', showBorder),
+      p.setString('${prefix}_border_color', borderColor),
+      p.setBool('${prefix}_shadow', shadowEnabled),
+      p.setBool('${prefix}_bold', bold),
+      p.setDouble('${prefix}_position_x', positionX.clamp(0.0, 1.0).toDouble()),
+      p.setDouble('${prefix}_position_y', positionY.clamp(0.0, 1.0).toDouble()),
+      p.setDouble('${prefix}_scale', scale.clamp(0.7, 1.6).toDouble()),
+    ]);
+    return results.every((v) => v);
+  }
+}
+
 /// Local-only store overlay preferences shared by the dashboard and playback.
 class StoreDisplaySettings {
   const StoreDisplaySettings({
@@ -64,7 +152,9 @@ class StoreDisplaySettings {
     this.displayTemplateManuallySelected = false,
     this.productInfoBackground = ProductInfoBackground.translucent,
     this.productInfoPosition = ProductInfoPosition.togetherBottom,
-  });
+    this.productNameBar = const ProductInfoBarSettings(background: ProductInfoBackground.translucent, positionX: 0.5, positionY: 0.88),
+    this.productPriceBar = const ProductInfoBarSettings(background: ProductInfoBackground.red, positionX: 0.12, positionY: 0.12),
+  );
 
   static const storeNameKey = 'smart_shop_display_store_name_v1';
   static const showStoreNameKey = 'smart_shop_display_show_store_name_v1';
@@ -81,6 +171,8 @@ class StoreDisplaySettings {
       'smart_shop_display_product_info_background_v1';
   static const productInfoPositionKey =
       'smart_shop_display_product_info_position_v1';
+  static const productNameBarPrefix = 'smart_shop_display_product_name_bar_v1';
+  static const productPriceBarPrefix = 'smart_shop_display_product_price_bar_v1';
 
   final String storeName;
   final bool showStoreName;
@@ -93,6 +185,8 @@ class StoreDisplaySettings {
   final bool displayTemplateManuallySelected;
   final ProductInfoBackground productInfoBackground;
   final ProductInfoPosition productInfoPosition;
+  final ProductInfoBarSettings productNameBar;
+  final ProductInfoBarSettings productPriceBar;
 
   StoreDisplaySettings copyWith({
     String? storeName,
@@ -108,6 +202,8 @@ class StoreDisplaySettings {
     bool? displayTemplateManuallySelected,
     ProductInfoBackground? productInfoBackground,
     ProductInfoPosition? productInfoPosition,
+    ProductInfoBarSettings? productNameBar,
+    ProductInfoBarSettings? productPriceBar,
   }) =>
       StoreDisplaySettings(
         storeName: storeName ?? this.storeName,
@@ -123,6 +219,8 @@ class StoreDisplaySettings {
         productInfoBackground:
             productInfoBackground ?? this.productInfoBackground,
         productInfoPosition: productInfoPosition ?? this.productInfoPosition,
+        productNameBar: productNameBar ?? this.productNameBar,
+        productPriceBar: productPriceBar ?? this.productPriceBar,
       );
 
   static Future<StoreDisplaySettings> load(
@@ -145,6 +243,8 @@ class StoreDisplaySettings {
       productInfoPosition: ProductInfoPosition.fromStorage(
         preferences.getString(productInfoPositionKey),
       ),
+      productNameBar: ProductInfoBarSettings.load(preferences, productNameBarPrefix, defaultBackground: ProductInfoBackground.translucent, defaultX: 0.5, defaultY: 0.88),
+      productPriceBar: ProductInfoBarSettings.load(preferences, productPriceBarPrefix, defaultBackground: ProductInfoBackground.red, defaultX: 0.12, defaultY: 0.12),
     );
   }
 
@@ -202,6 +302,8 @@ class StoreDisplaySettings {
       productInfoPositionKey,
       productInfoPosition.storageValue,
     );
+    final productNameBarSaved = await productNameBar.save(preferences, productNameBarPrefix);
+    final productPriceBarSaved = await productPriceBar.save(preferences, productPriceBarPrefix);
     return nameSaved &&
         nameVisibilitySaved &&
         clockVisibilitySaved &&
@@ -213,7 +315,9 @@ class StoreDisplaySettings {
         displayTemplateSaved &&
         displayTemplateManualSelectionSaved &&
         productInfoBackgroundSaved &&
-        productInfoPositionSaved;
+        productInfoPositionSaved &&
+        productNameBarSaved &&
+        productPriceBarSaved;
   }
 
   /// Returns the approved automatic display template for a canonical store type.
