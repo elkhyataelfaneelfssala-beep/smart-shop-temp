@@ -431,14 +431,6 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     Navigator.pop(context);
   }
 
-  String _weatherDescriptionKey(String code) {
-    if (code.contains('thunder')) return 'weatherThunder';
-    if (code.contains('snow') || code.contains('sleet')) return 'weatherSnow';
-    if (code.contains('rain') || code.contains('drizzle')) return 'weatherRain';
-    if (code.contains('fog')) return 'weatherFog';
-    if (code.contains('cloud')) return 'weatherCloudy';
-    return 'weatherClear';
-  }
 
   String _prayerTranslationKey(MoroccanPrayer prayer) => switch (prayer) {
         MoroccanPrayer.fajr => 'prayerFajr',
