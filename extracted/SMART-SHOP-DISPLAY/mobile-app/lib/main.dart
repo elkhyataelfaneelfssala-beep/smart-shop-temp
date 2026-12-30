@@ -764,11 +764,15 @@ class _SmartShopDisplayAppState extends State<SmartShopDisplayApp> {
         StoreDisplaySettings.storeTypeKey,
         type,
       );
+      final templateSaved = await StoreDisplaySettings.applyTemplateForStoreType(
+        preferences,
+        type,
+      );
       final savedCompletion = await preferences.setBool(
         StoreDisplaySettings.storeTypeSelectionCompletedKey,
         true,
       );
-      if (!savedType || !savedCompletion) {
+      if (!savedType || !savedCompletion || !templateSaved) {
         throw StateError('Store type preference save failed');
       }
       if (mounted) setState(() => _needsStoreTypeSelection = false);
@@ -1160,16 +1164,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
         StoreDisplaySettings.storeTypeKey,
         type,
       );
+      final templateSaved = await StoreDisplaySettings.applyTemplateForStoreType(
+        preferences,
+        type,
+      );
       final savedCompletion = await preferences.setBool(
         StoreDisplaySettings.storeTypeSelectionCompletedKey,
         true,
       );
-      if (!savedType || !savedCompletion) {
+      if (!savedType || !savedCompletion || !templateSaved) {
         throw StateError('Store type preference save failed');
       }
       if (!mounted) throw StateError('Settings screen is no longer available');
+      final updatedSettings = await StoreDisplaySettings.load(preferences);
       setState(() {
-        _storeSettings = _storeSettings.copyWith(storeType: type);
+        _storeSettings = updatedSettings;
       });
       Navigator.of(context).pop();
     } catch (_) {
@@ -1199,6 +1208,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       showStoreLogo: showStoreLogo,
       storeType: storeType,
       displayTemplate: displayTemplate,
+      displayTemplateManuallySelected:
+          displayTemplate == null ? null : true,
     );
     try {
       final preferences = await SharedPreferences.getInstance();
