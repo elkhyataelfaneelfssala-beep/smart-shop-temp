@@ -1055,7 +1055,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   WeatherSnapshot? _weatherSnapshot;
   bool _weatherEnabled = true;
   bool _weatherLoading = false;
-  bool _weatherRefreshFailed = false;
 
   @override
   void dispose() {
@@ -1089,9 +1088,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() => _weatherLoading = true);
       final result = await repository.initialize();
       if (!mounted) return;
-      setState(() { _weatherSnapshot = result ?? repository.cached; _weatherRefreshFailed = result == null; });
+      setState(() => _weatherSnapshot = result ?? repository.cached);
     } catch (_) {
-      if (mounted) setState(() => _weatherRefreshFailed = true);
     } finally {
       if (mounted) setState(() => _weatherLoading = false);
     }
@@ -1118,10 +1116,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (city != null) await repository.selectCity(city);
       final snapshot = await repository.refresh(city);
       if (!mounted) return;
-      setState(() { _weatherSnapshot = snapshot; _weatherRefreshFailed = false; });
+      setState(() => _weatherSnapshot = snapshot);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _weatherRefreshFailed = true);
       _showStoreSettingsMessage(AppTranslations.of(context).get('weatherOffline'));
     } finally {
       if (mounted) setState(() => _weatherLoading = false);
