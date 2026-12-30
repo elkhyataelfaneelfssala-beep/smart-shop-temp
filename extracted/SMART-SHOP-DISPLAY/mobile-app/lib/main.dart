@@ -1938,7 +1938,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         }
       }
 
-      if (!hasProducts && playlistItems.isEmpty) {
+      if (displayProducts.isEmpty && playlistItems.isEmpty) {
         _showPlaybackMessage(
           AppTranslations.of(context).get('displayNothingToPlay'),
         );
