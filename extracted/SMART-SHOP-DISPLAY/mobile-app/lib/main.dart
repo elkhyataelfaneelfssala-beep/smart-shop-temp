@@ -1231,10 +1231,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() => _isImportingImages = true);
     try {
       final identity = await _identityProvider.loadIdentity();
-      final importer = LocalImageImportService(storeMediaStream: bootstrap.service.storeMediaStream);
-      final imported = await importer.importImages(ownerId: identity.ownerId);
+      final activated = await _importAndActivateImages(
+        ownerId: identity.ownerId,
+        screenId: identity.screenId,
+      );
+      await _refreshActivePlaylistAvailability();
       await _loadMediaLibrary();
-      if (mounted) _showImportMessage(imported.isEmpty
+      if (mounted) _showImportMessage(activated == null
           ? AppTranslations.of(context).get('importCancelled')
           : AppTranslations.of(context).get('importSuccess'));
     } catch (_) {
@@ -1752,6 +1755,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   void _showImportMessage(String message) {
     _showProductMessage(message);
+  }
+
+  Future<MediaActivatedPlaylist?> _importAndActivateImages({
+    required String ownerId,
+    required String screenId,
+  }) {
+    final injectedImporter = widget.importAndActivateImages;
+    if (injectedImporter != null) {
+      return injectedImporter(ownerId: ownerId, screenId: screenId);
+    }
+    final bootstrap = widget.mediaStorageBootstrap;
+    if (bootstrap == null) throw StateError('Media storage is not configured.');
+    final importService = LocalImageImportService(
+      storeMediaStream: bootstrap.service.storeMediaStream,
+    );
+    final playlistService = LocalImagePlaylistService(
+      importImages: importService.importImages,
+      createAndActivatePlaylist: bootstrap.service.createAndActivatePlaylist,
+    );
+    return playlistService.importAndActivate(ownerId: ownerId, screenId: screenId);
   }
 
   void _showProductMessage(String message) {
@@ -2765,11 +2788,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: ListTile(
                 leading: _productThumbnail(entry.value),
                 title: Text(entry.value.name),
-                subtitle: Text(formatMoroccanPrice(
-                  entry.value.price,
-                  Localizations.localeOf(context),
-                  unit: entry.value.unit,
-                )),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(formatMoroccanPrice(
+                      entry.value.price,
+                      Localizations.localeOf(context),
+                      unit: entry.value.unit,
+                    )),
+                    if (entry.value.oldPrice != null)
+                      Text(
+                        formatMoroccanPrice(entry.value.oldPrice!, Localizations.localeOf(context)),
+                        style: const TextStyle(decoration: TextDecoration.lineThrough),
+                      ),
+                  ],
+                ),
               ),
             )),
           ..._activePlaylistItems.map((item) => Card(
