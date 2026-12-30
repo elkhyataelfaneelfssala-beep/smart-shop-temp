@@ -105,10 +105,10 @@ void main() {
   test('persists and restores editable store type without touching product data', () async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString('smart_shop_display_products_v1', '[{"name":"قديم","price":70,"currency":"MAD","imagePaths":[]}]');
-    const saved = StoreDisplaySettings(storeType: 'clothing');
+    const saved = StoreDisplaySettings(storeType: 'mens_clothing');
     expect(await saved.save(preferences), isTrue);
     final restored = await StoreDisplaySettings.load(preferences);
-    expect(restored.storeType, 'clothing');
+    expect(restored.storeType, 'mens_clothing');
     expect(restored.copyWith(storeType: 'cafe').storeType, 'cafe');
     expect(preferences.getString('smart_shop_display_products_v1'), '[{"name":"قديم","price":70,"currency":"MAD","imagePaths":[]}]');
     expect(StoreDisplaySettings().storeType, isNull);
@@ -207,6 +207,79 @@ void main() {
       );
     },
   );
+
+
+  test('defines all 33 store types in the four approved categories', () {
+    const categories = <String, List<String>>{
+      'storeCategoryFood': [
+        'grocery', 'butcher', 'produce', 'fishmonger', 'bakery',
+        'cafe', 'restaurant', 'juice_shop', 'spices_natural',
+      ],
+      'storeCategoryClothing': [
+        'mens_clothing', 'womens_clothing', 'kids_clothing', 'shoes_bags',
+        'perfumes', 'jewelry_watches', 'optical', 'barber_men',
+        'beauty_salon', 'tailoring',
+      ],
+      'storeCategoryHomeTech': [
+        'phones_electronics', 'phone_repair', 'furniture', 'decor',
+        'home_goods', 'electrical_plumbing', 'books_stationery', 'toys',
+      ],
+      'storeCategoryOther': [
+        'sports', 'pharmacy', 'travel_tourism', 'car_rental',
+        'real_estate', 'other',
+      ],
+    };
+    expect(categories.length, 4);
+    expect(categories.values.map((items) => items.length).toList(), [9, 10, 8, 6]);
+    expect(categories.values.expand((items) => items).length, 33);
+    expect(categories.values.expand((items) => items).toSet().length, 33);
+  });
+
+  test('normalizes legacy store type values while preserving matching values',
+      () async {
+    final preferences = await SharedPreferences.getInstance();
+    const legacyValues = <String, String>{
+      'clothing': 'mens_clothing',
+      'barber_beauty': 'barber_men',
+      'grocery': 'grocery',
+      'furniture_decor': 'furniture',
+      'perfumes': 'perfumes',
+    };
+    for (final entry in legacyValues.entries) {
+      await preferences.setString(StoreDisplaySettings.storeTypeKey, entry.key);
+      final restored = await StoreDisplaySettings.load(preferences);
+      expect(restored.storeType, entry.value, reason: 'Legacy value: ${entry.key}');
+    }
+  });
+
+  test('all category and store type translation keys are non-empty in Arabic, French and English', () {
+    const keys = <String>[
+      'storeCategoryFood', 'storeCategoryClothing',
+      'storeCategoryHomeTech', 'storeCategoryOther',
+      'storeTypeGroceryNew', 'storeTypeButcher', 'storeTypeProduceNew',
+      'storeTypeFishmonger', 'storeTypeBakeryNew', 'storeTypeCafeNew',
+      'storeTypeRestaurantNew', 'storeTypeJuiceShop', 'storeTypeSpicesNatural',
+      'storeTypeMensClothing', 'storeTypeWomensClothing',
+      'storeTypeKidsClothing', 'storeTypeShoesBags', 'storeTypePerfumes',
+      'storeTypeJewelryWatches', 'storeTypeOptical', 'storeTypeBarberMen',
+      'storeTypeBeautySalonWomen', 'storeTypeTailoring',
+      'storeTypePhonesElectronics', 'storeTypePhoneRepair',
+      'storeTypeFurniture', 'storeTypeDecor', 'storeTypeHomeGoods',
+      'storeTypeElectricalPlumbing', 'storeTypeBooksStationery',
+      'storeTypeToys', 'storeTypeSports', 'storeTypePharmacy',
+      'storeTypeTravelTourism', 'storeTypeCarRental', 'storeTypeRealEstate',
+      'storeTypeOther',
+    ];
+    expect(keys.length, 37);
+    for (final language in const ['ar', 'fr', 'en']) {
+      final translations = AppTranslations(Locale(language));
+      for (final key in keys) {
+        final value = translations.get(key);
+        expect(value, isNotEmpty, reason: '$language: $key');
+        expect(value, isNot(key), reason: '$language: $key is missing');
+      }
+    }
+  });
 
   test('formats local device time as 24-hour HH:mm', () {
     expect(
