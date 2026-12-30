@@ -103,7 +103,7 @@ void main() {
     expect(find.text('محتوى العرض'), findsNothing);
   });
 
-  testWidgets('display section links to the single product and media management sections',
+  testWidgets('display section contains no duplicate product or media management entry points',
       (tester) async {
     await tester.pumpWidget(buildDashboard());
     await tester.pumpAndSettle();
@@ -111,13 +111,10 @@ void main() {
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
     expect(find.text('محتوى العرض'), findsOneWidget);
-    expect(find.text('إدارة المنتجات'), findsOneWidget);
-    expect(find.text('الفيديوهات والوسائط'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('display-open-products')));
-    await tester.pumpAndSettle();
-    expect(find.text('لا توجد منتجات بعد. أضف أول منتج للبدء.'), findsOneWidget);
-    expect(find.text('محتوى العرض'), findsNothing);
+    expect(find.byKey(const ValueKey('display-open-products')), findsNothing);
+    expect(find.byKey(const ValueKey('display-open-media')), findsNothing);
+    expect(find.byKey(const ValueKey('home-card-products')), findsNothing);
+    expect(find.byKey(const ValueKey('home-card-media')), findsNothing);
   });
 
   testWidgets('store name field keeps its entered value when changing sections',
