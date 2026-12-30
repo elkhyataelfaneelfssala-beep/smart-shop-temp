@@ -10,6 +10,7 @@ import 'package:crop_your_image/crop_your_image.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_player/video_player.dart';
 
 import 'core/display/active_playlist_playback_loader.dart';
 import 'core/display/playback_plan.dart';
@@ -1240,6 +1241,70 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } catch (_) {
       if (mounted) _showImportMessage(AppTranslations.of(context).get('importFailed'));
     } finally {
+      if (mounted) setState(() => _isImportingImages = false);
+    }
+  }
+
+  Future<void> _importMediaLibraryVideo() async {
+    final bootstrap = widget.mediaStorageBootstrap;
+    if (bootstrap == null || _isImportingImages) return;
+    XFile? file;
+    VideoPlayerController? controller;
+    setState(() => _isImportingImages = true);
+    try {
+      file = await ImagePicker().pickVideo(source: ImageSource.gallery);
+      if (file == null) return;
+      final extension = file.path.split('.').last.toLowerCase();
+      final mimeType = switch (extension) {
+        'mp4' => 'video/mp4',
+        'webm' => 'video/webm',
+        _ => null,
+      };
+      final byteSize = await file.length();
+      if (mimeType == null || byteSize <= 0 || byteSize > MediaAssetDescriptor.maxMediaBytes) {
+        throw const FormatException('Unsupported video format or size.');
+      }
+      controller = VideoPlayerController.file(File(file.path));
+      await controller.initialize();
+      final durationMs = controller.value.duration.inMilliseconds;
+      if (durationMs <= 0 || durationMs > MediaAssetDescriptor.maxVideoDurationMs) {
+        throw const FormatException('Video duration is outside the supported range.');
+      }
+      final digest = await sha256.bind(file.openRead()).first;
+      final owner = await _identityProvider.loadIdentity();
+      final assetId = 'asset_${digest.toString().substring(0, 32)}';
+      final createdAt = DateTime.now().toUtc();
+      final request = MediaWriteRequest(
+        ownerId: owner.ownerId,
+        assetId: assetId,
+        expectedSha256: digest.toString(),
+        expectedBytes: byteSize,
+        mimeType: mimeType,
+        extension: extension,
+      );
+      final asset = MediaAssetDescriptor(
+        assetId: assetId,
+        ownerId: owner.ownerId,
+        sha256: digest.toString(),
+        mimeType: mimeType,
+        extension: extension,
+        byteSize: byteSize,
+        relativePath: 'blobs/${digest.toString().substring(0, 2)}/${digest.toString()}.$extension',
+        state: MediaAssetState.verified,
+        createdAt: createdAt,
+        durationMs: durationMs,
+      );
+      await bootstrap.service.storeMediaStream(
+        request: request,
+        stream: file.openRead().map((chunk) => Uint8List.fromList(chunk)),
+        asset: asset,
+      );
+      await _loadMediaLibrary();
+      if (mounted) _showImportMessage(AppTranslations.of(context).get('mediaVideoImported'));
+    } catch (_) {
+      if (mounted) _showImportMessage(AppTranslations.of(context).get('importFailed'));
+    } finally {
+      await controller?.dispose();
       if (mounted) setState(() => _isImportingImages = false);
     }
   }
