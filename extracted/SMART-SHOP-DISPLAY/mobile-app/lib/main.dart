@@ -1965,7 +1965,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               if (selected == 'name') { name = value; } else { price = value; }
             });
           }
-          Widget bar(String key, ProductInfoBarSettings settings, String label) {
+          Widget bar(String key, ProductInfoBarSettings settings, String label, double width, double height) {
             final isSelected = selected == key;
             return Align(
               alignment: Alignment(
@@ -1979,8 +1979,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 onPanUpdate: (details) {
                   final box = context.findRenderObject() as RenderBox?;
                   if (box == null || box.size.isEmpty) return;
-                  final dx = details.delta.dx / box.size.width;
-                  final dy = details.delta.dy / box.size.height;
+                  final dx = details.delta.dx / width;
+                  final dy = details.delta.dy / height;
                   final next = settings.copyWith(
                     positionX: (settings.positionX + dx).clamp(0.04, 0.96),
                     positionY: (settings.positionY + dy).clamp(0.04, 0.96),
@@ -2057,8 +2057,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             )
                           else
                             const ColoredBox(color: Color(0xFF20242B)),
-                          bar('name', name, nameText),
-                          bar('price', price, priceText),
+                          bar('name', name, nameText, constraints.maxWidth, constraints.maxHeight),
+                          bar('price', price, priceText, constraints.maxWidth, constraints.maxHeight),
                         ],
                       ),
                     ),
@@ -2487,7 +2487,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             _logoPreview(size: 64),
             const SizedBox(width: 12),
             Expanded(child: Text(
-              StoreTypeCatalog.all.where((item) => item.value == _storeSettings.storeType).map((item) => t.get(item.translationKey)).firstOrNull ?? t.get('storeTypeSelectionTitle'),
+              StoreTypeCatalog.all.any((item) => item.value == _storeSettings.storeType)
+                  ? t.get(StoreTypeCatalog.all.firstWhere((item) => item.value == _storeSettings.storeType).translationKey)
+                  : t.get('storeTypeSelectionTitle'),
             )),
           ]),
           const SizedBox(height: 12),
@@ -2604,6 +2606,29 @@ Builder(
       _sectionCard(Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(t.get('displayTemplate'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<StoreDisplayTemplate>(
+            key: const ValueKey('display-template-selector'),
+            value: _storeSettings.displayTemplate,
+            decoration: InputDecoration(labelText: t.get('displayTemplate')),
+            items: StoreDisplayTemplate.values.map((template) => DropdownMenuItem(
+              value: template,
+              child: Text(t.get(switch (template) {
+                StoreDisplayTemplate.fullScreen => 'templateFullScreen',
+                StoreDisplayTemplate.blurredBackground => 'templateBlurredBackground',
+                StoreDisplayTemplate.infoBar => 'templateInfoBar',
+              })),
+            )).toList(),
+            onChanged: (value) {
+              if (value != null) _saveStoreSettings(displayTemplate: value);
+            },
+          ),
+        ],
+      )),
+      _sectionCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Text('إعدادات الشريط العلوي', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           DropdownButtonFormField<StoreTopBarStyle>(
@@ -2640,7 +2665,10 @@ Builder(
             contentPadding: EdgeInsets.zero,
             title: Text(t.get('weatherShow')),
             value: _storeSettings.showWeather,
-            onChanged: (value) => _saveStoreSettings(showWeather: value),
+            onChanged: (value) {
+              _saveStoreSettings(showWeather: value);
+              if (value != _weatherEnabled) _setWeatherEnabled(value);
+            },
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
