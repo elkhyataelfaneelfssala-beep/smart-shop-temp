@@ -739,6 +739,49 @@ void main() {
       '[{"name":"منتج محفوظ","price":70,"currency":"MAD","imagePaths":["old.jpg"]}]');
   });
 
+
+  test('persists every top bar style and independent visibility preference', () async {
+    final preferences = await SharedPreferences.getInstance();
+    for (final style in StoreTopBarStyle.values) {
+      final saved = StoreDisplaySettings(
+        topBarStyle: style,
+        showWeather: false,
+        showGregorianDate: false,
+        showHijriDate: true,
+        showPrayerTimes: true,
+      );
+      expect(await saved.save(preferences), isTrue);
+      final restored = await StoreDisplaySettings.load(preferences);
+      expect(restored.topBarStyle, style);
+      expect(restored.showWeather, isFalse);
+      expect(restored.showGregorianDate, isFalse);
+      expect(restored.showHijriDate, isTrue);
+      expect(restored.showPrayerTimes, isTrue);
+      expect(preferences.getString(StoreDisplaySettings.topBarStyleKey), style.storageValue);
+      expect(preferences.getBool(StoreDisplaySettings.showWeatherKey), isFalse);
+      expect(preferences.getBool(StoreDisplaySettings.showGregorianDateKey), isFalse);
+      expect(preferences.getBool(StoreDisplaySettings.showHijriDateKey), isTrue);
+    }
+  });
+
+  test('legacy top bar preferences safely use glass and visible date/weather defaults', () async {
+    SharedPreferences.setMockInitialValues({
+      StoreDisplaySettings.storeNameKey: 'متجر قديم',
+      'smart_shop_display_products_v1':
+          '[{"name":"منتج محفوظ","price":70,"currency":"MAD","imagePaths":["old.jpg"]}]',
+    });
+    final preferences = await SharedPreferences.getInstance();
+    final restored = await StoreDisplaySettings.load(preferences);
+    expect(restored.topBarStyle, StoreTopBarStyle.glass);
+    expect(restored.showWeather, isTrue);
+    expect(restored.showGregorianDate, isTrue);
+    expect(restored.showHijriDate, isTrue);
+    expect(restored.showPrayerTimes, isFalse);
+    expect(restored.storeName, 'متجر قديم');
+    expect(preferences.getString('smart_shop_display_products_v1'),
+      '[{"name":"منتج محفوظ","price":70,"currency":"MAD","imagePaths":["old.jpg"]}]');
+  });
+
 }
 
 Widget _fakeMedia(PlaybackPlanItem item, VoidCallback onFinished) =>
