@@ -309,12 +309,7 @@ void main() {
             tester.view.devicePixelRatio / 2),
       );
       expect(
-        tester.widget<Directionality>(
-          find.ancestor(
-            of: temperature,
-            matching: find.byType(Directionality),
-          ).first,
-        ).textDirection,
+        tester.widget<Text>(temperature).textDirection,
         TextDirection.ltr,
       );
 
@@ -323,7 +318,7 @@ void main() {
       expect(find.text('خروج'), findsOneWidget);
     });
 
-    testWidgets('shows next prayer in the bottom center when enabled',
+    testWidgets('shows next prayer with Hijri date in the top bar when enabled',
         (tester) async {
       final city = MoroccanCity.byId('casablanca')!;
       final now = DateTime(2026, 12, 28, 0, 0);
@@ -354,26 +349,37 @@ void main() {
         ),
       ));
       await tester.pump();
-      expect(find.textContaining('الصلاة القادمة'), findsOneWidget);
+
+      final prayerHeading = find.textContaining('الصلاة القادمة');
       final nextPrayerOverlay = find.textContaining(next.formattedTime);
+      expect(prayerHeading, findsOneWidget);
       expect(nextPrayerOverlay, findsOneWidget);
-      final overlayCenter = tester.getCenter(nextPrayerOverlay);
-      final weatherCenter = tester.getCenter(find.text('12°C'));
-      final screenCenterX = tester.view.physicalSize.width /
-          tester.view.devicePixelRatio / 2;
-      expect(
-        (overlayCenter.dx - screenCenterX) *
-            (weatherCenter.dx - screenCenterX),
-        lessThan(0),
-        reason: 'Prayer and weather/clock overlays must occupy opposite sides.',
+
+      final prayerPanel = find.ancestor(
+        of: nextPrayerOverlay,
+        matching: find.byType(Column),
+      ).first;
+      final hijriDate = find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            RegExp(
+              r'^\d{1,2} (محرم|صفر|ربيع الأول|ربيع الثاني|جمادى الأولى|جمادى الآخرة|رجب|شعبان|رمضان|شوال|ذو القعدة|ذو الحجة) \d{4}$',
+            ).hasMatch(widget.data ?? ''),
       );
       expect(
-        overlayCenter.dy,
-        greaterThan(
-          tester.view.physicalSize.height /
-                  tester.view.devicePixelRatio *
-              0.65,
-        ),
+        find.descendant(of: prayerPanel, matching: hijriDate),
+        findsOneWidget,
+        reason: 'The Hijri date must be grouped with the next prayer.',
+      );
+      expect(
+        tester.getTopLeft(prayerHeading).dy,
+        lessThan(100),
+        reason: 'The next prayer heading belongs in the top bar.',
+      );
+      expect(
+        tester.getTopLeft(nextPrayerOverlay).dy,
+        lessThan(100),
+        reason: 'The next prayer belongs in the top bar, not the bottom area.',
       );
     });
 
