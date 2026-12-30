@@ -2242,7 +2242,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
       ),
       const SizedBox(height: 5),
-      Text('اضغط على المعاينة لتحرير موضع وحجم الشريطين', style: Theme.of(context).textTheme.bodySmall),
+      Text(t.get('homePreviewHint'), style: Theme.of(context).textTheme.bodySmall),
     ]));
   }
 
@@ -2698,24 +2698,6 @@ Builder(
             title: Text('إظهار الصلاة والتاريخ الهجري'),
             value: _storeSettings.showPrayerTimes,
             onChanged: (value) => _saveStoreSettings(showPrayerTimes: value),
-          ),
-        ],
-      )),
-      _sectionCard(Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('تفاصيل التاريخ', style: Theme.of(context).textTheme.titleMedium),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('التاريخ الميلادي'),
-            value: _storeSettings.showGregorianDate,
-            onChanged: (value) => _saveStoreSettings(showGregorianDate: value),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('التاريخ الهجري'),
-            value: _storeSettings.showHijriDate,
-            onChanged: (value) => _saveStoreSettings(showHijriDate: value),
           ),
         ],
       )),
