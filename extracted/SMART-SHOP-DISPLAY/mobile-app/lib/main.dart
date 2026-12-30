@@ -1226,6 +1226,142 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Future<void> _saveProductBarSettings({
+    required bool isPrice,
+    required ProductInfoBarSettings settings,
+  }) async {
+    final updated = _storeSettings.copyWith(
+      productNameBar: isPrice ? null : settings,
+      productPriceBar: isPrice ? settings : null,
+    );
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (!await updated.save(preferences)) throw StateError('save failed');
+      if (!mounted) return;
+      setState(() => _storeSettings = updated);
+    } catch (_) {
+      if (mounted) _showStoreSettingsMessage(
+        AppTranslations.of(context).get('storeNameSaveFailed'),
+      );
+    }
+  }
+
+  Widget _productBarEditor({required bool isPrice}) {
+    final settings = isPrice ? _storeSettings.productPriceBar : _storeSettings.productNameBar;
+    final language = Localizations.localeOf(context).languageCode;
+    final title = isPrice
+        ? (language == 'fr' ? 'Bandeau du prix' : language == 'en' ? 'Price bar' : 'شريط الثمن')
+        : (language == 'fr' ? 'Bandeau du nom' : language == 'en' ? 'Name bar' : 'شريط الاسم');
+    String backgroundLabel(ProductInfoBackground value) => switch (value) {
+      ProductInfoBackground.none => language == 'fr' ? 'Sans fond' : language == 'en' ? 'No background' : 'بدون خلفية',
+      ProductInfoBackground.translucent => language == 'fr' ? 'Translucent' : language == 'en' ? 'Translucent' : 'نصف شفاف',
+      ProductInfoBackground.red => language == 'fr' ? 'Rouge' : language == 'en' ? 'Red' : 'أحمر',
+      ProductInfoBackground.yellow => language == 'fr' ? 'Jaune' : language == 'en' ? 'Yellow' : 'أصفر',
+      ProductInfoBackground.green => language == 'fr' ? 'Vert' : language == 'en' ? 'Green' : 'أخضر',
+      ProductInfoBackground.black => language == 'fr' ? 'Noir' : language == 'en' ? 'Black' : 'أسود',
+      ProductInfoBackground.white => language == 'fr' ? 'Blanc' : language == 'en' ? 'White' : 'أبيض',
+    };
+    String shapeLabel(ProductInfoBarShape value) => switch (value) {
+      ProductInfoBarShape.rounded => language == 'fr' ? 'Arrondi' : language == 'en' ? 'Rounded' : 'مدور',
+      ProductInfoBarShape.softCorners => language == 'fr' ? 'Coins doux' : language == 'en' ? 'Soft corners' : 'زوايا خفيفة',
+      ProductInfoBarShape.square => language == 'fr' ? 'Carré' : language == 'en' ? 'Square' : 'مربع',
+      ProductInfoBarShape.fullWidth => language == 'fr' ? 'Pleine largeur' : language == 'en' ? 'Full width' : 'شريط بعرض الشاشة',
+      ProductInfoBarShape.discountStar => language == 'fr' ? 'Étoile promo' : language == 'en' ? 'Discount star' : 'نجمة تخفيض',
+    };
+    const colors = ['auto', 'red', 'yellow', 'green', 'black', 'white'];
+    final shapes = ProductInfoBarShape.values.where(
+      (shape) => isPrice || shape != ProductInfoBarShape.discountStar,
+    );
+    String colorLabel(String value) => value == 'auto'
+        ? (language == 'fr' ? 'Automatique' : language == 'en' ? 'Automatic' : 'تلقائي')
+        : value;
+    return _sectionCard(Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        DropdownButtonFormField<ProductInfoBackground>(
+          key: ValueKey(isPrice ? 'price-bar-background' : 'name-bar-background'),
+          value: settings.background,
+          decoration: InputDecoration(labelText: language == 'fr' ? 'Fond' : language == 'en' ? 'Background' : 'الخلفية'),
+          items: ProductInfoBackground.values.map((value) =>
+            DropdownMenuItem(value: value, child: Text(backgroundLabel(value))),
+          ).toList(),
+          onChanged: (value) {
+            if (value != null) _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(background: value));
+          },
+        ),
+        DropdownButtonFormField<ProductInfoBarShape>(
+          key: ValueKey(isPrice ? 'price-bar-shape' : 'name-bar-shape'),
+          value: settings.shape,
+          decoration: InputDecoration(labelText: language == 'fr' ? 'Forme' : language == 'en' ? 'Shape' : 'الشكل'),
+          items: shapes.map((value) =>
+            DropdownMenuItem(value: value, child: Text(shapeLabel(value))),
+          ).toList(),
+          onChanged: (value) {
+            if (value != null) _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(shape: value));
+          },
+        ),
+        SwitchListTile(
+          key: ValueKey(isPrice ? 'price-bar-visible' : 'name-bar-visible'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(language == 'fr' ? 'Afficher le bandeau' : language == 'en' ? 'Show bar' : 'إظهار الشريط'),
+          value: settings.visible,
+          onChanged: (value) => _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(visible: value)),
+        ),
+        ExpansionTile(
+          key: PageStorageKey(isPrice ? 'price-bar-advanced' : 'name-bar-advanced'),
+          initiallyExpanded: false,
+          title: Text(language == 'fr' ? 'Options avancées' : language == 'en' ? 'Advanced options' : 'خيارات متقدمة'),
+          children: [
+            ListTile(
+              title: Text(language == 'fr' ? 'Opacité du fond' : language == 'en' ? 'Background opacity' : 'شفافية الخلفية'),
+              subtitle: Slider(
+                value: settings.opacity.clamp(0.2, 1.0).toDouble(),
+                min: 0.2, max: 1.0, divisions: 8,
+                onChanged: (value) => _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(opacity: value)),
+              ),
+            ),
+            DropdownButtonFormField<String>(
+              value: colors.contains(settings.textColor) ? settings.textColor : 'auto',
+              decoration: InputDecoration(labelText: language == 'fr' ? 'Couleur du texte' : language == 'en' ? 'Text color' : 'لون النص'),
+              items: colors.map((value) => DropdownMenuItem(value: value, child: Text(colorLabel(value)))).toList(),
+              onChanged: (value) {
+                if (value != null) _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(textColor: value));
+              },
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(language == 'fr' ? 'Contour' : language == 'en' ? 'Border' : 'إطار'),
+              value: settings.showBorder,
+              onChanged: (value) => _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(showBorder: value)),
+            ),
+            if (settings.showBorder)
+              DropdownButtonFormField<String>(
+                value: const ['red', 'yellow', 'green', 'black', 'white'].contains(settings.borderColor) ? settings.borderColor : 'white',
+                decoration: InputDecoration(labelText: language == 'fr' ? 'Couleur du contour' : language == 'en' ? 'Border color' : 'لون الإطار'),
+                items: const ['red', 'yellow', 'green', 'black', 'white'].map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+                onChanged: (value) {
+                  if (value != null) _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(borderColor: value));
+                },
+              ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(language == 'fr' ? 'Ombre' : language == 'en' ? 'Shadow' : 'الظل'),
+              value: settings.shadowEnabled,
+              onChanged: (value) => _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(shadowEnabled: value)),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(language == 'fr' ? 'Texte en gras' : language == 'en' ? 'Bold text' : 'خط عريض'),
+              value: settings.bold,
+              onChanged: (value) => _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(bold: value)),
+            ),
+          ],
+        ),
+      ],
+    ));
+  }
+
   void _showStoreSettingsMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
