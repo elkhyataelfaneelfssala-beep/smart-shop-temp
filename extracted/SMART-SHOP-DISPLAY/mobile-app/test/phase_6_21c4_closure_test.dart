@@ -69,9 +69,24 @@ class _TestImagePickerPlatform extends ImagePickerPlatform {
 
 class _TestVideoPlayerPlatform extends VideoPlayerPlatform {
   @override
+  Future<void> init() async {
+    print('MEDIA_TRACE video platform init start');
+    print('MEDIA_TRACE video platform init complete');
+  }
+
+  @override
   Future<int?> create(DataSource dataSource) async {
-    print('MEDIA_TRACE video platform create entered');
+    print('MEDIA_TRACE video platform create start type=${dataSource.sourceType} uri=${dataSource.uri}');
+    print('MEDIA_TRACE video platform create complete playerId=41');
     return 41;
+  }
+
+  @override
+  Future<int?> createWithOptions(VideoCreationOptions options) async {
+    print('MEDIA_TRACE video platform createWithOptions start type=${options.dataSource.sourceType} uri=${options.dataSource.uri}');
+    final playerId = await create(options.dataSource);
+    print('MEDIA_TRACE video platform createWithOptions complete playerId=$playerId');
+    return playerId;
   }
 
   @override
