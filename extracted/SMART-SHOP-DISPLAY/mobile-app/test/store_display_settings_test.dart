@@ -51,6 +51,57 @@ void main() {
     );
   });
 
+  test('persists and restores every product information background choice', () async {
+    final preferences = await SharedPreferences.getInstance();
+    for (final background in ProductInfoBackground.values) {
+      final saved = StoreDisplaySettings().copyWith(
+        productInfoBackground: background,
+      );
+      expect(await saved.save(preferences), isTrue);
+      final restored = await StoreDisplaySettings.load(preferences);
+      expect(restored.productInfoBackground, background);
+      expect(
+        preferences.getString(StoreDisplaySettings.productInfoBackgroundKey),
+        background.storageValue,
+      );
+    }
+  });
+
+  test('persists and restores every product information position choice', () async {
+    final preferences = await SharedPreferences.getInstance();
+    for (final position in ProductInfoPosition.values) {
+      final saved = StoreDisplaySettings().copyWith(
+        productInfoPosition: position,
+      );
+      expect(await saved.save(preferences), isTrue);
+      final restored = await StoreDisplaySettings.load(preferences);
+      expect(restored.productInfoPosition, position);
+      expect(
+        preferences.getString(StoreDisplaySettings.productInfoPositionKey),
+        position.storageValue,
+      );
+    }
+  });
+
+  test('legacy display preferences retain defaults for new product info choices', () async {
+    SharedPreferences.setMockInitialValues({
+      StoreDisplaySettings.displayTemplateKey:
+          StoreDisplayTemplate.blurredBackground.storageValue,
+      StoreDisplaySettings.storeNameKey: 'متجر قديم',
+      'smart_shop_display_products_v1':
+          '[{"name":"منتج محفوظ","price":70,"currency":"MAD","imagePaths":["old.jpg"]}]',
+    });
+    final preferences = await SharedPreferences.getInstance();
+    final restored = await StoreDisplaySettings.load(preferences);
+
+    expect(restored.displayTemplate, StoreDisplayTemplate.blurredBackground);
+    expect(restored.storeName, 'متجر قديم');
+    expect(restored.productInfoBackground, ProductInfoBackground.translucent);
+    expect(restored.productInfoPosition, ProductInfoPosition.togetherBottom);
+    expect(preferences.getString('smart_shop_display_products_v1'),
+        '[{"name":"منتج محفوظ","price":70,"currency":"MAD","imagePaths":["old.jpg"]}]');
+  });
+
   test('automatic template mapping selects the approved template for each group', () {
     expect(
       StoreDisplaySettings.templateForStoreType('grocery'),
