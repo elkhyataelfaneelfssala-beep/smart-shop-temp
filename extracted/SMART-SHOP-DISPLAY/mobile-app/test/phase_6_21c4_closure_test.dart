@@ -72,6 +72,8 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({
     'smart_shop_display_products_v1': jsonEncode([{'name':'منتج اختبار','price':75,'currency':'MAD','imagePaths':[]}]),
     StoreDisplaySettings.storeNameKey: 'متجر الاختبار',
+    StoreDisplaySettings.storeTypeKey: 'grocery',
+    StoreDisplaySettings.storeTypeSelectionCompletedKey: true,
   }));
 
   testWidgets(
@@ -131,8 +133,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('يمين'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('تصغير'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('أعلى'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('أسفل'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('يسار'));
+    await tester.pumpAndSettle();
     expect(tester.getRect(nameBar), isNot(nameBefore));
     expect(tester.getRect(priceBar), priceBefore);
+    final preview = tester.getRect(find.byKey(const ValueKey('home-preview-image')));
+    expect(preview.contains(tester.getRect(nameBar).topLeft), isTrue);
+    expect(tester.getRect(nameBar).width, lessThan(300));
 
     final movedBefore = tester.getRect(nameBar);
     await tester.drag(nameBar, const Offset(24, 18));
@@ -196,6 +209,7 @@ void main() {
   testWidgets('product playlists support create, activate, add and remove products, and delete',
       (tester) async {
     await tester.pumpWidget(_app());
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpAndSettle();
     await _openCard(tester, 'home-card-playlists');
 
@@ -218,6 +232,7 @@ void main() {
     final decoded = jsonDecode(saved) as List<dynamic>;
     final savedList = decoded.single as Map<String, dynamic>;
     expect(savedList['productKeys'], isNotEmpty);
+    expect(preferences.getString('smart_shop_display_selected_playlist_v1'), savedList['id']);
 
     await tester.tap(productChoice);
     await tester.pumpAndSettle();
@@ -249,8 +264,8 @@ void main() {
     };
     const foregroundColors = {
       StoreTopBarStyle.glass: Colors.white,
-      StoreTopBarStyle.metallicGold: Color(0xFF171717),
-      StoreTopBarStyle.metallicSilver: Color(0xFF171717),
+      StoreTopBarStyle.metallicGold: Colors.white,
+      StoreTopBarStyle.metallicSilver: Colors.black,
       StoreTopBarStyle.metallicBlack: Colors.white,
       StoreTopBarStyle.storeTheme: Colors.white,
     };
@@ -305,6 +320,12 @@ void main() {
         expect(find.byKey(const ValueKey('playback-clock-group')).evaluate().isNotEmpty, visibility.clock);
         expect(find.byKey(const ValueKey('playback-weather-group')).evaluate().isNotEmpty, visibility.weather);
         expect(find.byKey(const ValueKey('playback-prayer-group')).evaluate().isNotEmpty, visibility.prayer);
+        expect(find.byKey(const ValueKey('playback-gregorian-weekday')).evaluate().isNotEmpty,
+            visibility.clock && true);
+        expect(find.byKey(const ValueKey('playback-gregorian-date')).evaluate().isNotEmpty,
+            visibility.clock && true);
+        expect(find.byKey(const ValueKey('playback-hijri-date')).evaluate().isNotEmpty,
+            visibility.prayer && true);
         if (visibility.name) {
           final identity = tester.getRect(find.byKey(const ValueKey('playback-store-identity')));
           expect(identity.left, lessThan(topRect.center.dx));
