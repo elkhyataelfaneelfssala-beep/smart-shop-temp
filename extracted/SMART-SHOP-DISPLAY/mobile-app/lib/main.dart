@@ -2307,6 +2307,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         children: [
                           if (imagePath != null)
                             StoreDisplayImage(
+                              key: const ValueKey('editor-background-image'),
                               imagePath: imagePath,
                               template: _storeSettings.displayTemplate,
                             )
