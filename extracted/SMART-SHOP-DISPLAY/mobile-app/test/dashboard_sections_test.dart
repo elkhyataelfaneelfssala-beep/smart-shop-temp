@@ -38,17 +38,17 @@ void main() {
     expect(find.byType(NavigationDestination), findsNWidgets(4));
     expect(find.text('المنتجات'), findsOneWidget);
 
-    await tester.tap(find.text('العرض'));
+    await tester.tap(find.byType(NavigationDestination).at(1));
     await tester.pumpAndSettle();
     expect(find.text('محتوى العرض'), findsOneWidget);
     expect(find.text('استيراد صور'), findsOneWidget);
     expect(find.text('إضافة منتج'), findsOneWidget);
 
-    await tester.tap(find.text('متجري'));
+    await tester.tap(find.byType(NavigationDestination).at(2));
     await tester.pumpAndSettle();
     expect(find.text('متجري'), findsWidgets);
 
-    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.byType(NavigationDestination).at(3));
     await tester.pumpAndSettle();
     expect(find.text('شعار المحل'), findsOneWidget);
 
@@ -80,7 +80,7 @@ void main() {
     final field = find.byType(TextField).first;
     await tester.enterText(field, 'متجر الاختبار');
 
-    await tester.tap(find.text('الرئيسية'));
+    await tester.tap(find.byType(NavigationDestination).at(0));
     await tester.pumpAndSettle();
     await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
