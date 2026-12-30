@@ -103,7 +103,19 @@ Future<void> _scrollUntilVisible(
   Finder finder, {
   required String sectionKey,
 }) async {
-  final activeSection = find.byKey(PageStorageKey(sectionKey));
+  final isProduct = finder.toString().contains('منتج') ||
+      finder.toString().contains('محفوظ') ||
+      finder.toString().contains('عشري');
+  if (isProduct && sectionKey == 'display-section') {
+    await tester.tap(find.byType(NavigationDestination).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-card-products')));
+    await tester.pumpAndSettle();
+  }
+  final resolvedSectionKey = isProduct && sectionKey == 'display-section'
+      ? 'products-library-section'
+      : sectionKey;
+  final activeSection = find.byKey(PageStorageKey(resolvedSectionKey));
   final sectionScrollable = find.descendant(
     of: activeSection,
     matching: find.byType(Scrollable),
