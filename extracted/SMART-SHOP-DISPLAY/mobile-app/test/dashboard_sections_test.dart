@@ -57,6 +57,34 @@ void main() {
     expect(find.text('تشغيل العرض'), findsOneWidget);
   });
 
+  testWidgets('all four dashboard cards open their own independent sections', (tester) async {
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('home-card-products')));
+    await tester.pumpAndSettle();
+    expect(find.text('لا توجد منتجات بعد. أضف أول منتج للبدء.'), findsOneWidget);
+    expect(find.text('محتوى العرض'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('home-card-templates')));
+    await tester.pumpAndSettle();
+    expect(find.text('قوالب العرض'), findsWidgets);
+    expect(find.text('تغيير القالب من الإعدادات'), findsOneWidget);
+    expect(find.text('محتوى العرض'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('home-card-media')));
+    await tester.pumpAndSettle();
+    expect(find.text('الفيديوهات والوسائط'), findsWidgets);
+    expect(find.text('لا توجد وسائط بعد. أضف الصور من المعرض للبدء.'), findsOneWidget);
+    expect(find.text('محتوى العرض'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('home-card-playlists')));
+    await tester.pumpAndSettle();
+    expect(find.text('قوائم العرض'), findsWidgets);
+    expect(find.text('لا توجد قوائم بعد. أنشئ قائمة جديدة للبدء.'), findsOneWidget);
+    expect(find.text('محتوى العرض'), findsNothing);
+  });
+
   testWidgets('add product action is available in the display content section',
       (tester) async {
     await tester.pumpWidget(buildDashboard());
