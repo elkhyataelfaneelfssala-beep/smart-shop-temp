@@ -1,10 +1,13 @@
 // ignore_for_file: deprecated_member_use, prefer_const_constructors
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,6 +40,42 @@ MediaAssetDescriptor _asset(String id) => MediaAssetDescriptor(
   state: MediaAssetState.verified,
   createdAt: DateTime.utc(2026, 12, 30),
 );
+
+
+class _TestVideoPlayerPlatform extends VideoPlayerPlatform {
+  @override
+  Future<int?> create(DataSource dataSource) async => 41;
+
+  @override
+  Stream<VideoEvent> videoEventsFor(int playerId) => Stream<VideoEvent>.value(
+    VideoEvent(
+      eventType: VideoEventType.initialized,
+      duration: const Duration(seconds: 2),
+      size: const Size(16, 16),
+    ),
+  );
+
+  @override
+  Future<void> dispose(int playerId) async {}
+
+  @override
+  Future<void> setLooping(int playerId, bool looping) async {}
+
+  @override
+  Future<void> setVolume(int playerId, double volume) async {}
+
+  @override
+  Future<void> play(int playerId) async {}
+
+  @override
+  Future<void> pause(int playerId) async {}
+
+  @override
+  Future<void> seekTo(int playerId, Duration position) async {}
+
+  @override
+  Future<void> setPlaybackSpeed(int playerId, double speed) async {}
+}
 
 Widget _app({
   MediaStorageBootstrap? bootstrap,
@@ -148,15 +187,27 @@ void main() {
     await tester.tap(find.byTooltip('أسفل'));
     await tester.pumpAndSettle();
     expect(tester.getRect(nameBar).center.dy, closeTo(nameBefore.center.dy, 1));
-    final frame = tester.getRect(find.byKey(const ValueKey('editor-name-selection-frame')));
-    final barBounds = tester.getRect(nameBar);
-    expect(frame.left, lessThanOrEqualTo(barBounds.left));
-    expect(frame.right, greaterThanOrEqualTo(barBounds.right));
-    expect(frame.top, lessThanOrEqualTo(barBounds.top));
-    expect(frame.bottom, greaterThanOrEqualTo(barBounds.bottom));
+    final nameFrame = tester.getRect(
+      find.byKey(const ValueKey('editor-name-selection-frame')),
+    );
+    final nameBounds = tester.getRect(nameBar);
+    expect((nameFrame.left - nameBounds.left).abs(), lessThanOrEqualTo(1));
+    expect((nameFrame.top - nameBounds.top).abs(), lessThanOrEqualTo(1));
+    expect((nameFrame.right - nameBounds.right).abs(), lessThanOrEqualTo(1));
+    expect((nameFrame.bottom - nameBounds.bottom).abs(), lessThanOrEqualTo(1));
+    await tester.longPress(priceBar);
+    await tester.pumpAndSettle();
+    final priceFrame = tester.getRect(
+      find.byKey(const ValueKey('editor-price-selection-frame')),
+    );
+    final priceBounds = tester.getRect(priceBar);
+    expect((priceFrame.left - priceBounds.left).abs(), lessThanOrEqualTo(1));
+    expect((priceFrame.top - priceBounds.top).abs(), lessThanOrEqualTo(1));
+    expect((priceFrame.right - priceBounds.right).abs(), lessThanOrEqualTo(1));
+    expect((priceFrame.bottom - priceBounds.bottom).abs(), lessThanOrEqualTo(1));
     final preview = tester.getRect(find.byKey(const ValueKey('editor-background-image')));
-    expect(preview.contains(barBounds.topLeft), isTrue);
-    expect(barBounds.width, lessThan(300));
+    expect(preview.contains(nameBounds.topLeft), isTrue);
+    expect(nameBounds.width, lessThan(300));
 
     final movedBefore = tester.getRect(nameBar);
     await tester.drag(nameBar, const Offset(24, 18));
@@ -217,17 +268,97 @@ void main() {
     expect(find.byKey(const ValueKey('media-asset-media-one')), findsNothing);
   });
 
+  testWidgets('media library imports image and video through the actual picker entry points and persists both',
+      (tester) async {
+    final directory = await Directory.systemTemp.createTemp('media-picker-');
+    addTearDown(() => directory.delete(recursive: true));
+    const imageBytes = <int>[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01];
+    final imageFile = File('${directory.path}/picked.png');
+    final videoFile = File('${directory.path}/picked.mp4');
+    await imageFile.writeAsBytes(imageBytes);
+    await videoFile.writeAsBytes([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70]);
+
+    final pickerChannel = MethodChannel('plugins.flutter.io/image_picker');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pickerChannel, (call) async {
+      if (call.method == 'pickMultiImage') {
+        return [
+          {'path': imageFile.path, 'name': 'picked.png', 'mimeType': 'image/png'},
+        ];
+      }
+      if (call.method == 'pickVideo') {
+        return {'path': videoFile.path, 'name': 'picked.mp4', 'mimeType': 'video/mp4'};
+      }
+      return null;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pickerChannel, null));
+
+    final previousPlatform = VideoPlayerPlatform.instance;
+    VideoPlayerPlatform.instance = _TestVideoPlayerPlatform();
+    addTearDown(() => VideoPlayerPlatform.instance = previousPlatform);
+
+    final adapter = FakeMediaStorageAdapter(verifiedDurationMsOverride: 2000);
+    final bootstrap = MediaStorageBootstrap(port: adapter);
+    await tester.pumpWidget(_app(bootstrap: bootstrap));
+    await tester.pumpAndSettle();
+    await _openCard(tester, 'home-card-media');
+
+    await tester.tap(find.text('إضافة من المعرض'));
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
+    expect(adapter.committedAssetCount, 1);
+    final imageAsset = (await bootstrap.service.listAssets('owner-test'))
+        .singleWhere((asset) => asset.mimeType == 'image/png');
+    expect(imageAsset.byteSize, imageBytes.length);
+    expect(find.byKey(ValueKey('media-asset-${imageAsset.assetId}')), findsOneWidget);
+
+    await tester.tap(find.text('إضافة فيديو من المعرض'));
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
+    final assets = await bootstrap.service.listAssets('owner-test');
+    expect(assets, hasLength(2));
+    final videoAsset = assets.singleWhere((asset) => asset.mimeType == 'video/mp4');
+    expect(videoAsset.durationMs, 2000);
+    expect(videoAsset.byteSize, greaterThan(0));
+    expect(find.byKey(ValueKey('media-asset-${videoAsset.assetId}')), findsOneWidget);
+    expect(adapter.committedAssetCount, 2);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('product playlists support create, activate, add and remove products, and delete',
       (tester) async {
     SharedPreferences.setMockInitialValues({
-      'smart_shop_display_products_v1': jsonEncode([
-        {'name':'منتج اختبار','price':75,'currency':'MAD','imagePaths':[]},
-      ]),
+      'smart_shop_display_products_v1': '[]',
       StoreDisplaySettings.storeNameKey: 'متجر الاختبار',
       StoreDisplaySettings.storeTypeKey: 'grocery',
       StoreDisplaySettings.storeTypeSelectionCompletedKey: true,
     });
     await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await _openCard(tester, 'home-card-products');
+    await tester.tap(find.byKey(const ValueKey('products-add-button')));
+    await tester.pumpAndSettle();
+    final productFields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(productFields.at(0)).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(productFields.at(1)).controller!.text, isEmpty);
+    await tester.enterText(productFields.at(0), 'منتج اختبار');
+    await tester.enterText(productFields.at(1), '75');
+    await tester.tap(find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text('إضافة منتج'),
+    ).last);
+    await tester.pumpAndSettle();
+    expect(find.text('منتج اختبار'), findsOneWidget);
+    final productPreferences = await SharedPreferences.getInstance();
+    final storedProducts = jsonDecode(
+      productPreferences.getString('smart_shop_display_products_v1')!,
+    ) as List<dynamic>;
+    expect(storedProducts, hasLength(1));
+    await tester.tap(find.byType(NavigationDestination).first);
     await tester.pumpAndSettle();
     await _openCard(tester, 'home-card-playlists');
 
