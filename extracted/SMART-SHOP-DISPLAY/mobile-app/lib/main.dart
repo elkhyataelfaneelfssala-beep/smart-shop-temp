@@ -1044,6 +1044,263 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   static const String productsStorageKey = 'smart_shop_display_products_v1';
+  static const String playlistsStorageKey = 'smart_shop_display_playlists_v1';
+  static const String selectedPlaylistStorageKey = 'smart_shop_display_selected_playlist_v1';
+  static const String selectedMediaStorageKey = 'smart_shop_display_selected_media_v1';
+
+  List<Map<String, dynamic>> _productPlaylists = [];
+  String? _selectedProductPlaylistId;
+  List<MediaAssetDescriptor> _mediaAssets = [];
+  Set<String> _selectedMediaAssetIds = {};
+  bool _isLoadingMediaLibrary = false;
+  bool _isSavingPlaylist = false;
+
+  String _productKey(Product product) =>
+      sha256.convert(utf8.encode(jsonEncode(product.toJson()))).toString();
+
+  Future<void> _loadDailyCollections() async {
+    final preferences = await SharedPreferences.getInstance();
+    final rawPlaylists = preferences.getString(playlistsStorageKey);
+    final rawSelected = preferences.getString(selectedPlaylistStorageKey);
+    final rawMedia = preferences.getStringList(selectedMediaStorageKey) ?? const <String>[];
+    final playlists = <Map<String, dynamic>>[];
+    if (rawPlaylists != null) {
+      final decoded = jsonDecode(rawPlaylists);
+      if (decoded is List) {
+        for (final entry in decoded) {
+          if (entry is Map && entry['id'] is String && entry['name'] is String &&
+              entry['productKeys'] is List) {
+            playlists.add({
+              'id': entry['id'] as String,
+              'name': entry['name'] as String,
+              'productKeys': (entry['productKeys'] as List).whereType<String>().toList(),
+            });
+          }
+        }
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _productPlaylists = playlists;
+      _selectedProductPlaylistId = rawSelected;
+      _selectedMediaAssetIds = rawMedia.toSet();
+    });
+  }
+
+  Future<void> _persistProductPlaylists() async {
+    final preferences = await SharedPreferences.getInstance();
+    final saved = await preferences.setString(playlistsStorageKey, jsonEncode(_productPlaylists));
+    if (!saved) throw StateError('Product playlists could not be saved.');
+  }
+
+  Future<void> _createProductPlaylist() async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(AppTranslations.of(context).get('playlistCreate')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 40,
+          decoration: InputDecoration(labelText: AppTranslations.of(context).get('playlistName')),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(AppTranslations.of(context).get('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: Text(AppTranslations.of(context).get('save'))),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.isEmpty || !mounted) return;
+    final id = 'list_${DateTime.now().microsecondsSinceEpoch}';
+    setState(() {
+      _productPlaylists = [..._productPlaylists, {'id': id, 'name': name, 'productKeys': <String>[]}];
+      _selectedProductPlaylistId = id;
+    });
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await _persistProductPlaylists();
+      await preferences.setString(selectedPlaylistStorageKey, id);
+    } catch (_) {
+      if (mounted) _showProductMessage(AppTranslations.of(context).get('genericOperationFailed'));
+    }
+  }
+
+  Future<void> _selectProductPlaylist(String? id) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (id == null) {
+        await preferences.remove(selectedPlaylistStorageKey);
+      } else {
+        await preferences.setString(selectedPlaylistStorageKey, id);
+      }
+      if (mounted) setState(() => _selectedProductPlaylistId = id);
+    } catch (_) {
+      if (mounted) _showProductMessage(AppTranslations.of(context).get('genericOperationFailed'));
+    }
+  }
+
+  Future<void> _deleteProductPlaylist(String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(AppTranslations.of(context).get('playlistDelete')),
+        content: Text(AppTranslations.of(context).get('playlistDeleteConfirm')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(AppTranslations.of(context).get('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(AppTranslations.of(context).get('deleteProductConfirm'))),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final updated = _productPlaylists.where((item) => item['id'] != id).toList();
+    final nextSelected = _selectedProductPlaylistId == id ? null : _selectedProductPlaylistId;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString(playlistsStorageKey, jsonEncode(updated));
+      if (nextSelected == null) {
+        await preferences.remove(selectedPlaylistStorageKey);
+      } else {
+        await preferences.setString(selectedPlaylistStorageKey, nextSelected);
+      }
+      if (mounted) setState(() {
+        _productPlaylists = updated;
+        _selectedProductPlaylistId = nextSelected;
+      });
+    } catch (_) {
+      if (mounted) _showProductMessage(AppTranslations.of(context).get('genericOperationFailed'));
+    }
+  }
+
+  Future<void> _toggleProductInPlaylist(String playlistId, Product product, bool selected) async {
+    final key = _productKey(product);
+    final updated = _productPlaylists.map((playlist) {
+      if (playlist['id'] != playlistId) return playlist;
+      final keys = List<String>.from(playlist['productKeys'] as List);
+      if (selected && !keys.contains(key)) keys.add(key);
+      if (!selected) keys.remove(key);
+      return {...playlist, 'productKeys': keys};
+    }).toList();
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString(playlistsStorageKey, jsonEncode(updated));
+      if (mounted) setState(() => _productPlaylists = updated);
+    } catch (_) {
+      if (mounted) _showProductMessage(AppTranslations.of(context).get('genericOperationFailed'));
+    }
+  }
+
+  Future<void> _loadMediaLibrary() async {
+    final bootstrap = widget.mediaStorageBootstrap;
+    if (bootstrap == null) {
+      if (mounted) setState(() => _mediaAssets = []);
+      return;
+    }
+    if (_isLoadingMediaLibrary) return;
+    setState(() => _isLoadingMediaLibrary = true);
+    try {
+      final identity = await _identityProvider.loadIdentity();
+      final assets = await bootstrap.service.listAssets(identity.ownerId);
+      final preferences = await SharedPreferences.getInstance();
+      final selected = preferences.getStringList(selectedMediaStorageKey) ?? const <String>[];
+      if (!mounted) return;
+      setState(() {
+        _mediaAssets = assets;
+        _selectedMediaAssetIds = selected.where((id) => assets.any((asset) => asset.assetId == id)).toSet();
+      });
+    } catch (_) {
+      if (mounted) _showImportMessage(AppTranslations.of(context).get('importFailed'));
+    } finally {
+      if (mounted) setState(() => _isLoadingMediaLibrary = false);
+    }
+  }
+
+  Future<void> _importMediaLibraryImages() async {
+    final bootstrap = widget.mediaStorageBootstrap;
+    if (bootstrap == null || _isImportingImages) {
+      _showImportMessage(AppTranslations.of(context).get('genericOperationFailed'));
+      return;
+    }
+    setState(() => _isImportingImages = true);
+    try {
+      final identity = await _identityProvider.loadIdentity();
+      final importer = LocalImageImportService(storeMediaStream: bootstrap.service.storeMediaStream);
+      final imported = await importer.importImages(ownerId: identity.ownerId);
+      await _loadMediaLibrary();
+      if (mounted) _showImportMessage(imported.isEmpty
+          ? AppTranslations.of(context).get('importCancelled')
+          : AppTranslations.of(context).get('importSuccess'));
+    } catch (_) {
+      if (mounted) _showImportMessage(AppTranslations.of(context).get('importFailed'));
+    } finally {
+      if (mounted) setState(() => _isImportingImages = false);
+    }
+  }
+
+  Future<void> _toggleMediaSelection(String assetId, bool selected) async {
+    final updated = Set<String>.from(_selectedMediaAssetIds);
+    if (selected) {
+      updated.add(assetId);
+    } else {
+      updated.remove(assetId);
+    }
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setStringList(selectedMediaStorageKey, updated.toList());
+      if (mounted) setState(() => _selectedMediaAssetIds = updated);
+    } catch (_) {
+      if (mounted) _showImportMessage(AppTranslations.of(context).get('genericOperationFailed'));
+    }
+  }
+
+  Future<void> _activateSelectedMedia() async {
+    final bootstrap = widget.mediaStorageBootstrap;
+    if (bootstrap == null || _selectedMediaAssetIds.isEmpty) return;
+    try {
+      final identity = await _identityProvider.loadIdentity();
+      final assets = await bootstrap.service.listAssets(identity.ownerId);
+      final selected = assets.where((asset) => _selectedMediaAssetIds.contains(asset.assetId)).toList();
+      if (selected.isEmpty) return;
+      final generatedAt = DateTime.now().toUtc();
+      final ids = selected.map((asset) => asset.assetId).toList();
+      final manifest = <String>[identity.ownerId, identity.screenId, ...ids].join('\\n');
+      final digest = sha256.convert(utf8.encode(manifest)).toString();
+      final active = await bootstrap.service.getActivePlaylist(ownerId: identity.ownerId, screenId: identity.screenId);
+      await bootstrap.service.createAndActivatePlaylist(
+        ownerId: identity.ownerId,
+        screenId: identity.screenId,
+        playlistId: 'library_${digest.substring(0, 20)}_${generatedAt.millisecondsSinceEpoch}',
+        revision: (active?.revision ?? 0) + 1,
+        manifestSha256: digest,
+        generatedAt: generatedAt,
+        items: [for (var i = 0; i < selected.length; i++) MediaPlaylistItem(assetId: selected[i].assetId, position: i, isRequired: true)],
+      );
+      await _refreshActivePlaylistAvailability();
+      await _loadMediaLibrary();
+      if (mounted) _showImportMessage(AppTranslations.of(context).get('mediaSelectionActivated'));
+    } catch (_) {
+      if (mounted) _showImportMessage(AppTranslations.of(context).get('genericOperationFailed'));
+    }
+  }
+
+  Future<void> _deleteMediaAsset(MediaAssetDescriptor asset) async {
+    final bootstrap = widget.mediaStorageBootstrap;
+    if (bootstrap == null) return;
+    try {
+      final identity = await _identityProvider.loadIdentity();
+      final active = await bootstrap.service.getActivePlaylist(ownerId: identity.ownerId, screenId: identity.screenId);
+      if (active?.items.any((item) => item.assetId == asset.assetId) == true) {
+        await _removeImportedImage(asset.assetId);
+      } else {
+        await bootstrap.service.deleteInactiveAsset(identity.ownerId, asset.assetId);
+      }
+      await _loadMediaLibrary();
+    } catch (_) {
+      if (mounted) _showImportMessage(AppTranslations.of(context).get('deleteAdvertisingImageFailed'));
+    }
+  }
+
 
   List<Product> products = [];
   StoreDisplaySettings _storeSettings = const StoreDisplaySettings();
@@ -1068,6 +1325,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _loadSavedProducts();
+    unawaited(_loadDailyCollections());
     _loadStoreSettings();
     _loadWeather();
     unawaited(_refreshActivePlaylistAvailability());
@@ -1628,8 +1886,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() => _isLoadingPlayback = true);
 
     try {
+      final selectedPlaylist = _productPlaylists.where((item) => item['id'] == _selectedProductPlaylistId).firstOrNull;
+      final selectedProductKeys = selectedPlaylist == null ? null : Set<String>.from(selectedPlaylist['productKeys'] as List);
+      final displayProducts = selectedProductKeys == null ? products : products.where((product) => selectedProductKeys.contains(_productKey(product))).toList();
       final catalogItems = <CatalogDisplayItem>[
-        for (final product in products)
+        for (final product in displayProducts)
           if (product.imagePaths.isEmpty)
             CatalogDisplayItem(
               name: product.name,
@@ -2280,6 +2541,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ),
   );
 
+
   Widget _homeSection(AppTranslations t) {
     return ListView(
       key: const PageStorageKey('home-section'),
@@ -2305,35 +2567,102 @@ class _DashboardScreenState extends State<DashboardScreen> {
           physics: const NeverScrollableScrollPhysics(),
           childAspectRatio: 1.65,
           children: [
-            _homeActionCard(
-              icon: Icons.inventory_2_outlined,
-              title: t.get('homeProducts'),
-              subtitle: '${products.length}',
-              onTap: () => setState(() => _selectedSection = 1),
-            ),
-            _homeActionCard(
-              icon: Icons.dashboard_customize_outlined,
-              title: t.get('homeTemplates'),
-              subtitle: t.get('displayTemplate'),
-              onTap: () => setState(() => _selectedSection = 3),
-            ),
-            _homeActionCard(
-              icon: Icons.video_library_outlined,
-              title: t.get('homeMedia'),
-              subtitle: t.get('importedDisplayMedia'),
-              onTap: () => setState(() => _selectedSection = 1),
-            ),
-            _homeActionCard(
-              icon: Icons.playlist_play_outlined,
-              title: t.get('homePlaylists'),
-              subtitle: '${_activePlaylistItems.length}',
-              onTap: () => setState(() => _selectedSection = 1),
-            ),
+            _homeActionCard(icon: Icons.inventory_2_outlined, title: t.get('homeProducts'), subtitle: '${products.length}', onTap: () => setState(() => _selectedSection = 1)),
+            _homeActionCard(icon: Icons.dashboard_customize_outlined, title: t.get('homeTemplates'), subtitle: t.get('displayTemplate'), onTap: () => setState(() => _selectedSection = 3)),
+            _homeActionCard(icon: Icons.video_library_outlined, title: t.get('homeMedia'), subtitle: '${_mediaAssets.length}', onTap: () { setState(() => _selectedSection = 4); unawaited(_loadMediaLibrary()); }),
+            _homeActionCard(icon: Icons.playlist_play_outlined, title: t.get('homePlaylists'), subtitle: '${_productPlaylists.length}', onTap: () => setState(() => _selectedSection = 5)),
           ],
         ),
       ],
     );
   }
+
+  Widget _mediaLibrarySection(AppTranslations t) => ListView(
+    key: const PageStorageKey('media-library-section'),
+    padding: const EdgeInsets.all(16),
+    children: [
+      _sectionCard(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(t.get('mediaLibraryTitle'), style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text(t.get('mediaLibraryDescription')),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilledButton.icon(
+            onPressed: _isImportingImages ? null : _importMediaLibraryImages,
+            icon: _isImportingImages ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add_photo_alternate_outlined),
+            label: Text(t.get('mediaAddFromGallery')),
+          ),
+          OutlinedButton.icon(onPressed: _isLoadingMediaLibrary ? null : _loadMediaLibrary, icon: const Icon(Icons.refresh), label: Text(t.get('refresh'))),
+          FilledButton.icon(onPressed: _selectedMediaAssetIds.isEmpty ? null : _activateSelectedMedia, icon: const Icon(Icons.tv), label: Text(t.get('mediaShowSelected'))),
+        ]),
+        const SizedBox(height: 12),
+        if (_isLoadingMediaLibrary) const Center(child: CircularProgressIndicator())
+        else if (_mediaAssets.isEmpty)
+          Padding(padding: const EdgeInsets.symmetric(vertical: 28), child: Center(child: Text(t.get('mediaLibraryEmpty'))))
+        else
+          ..._mediaAssets.map((asset) {
+            final active = _activePlaylistItems.any((item) => item.assetId == asset.assetId);
+            final visual = asset.mimeType.startsWith('image/') || asset.mimeType.startsWith('video/');
+            return Card(
+              key: ValueKey('media-asset-${asset.assetId}'),
+              child: CheckboxListTile(
+                value: _selectedMediaAssetIds.contains(asset.assetId),
+                onChanged: visual ? (value) => _toggleMediaSelection(asset.assetId, value == true) : null,
+                secondary: Icon(asset.mimeType.startsWith('video/') ? Icons.video_file_outlined : Icons.image_outlined),
+                title: Text(asset.mimeType.startsWith('video/') ? t.get('mediaVideo') : t.get('mediaImage')),
+                subtitle: Text('${(asset.byteSize / (1024 * 1024)).toStringAsFixed(1)} MB'),
+                controlAffinity: ListTileControlAffinity.leading,
+                isThreeLine: false,
+              ),
+            );
+          }),
+      ])),
+    ],
+  );
+
+  Widget _productPlaylistsSection(AppTranslations t) => ListView(
+    key: const PageStorageKey('product-playlists-section'),
+    padding: const EdgeInsets.all(16),
+    children: [
+      _sectionCard(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(t.get('playlistsTitle'), style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text(t.get('playlistsDescription')),
+        const SizedBox(height: 12),
+        FilledButton.icon(onPressed: _isSavingPlaylist ? null : _createProductPlaylist, icon: const Icon(Icons.add), label: Text(t.get('playlistCreate'))),
+        if (_productPlaylists.isEmpty)
+          Padding(padding: const EdgeInsets.symmetric(vertical: 28), child: Center(child: Text(t.get('playlistsEmpty')))),
+        ..._productPlaylists.map((playlist) {
+          final id = playlist['id'] as String;
+          final keys = Set<String>.from(playlist['productKeys'] as List);
+          return Card(
+            key: ValueKey('product-playlist-$id'),
+            child: ExpansionTile(
+              initiallyExpanded: _selectedProductPlaylistId == id,
+              title: Text(playlist['name'] as String),
+              subtitle: Text('${keys.length} / ${products.length}'),
+              leading: Radio<String>(value: id, groupValue: _selectedProductPlaylistId, onChanged: _selectProductPlaylist),
+              trailing: IconButton(tooltip: t.get('playlistDelete'), onPressed: () => _deleteProductPlaylist(id), icon: const Icon(Icons.delete_outline)),
+              children: [
+                if (products.isEmpty)
+                  Padding(padding: const EdgeInsets.all(16), child: Text(t.get('playlistAddProductsEmpty')))
+                else
+                  ...products.map((product) => CheckboxListTile(
+                    dense: true,
+                    value: keys.contains(_productKey(product)),
+                    title: Text(product.name),
+                    subtitle: Text(formatMoroccanPrice(product.price, Localizations.localeOf(context), unit: product.unit)),
+                    onChanged: (value) => _toggleProductInPlaylist(id, product, value == true),
+                  )),
+              ],
+            ),
+          );
+        }),
+        if (_productPlaylists.isNotEmpty)
+          TextButton.icon(onPressed: () => _selectProductPlaylist(null), icon: const Icon(Icons.select_all), label: Text(t.get('playlistShowAllProducts'))),
+      ])),
+    ],
+  );
 
   Widget _displaySection(AppTranslations t) => ListView(
     key: const PageStorageKey('display-section'),
@@ -2735,12 +3064,14 @@ Builder(
       _displaySection(t),
       _myStoreSection(t),
       _settingsSection(t, locale),
+      _mediaLibrarySection(t),
+      _productPlaylistsSection(t),
     ];
     final labels = [t.get('navHome'), t.get('navDisplay'), t.get('navStore'), t.get('navSettings')];
     final icons = [Icons.home_outlined, Icons.tv_outlined, Icons.storefront_outlined, Icons.settings_outlined];
     return Scaffold(
       appBar: AppBar(title: Text(t.get('appTitle'))),
-      body: IndexedStack(index: _selectedSection, children: sections),
+      body: IndexedStack(index: _selectedSection.clamp(0, sections.length - 1), children: sections),
       bottomNavigationBar: NavigationBar(
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         selectedIndex: _selectedSection,
