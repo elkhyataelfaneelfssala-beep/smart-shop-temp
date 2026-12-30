@@ -62,6 +62,8 @@ class StoreDisplaySettings {
     this.storeType,
     this.displayTemplate = StoreDisplayTemplate.fullScreen,
     this.displayTemplateManuallySelected = false,
+    this.productInfoBackground = ProductInfoBackground.translucent,
+    this.productInfoPosition = ProductInfoPosition.togetherBottom,
   });
 
   static const storeNameKey = 'smart_shop_display_store_name_v1';
@@ -75,6 +77,10 @@ class StoreDisplaySettings {
   static const displayTemplateKey = 'smart_shop_display_template_v1';
   static const displayTemplateManualSelectionKey =
       'smart_shop_display_template_manual_selection_v1';
+  static const productInfoBackgroundKey =
+      'smart_shop_display_product_info_background_v1';
+  static const productInfoPositionKey =
+      'smart_shop_display_product_info_position_v1';
 
   final String storeName;
   final bool showStoreName;
@@ -98,6 +104,8 @@ class StoreDisplaySettings {
     bool clearStoreType = false,
     StoreDisplayTemplate? displayTemplate,
     bool? displayTemplateManuallySelected,
+    ProductInfoBackground? productInfoBackground,
+    ProductInfoPosition? productInfoPosition,
   }) =>
       StoreDisplaySettings(
         storeName: storeName ?? this.storeName,
@@ -110,6 +118,9 @@ class StoreDisplaySettings {
         displayTemplate: displayTemplate ?? this.displayTemplate,
         displayTemplateManuallySelected:
             displayTemplateManuallySelected ?? this.displayTemplateManuallySelected,
+        productInfoBackground:
+            productInfoBackground ?? this.productInfoBackground,
+        productInfoPosition: productInfoPosition ?? this.productInfoPosition,
       );
 
   static Future<StoreDisplaySettings> load(
@@ -126,6 +137,12 @@ class StoreDisplaySettings {
       displayTemplate: StoreDisplayTemplate.fromStorage(preferences.getString(displayTemplateKey)),
       displayTemplateManuallySelected:
           preferences.getBool(displayTemplateManualSelectionKey) ?? false,
+      productInfoBackground: ProductInfoBackground.fromStorage(
+        preferences.getString(productInfoBackgroundKey),
+      ),
+      productInfoPosition: ProductInfoPosition.fromStorage(
+        preferences.getString(productInfoPositionKey),
+      ),
     );
   }
 
@@ -175,6 +192,14 @@ class StoreDisplaySettings {
       displayTemplateManualSelectionKey,
       displayTemplateManuallySelected,
     );
+    final productInfoBackgroundSaved = await preferences.setString(
+      productInfoBackgroundKey,
+      productInfoBackground.storageValue,
+    );
+    final productInfoPositionSaved = await preferences.setString(
+      productInfoPositionKey,
+      productInfoPosition.storageValue,
+    );
     return nameSaved &&
         nameVisibilitySaved &&
         clockVisibilitySaved &&
@@ -184,7 +209,9 @@ class StoreDisplaySettings {
         storeTypeSaved &&
         storeTypeCompletionSaved &&
         displayTemplateSaved &&
-        displayTemplateManualSelectionSaved;
+        displayTemplateManualSelectionSaved &&
+        productInfoBackgroundSaved &&
+        productInfoPositionSaved;
   }
 
   /// Returns the approved automatic display template for a canonical store type.
