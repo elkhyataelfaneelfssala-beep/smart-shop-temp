@@ -1751,6 +1751,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  void _showImportMessage(String message) {
+    _showProductMessage(message);
+  }
+
   void _showProductMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -1767,7 +1771,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _playlistAvailabilityFailed = false;
   bool _isCheckingPlaylistAvailability = true;
   List<PlaybackPlanItem> _activePlaylistItems = const [];
-  String _activePlaylistBaseDirectory = '';
 
   Future<void> _refreshActivePlaylistAvailability() async {
     try {
@@ -1778,7 +1781,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _hasActivePlaylist =
             result.status != ActivePlaylistPlaybackStatus.noActivePlaylist;
         _activePlaylistItems = result.items;
-        _activePlaylistBaseDirectory = result.baseDirectory ?? '';
         _playlistAvailabilityFailed = false;
         _isCheckingPlaylistAvailability = false;
       });
@@ -1787,7 +1789,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() {
         _hasActivePlaylist = false;
         _activePlaylistItems = const [];
-        _activePlaylistBaseDirectory = '';
         _playlistAvailabilityFailed = true;
         _isCheckingPlaylistAvailability = false;
       });
@@ -1813,33 +1814,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return loader.load(
       ownerId: identity.ownerId,
       screenId: identity.screenId,
-    );
-  }
-
-  Future<MediaActivatedPlaylist?> _importAndActivateImages({
-    required String ownerId,
-    required String screenId,
-  }) {
-    final injectedImporter = widget.importAndActivateImages;
-    if (injectedImporter != null) {
-      return injectedImporter(ownerId: ownerId, screenId: screenId);
-    }
-
-    final bootstrap = widget.mediaStorageBootstrap;
-    if (bootstrap == null) {
-      throw StateError('Media storage is not configured.');
-    }
-
-    final importService = LocalImageImportService(
-      storeMediaStream: bootstrap.service.storeMediaStream,
-    );
-    final playlistService = LocalImagePlaylistService(
-      importImages: importService.importImages,
-      createAndActivatePlaylist: bootstrap.service.createAndActivatePlaylist,
-    );
-    return playlistService.importAndActivate(
-      ownerId: ownerId,
-      screenId: screenId,
     );
   }
 
@@ -1872,7 +1846,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         setState(() {
           _hasActivePlaylist = false;
           _activePlaylistItems = const [];
-          _activePlaylistBaseDirectory = '';
         });
       } else {
         final canonicalManifest = <String>[
@@ -2674,6 +2647,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             onPressed: _isImportingImages ? null : _importMediaLibraryImages,
             icon: _isImportingImages ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add_photo_alternate_outlined),
             label: Text(t.get('mediaAddFromGallery')),
+          ),
+          OutlinedButton.icon(
+            onPressed: _isImportingImages ? null : _importMediaLibraryVideo,
+            icon: const Icon(Icons.video_call_outlined),
+            label: Text(t.get('mediaAddVideoFromGallery')),
           ),
           OutlinedButton.icon(onPressed: _isLoadingMediaLibrary ? null : _loadMediaLibrary, icon: const Icon(Icons.refresh), label: Text(t.get('refresh'))),
           FilledButton.icon(onPressed: _selectedMediaAssetIds.isEmpty ? null : _activateSelectedMedia, icon: const Icon(Icons.tv), label: Text(t.get('mediaShowSelected'))),
