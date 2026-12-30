@@ -216,7 +216,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('الرئيسية'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('معاينة شاشة العرض'));
+    await tester.tap(find.byKey(const ValueKey('home-display-preview-tap-target')));
     await tester.pumpAndSettle();
     expect(find.text('تحرير موضع وحجم الشريطين'), findsOneWidget);
     expect(tester.takeException(), isNull);
