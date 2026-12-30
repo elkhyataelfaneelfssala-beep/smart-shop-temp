@@ -201,9 +201,9 @@ void main() {
 
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('استيراد صور'), sectionKey: 'display-section');
-    expect(find.text('استيراد صور'), findsOneWidget);
-    await tester.tap(find.text('استيراد صور'));
+    await tester.tap(find.byKey(const ValueKey('display-open-media')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إضافة من المعرض'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -235,8 +235,9 @@ void main() {
 
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(tester, find.text('استيراد صور'), sectionKey: 'display-section');
-    await tester.tap(find.text('استيراد صور'));
+    await tester.tap(find.byKey(const ValueKey('display-open-media')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إضافة من المعرض'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -283,13 +284,13 @@ void main() {
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('تشغيل العرض'), sectionKey: 'display-section');
-    final emptyPlaylistTile = tester.widget<ListTile>(
+    final startButton = tester.widget<FilledButton>(
       find.ancestor(
         of: find.text('تشغيل العرض'),
-        matching: find.byType(ListTile),
+        matching: find.byType(FilledButton),
       ).first,
     );
-    expect(emptyPlaylistTile.enabled, isTrue);
+    expect(startButton.onPressed, isNotNull);
     expect(find.text('لا توجد قائمة بعد، استورد صوراً أولاً'), findsNothing);
     await tester.tap(find.text('تشغيل العرض'));
     await tester.pumpAndSettle();
@@ -574,11 +575,11 @@ void main() {
       findsOneWidget,
     );
     final remainingCatalog = find.descendant(
-      of: find.byKey(const PageStorageKey('display-section')),
+      of: find.byKey(const PageStorageKey('products-library-section')),
       matching: find.text('منتج ثان'),
     );
     final deletedCatalogProduct = find.descendant(
-      of: find.byKey(const PageStorageKey('display-section')),
+      of: find.byKey(const PageStorageKey('products-library-section')),
       matching: find.text('منتج تجريبي'),
     );
     expect(deletedCatalogProduct, findsOneWidget);
@@ -731,7 +732,7 @@ void main() {
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
 
-    final addProductButton = find.byKey(const ValueKey('add-product-button'));
+    final addProductButton = find.byKey(const ValueKey('products-add-button'));
     expect(addProductButton, findsOneWidget);
     await tester.ensureVisible(addProductButton);
     await tester.pumpAndSettle();
@@ -829,13 +830,13 @@ void main() {
     });
     await openUnifiedDisplay(tester);
 
-    final startButton = tester.widget<ListTile>(
+    final startButton = tester.widget<FilledButton>(
       find.ancestor(
         of: find.text('تشغيل العرض'),
-        matching: find.byType(ListTile),
+        matching: find.byType(FilledButton),
       ).first,
     );
-    expect(startButton.enabled, isFalse);
+    expect(startButton.onPressed, isNull);
     expect(
       find.text('أضف منتجاً أو استورد صوراً أولاً لتشغيل العرض'),
       findsOneWidget,
