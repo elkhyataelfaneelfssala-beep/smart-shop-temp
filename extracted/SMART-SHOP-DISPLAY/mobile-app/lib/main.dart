@@ -1192,6 +1192,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     bool? showStoreName,
     bool? showClock,
     bool? showPrayerTimes,
+    bool? showWeather,
+    bool? showGregorianDate,
+    bool? showHijriDate,
+    StoreTopBarStyle? topBarStyle,
     bool? showStoreLogo,
     String? storeType,
     StoreDisplayTemplate? displayTemplate,
@@ -1203,6 +1207,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       showStoreName: showStoreName,
       showClock: showClock,
       showPrayerTimes: showPrayerTimes,
+      showWeather: showWeather,
+      showGregorianDate: showGregorianDate,
+      showHijriDate: showHijriDate,
+      topBarStyle: topBarStyle,
       showStoreLogo: showStoreLogo,
       storeType: storeType,
       displayTemplate: displayTemplate,
@@ -1958,32 +1966,49 @@ class _DashboardScreenState extends State<DashboardScreen> {
             });
           }
           Widget bar(String key, ProductInfoBarSettings settings, String label) {
-            final center = Offset(settings.positionX, settings.positionY);
-            return LayoutBuilder(builder: (context, constraints) {
-              return Positioned(
-                left: (center.dx * constraints.maxWidth).clamp(0.0, constraints.maxWidth - 1),
-                top: (center.dy * constraints.maxHeight).clamp(0.0, constraints.maxHeight - 1),
-                child: GestureDetector(
-                  onLongPress: () => refresh(() => selected = key),
-                  onPanUpdate: (details) {
-
-                    final dx = details.delta.dx / constraints.maxWidth;
-                    final dy = details.delta.dy / constraints.maxHeight;
-                    refresh(() {
-                      final next = settings.copyWith(positionX: settings.positionX + dx, positionY: settings.positionY + dy);
-                      if (key == 'name') { name = next; } else { price = next; }
-                    });
-                  },
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border.all(color: selected == key ? Colors.amber : Colors.transparent, width: 3),
-                      borderRadius: BorderRadius.circular(8)),
-                    child: Padding(padding: const EdgeInsets.all(3),
-                      child: _previewProductBar(settings, label, isPrice: key == 'price', compact: false)),
+            final isSelected = selected == key;
+            return Align(
+              alignment: Alignment(
+                settings.positionX.clamp(0.0, 1.0) * 2 - 1,
+                settings.positionY.clamp(0.0, 1.0) * 2 - 1,
+              ),
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onLongPress: () => refresh(() => selected = key),
+                onPanStart: (_) => refresh(() => selected = key),
+                onPanUpdate: (details) {
+                  final box = context.findRenderObject() as RenderBox?;
+                  if (box == null || box.size.isEmpty) return;
+                  final dx = details.delta.dx / box.size.width;
+                  final dy = details.delta.dy / box.size.height;
+                  final next = settings.copyWith(
+                    positionX: (settings.positionX + dx).clamp(0.04, 0.96),
+                    positionY: (settings.positionY + dy).clamp(0.04, 0.96),
+                  );
+                  refresh(() {
+                    if (key == 'name') { name = next; } else { price = next; }
+                  });
+                },
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: isSelected ? Colors.amber : Colors.transparent,
+                      width: 2,
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 280),
+                      child: _previewProductBar(
+                        settings, label, isPrice: key == 'price', compact: false,
+                      ),
+                    ),
                   ),
                 ),
-              );
-            });
+              ),
+            );
           }
           final currentSettings = current();
           return Scaffold(
@@ -1992,43 +2017,159 @@ class _DashboardScreenState extends State<DashboardScreen> {
               backgroundColor: Colors.black,
               foregroundColor: Colors.white,
               title: const Text('تحرير موضع وحجم الشريطين'),
-              leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => Navigator.pop(context),
+              ),
               actions: [
-                TextButton(onPressed: () async {
-                  final updated = _storeSettings.copyWith(productNameBar: name, productPriceBar: price);
-                  final prefs = await SharedPreferences.getInstance();
-                  if (!await updated.save(prefs)) { _showStoreSettingsMessage(AppTranslations.of(context).get('storeNameSaveFailed')); return; }
-                  if (mounted) setState(() => _storeSettings = updated);
-                  if (context.mounted) Navigator.pop(context);
-                }, child: const Text('حفظ')),
+                TextButton(
+                  onPressed: () async {
+                    final updated = _storeSettings.copyWith(
+                      productNameBar: name, productPriceBar: price,
+                    );
+                    final prefs = await SharedPreferences.getInstance();
+                    if (!await updated.save(prefs)) {
+                      _showStoreSettingsMessage(
+                        AppTranslations.of(context).get('storeNameSaveFailed'),
+                      );
+                      return;
+                    }
+                    if (mounted) setState(() => _storeSettings = updated);
+                    if (context.mounted) Navigator.pop(context);
+                  },
+                  child: const Text('حفظ'),
+                ),
               ],
             ),
-            body: SafeArea(child: Column(children: [
-              Expanded(child: LayoutBuilder(builder: (context, constraints) => Stack(fit: StackFit.expand, children: [
-                if (imagePath != null) StoreDisplayImage(imagePath: imagePath, template: _storeSettings.displayTemplate)
-                else const ColoredBox(color: Color(0xFF20242B)),
-                bar('name', name, nameText),
-                bar('price', price, priceText),
-              ]))),
-              Padding(padding: const EdgeInsets.all(10), child: Column(children: [
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  ChoiceChip(label: const Text('شريط الاسم'), selected: selected == 'name', onSelected: (_) => refresh(() => selected = 'name')),
-                  const SizedBox(width: 8),
-                  ChoiceChip(label: const Text('شريط الثمن'), selected: selected == 'price', onSelected: (_) => refresh(() => selected = 'price')),
-                ]),
-                Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                  IconButton(onPressed: () => update(currentSettings.copyWith(scale: currentSettings.scale + 0.1)), icon: const Icon(Icons.add_circle, color: Colors.white, size: 32)),
-                  Text(currentSettings.scale.toStringAsFixed(1), style: const TextStyle(color: Colors.white)),
-                  IconButton(onPressed: () => update(currentSettings.copyWith(scale: currentSettings.scale - 0.1)), icon: const Icon(Icons.remove_circle, color: Colors.white, size: 32)),
-                  IconButton(onPressed: () => update(currentSettings.copyWith(positionY: currentSettings.positionY - 0.03)), icon: const Icon(Icons.keyboard_arrow_up, color: Colors.white)),
-                  IconButton(onPressed: () => update(currentSettings.copyWith(positionY: currentSettings.positionY + 0.03)), icon: const Icon(Icons.keyboard_arrow_down, color: Colors.white)),
-                  IconButton(onPressed: () => update(currentSettings.copyWith(positionX: currentSettings.positionX - 0.03)), icon: const Icon(Icons.keyboard_arrow_left, color: Colors.white)),
-                  IconButton(onPressed: () => update(currentSettings.copyWith(positionX: currentSettings.positionX + 0.03)), icon: const Icon(Icons.keyboard_arrow_right, color: Colors.white)),
-                  IconButton(onPressed: () => update(const ProductInfoBarSettings()), icon: const Icon(Icons.restart_alt, color: Colors.white)),
-                ]),
-                const Text('اضغط مطولاً على الشريط لتحديده، ثم اسحبه بالإصبع.', style: TextStyle(color: Colors.white70)),
-              ])),
-            ])),
+            body: SafeArea(
+              child: Column(
+                children: [
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => Stack(
+                        fit: StackFit.expand,
+                        clipBehavior: Clip.hardEdge,
+                        children: [
+                          if (imagePath != null)
+                            StoreDisplayImage(
+                              imagePath: imagePath,
+                              template: _storeSettings.displayTemplate,
+                            )
+                          else
+                            const ColoredBox(color: Color(0xFF20242B)),
+                          bar('name', name, nameText),
+                          bar('price', price, priceText),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                    color: const Color(0xFF17191D),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 8,
+                          children: [
+                            ChoiceChip(
+                              label: const Text('شريط الاسم'),
+                              selected: selected == 'name',
+                              onSelected: (_) => refresh(() => selected = 'name'),
+                            ),
+                            ChoiceChip(
+                              label: const Text('شريط الثمن'),
+                              selected: selected == 'price',
+                              onSelected: (_) => refresh(() => selected = 'price'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 2,
+                          runSpacing: 0,
+                          children: [
+                            IconButton(
+                              tooltip: 'تكبير',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => update(currentSettings.copyWith(scale: currentSettings.scale + 0.1)),
+                              icon: const Icon(Icons.add_circle, color: Colors.white),
+                            ),
+                            SizedBox(
+                              width: 34,
+                              child: Text(currentSettings.scale.toStringAsFixed(1),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white)),
+                            ),
+                            IconButton(
+                              tooltip: 'تصغير',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => update(currentSettings.copyWith(scale: currentSettings.scale - 0.1)),
+                              icon: const Icon(Icons.remove_circle, color: Colors.white),
+                            ),
+                            IconButton(
+                              tooltip: 'أعلى',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => update(currentSettings.copyWith(positionY: currentSettings.positionY - 0.02)),
+                              icon: const Icon(Icons.keyboard_arrow_up, color: Colors.white),
+                            ),
+                            IconButton(
+                              tooltip: 'أسفل',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => update(currentSettings.copyWith(positionY: currentSettings.positionY + 0.02)),
+                              icon: const Icon(Icons.keyboard_arrow_down, color: Colors.white),
+                            ),
+                            IconButton(
+                              tooltip: 'يسار',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => update(currentSettings.copyWith(positionX: currentSettings.positionX - 0.02)),
+                              icon: const Icon(Icons.keyboard_arrow_left, color: Colors.white),
+                            ),
+                            IconButton(
+                              tooltip: 'يمين',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => update(currentSettings.copyWith(positionX: currentSettings.positionX + 0.02)),
+                              icon: const Icon(Icons.keyboard_arrow_right, color: Colors.white),
+                            ),
+                            IconButton(
+                              tooltip: 'إعادة الضبط',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => update(
+                                selected == 'name'
+                                  ? const ProductInfoBarSettings(positionX: 0.5, positionY: 0.88)
+                                  : const ProductInfoBarSettings(positionX: 0.12, positionY: 0.12),
+                              ),
+                              icon: const Icon(Icons.restart_alt, color: Colors.white),
+                            ),
+                          ],
+                        ),
+                        ExpansionTile(
+                          tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+                          title: const Text('خيارات متقدمة لكل شريط',
+                            style: TextStyle(color: Colors.white)),
+                          collapsedIconColor: Colors.white70,
+                          iconColor: Colors.white,
+                          children: [
+                            _productBarEditor(isPrice: false),
+                            const SizedBox(height: 8),
+                            _productBarEditor(isPrice: true),
+                          ],
+                        ),
+                        const Text(
+                          'اضغط مطولاً لتحديد الشريط، ثم اسحبه. أدوات الحجم والاتجاه تخص الشريط المحدد فقط.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white70, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           );
         }),
     ));
@@ -2070,7 +2211,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: ConstrainedBox(constraints: BoxConstraints(maxWidth: constraints.maxWidth - 8),
                       child: _previewProductBar(priceBar, priceText, isPrice: true, compact: true))),
               ])),
-            PositionedDirectional(top: 5, end: 5, child: DecoratedBox(
+            PositionedDirectional(top: 5, start: 5, child: DecoratedBox(
               decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(8)),
               child: Padding(padding: const EdgeInsets.all(4), child: _homeStoreIdentity(logoSize: 26)))),
             PositionedDirectional(bottom: 5, start: 5, child: const Icon(Icons.open_in_full, color: Colors.white70, size: 17)),
@@ -2081,6 +2222,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
       Text('اضغط على المعاينة لتحرير موضع وحجم الشريطين', style: Theme.of(context).textTheme.bodySmall),
     ]));
   }
+
+  Widget _homeActionCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Row(
+          children: [
+            Icon(icon, size: 25, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, size: 18),
+          ],
+        ),
+      ),
+    ),
+  );
 
   Widget _homeSection(AppTranslations t) {
     return ListView(
@@ -2099,15 +2274,39 @@ class _DashboardScreenState extends State<DashboardScreen> {
             label: Text(t.get('startUnifiedDisplay'), style: const TextStyle(fontSize: 17)),
           ),
         ),
-        _sectionCard(
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.view_carousel_outlined),
-            title: Text(t.get('displayContent')),
-            subtitle: Text('${products.length}'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => setState(() => _selectedSection = 1),
-          ),
+        GridView.count(
+          crossAxisCount: 2,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          childAspectRatio: 1.65,
+          children: [
+            _homeActionCard(
+              icon: Icons.inventory_2_outlined,
+              title: t.get('addProduct'),
+              subtitle: '${products.length}',
+              onTap: () => setState(() => _selectedSection = 1),
+            ),
+            _homeActionCard(
+              icon: Icons.dashboard_customize_outlined,
+              title: t.get('displayTemplate'),
+              subtitle: t.get('displayPreview'),
+              onTap: () => setState(() => _selectedSection = 3),
+            ),
+            _homeActionCard(
+              icon: Icons.video_library_outlined,
+              title: t.get('importDisplayImages'),
+              subtitle: t.get('importedDisplayMedia'),
+              onTap: () => setState(() => _selectedSection = 1),
+            ),
+            _homeActionCard(
+              icon: Icons.playlist_play_outlined,
+              title: t.get('displayContent'),
+              subtitle: '${_activePlaylistItems.length}',
+              onTap: () => setState(() => _selectedSection = 1),
+            ),
+          ],
         ),
       ],
     );
@@ -2231,56 +2430,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ? _startUnifiedDisplay
             : null,
       )),
-      _sectionCard(Column(children: [
-        DropdownButtonFormField<StoreDisplayTemplate>(
-          key: const ValueKey('display-template-selector'),
-          value: _storeSettings.displayTemplate,
-          decoration: InputDecoration(labelText: t.get('displayTemplate')),
-          items: StoreDisplayTemplate.values.map((template) =>
-            DropdownMenuItem<StoreDisplayTemplate>(
-              value: template,
-              child: Text(t.get(switch (template) {
-                StoreDisplayTemplate.fullScreen => 'templateFullScreen',
-                StoreDisplayTemplate.blurredBackground => 'templateBlurredBackground',
-                StoreDisplayTemplate.infoBar => 'templateInfoBar',
-              })),
-            ),
-          ).toList(),
-          onChanged: (value) {
-            if (value != null) _saveStoreSettings(displayTemplate: value);
-          },
-        ),
-        const SizedBox(height: 12),
-        _productBarEditor(isPrice: false),
-        const SizedBox(height: 10),
-        _productBarEditor(isPrice: true),
-        const SizedBox(height: 12),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(t.get('showStoreName')),
-          value: _storeSettings.showStoreName,
-          onChanged: (value) => _saveStoreSettings(showStoreName: value),
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(t.get('showClock')),
-          value: _storeSettings.showClock,
-          onChanged: (value) => _saveStoreSettings(showClock: value),
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(t.get('weatherShow')),
-          value: _weatherEnabled,
-          onChanged: _setWeatherEnabled,
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(t.get('showPrayerTimes')),
-          value: _storeSettings.showPrayerTimes,
-          onChanged: (value) => _saveStoreSettings(showPrayerTimes: value),
-        ),
-      ])),
-
     ],
   );
 
@@ -2323,6 +2472,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ],
     );
   }
+
+  Widget _myStoreSection(AppTranslations t) => ListView(
+    key: const PageStorageKey('my-store-section'),
+    padding: const EdgeInsets.all(16),
+    children: [
+      _sectionCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(_storeSettings.storeName.trim().isEmpty ? t.get('storeDisplaySettings') : _storeSettings.storeName,
+            style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          Row(children: [
+            _logoPreview(size: 64),
+            const SizedBox(width: 12),
+            Expanded(child: Text(
+              StoreTypeCatalog.all.where((item) => item.value == _storeSettings.storeType).map((item) => t.get(item.translationKey)).firstOrNull ?? t.get('storeTypeSelectionTitle'),
+            )),
+          ]),
+          const SizedBox(height: 12),
+          Text('${products.length} · ${_activePlaylistItems.length}'),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _selectedSection = 3),
+              icon: const Icon(Icons.settings_outlined),
+              label: Text(t.get('navSettings')),
+            ),
+          ),
+        ],
+      )),
+    ],
+  );
 
   Widget _settingsSection(AppTranslations t, Locale locale) => ListView(
     key: const PageStorageKey('settings-section'),
@@ -2423,6 +2604,73 @@ Builder(
       _sectionCard(Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text('إعدادات الشريط العلوي', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<StoreTopBarStyle>(
+            key: const ValueKey('top-bar-style-selector'),
+            value: _storeSettings.topBarStyle,
+            decoration: const InputDecoration(labelText: 'شكل الشريط'),
+            items: StoreTopBarStyle.values.map((style) => DropdownMenuItem(
+              value: style,
+              child: Text(switch (style) {
+                StoreTopBarStyle.glass => 'زجاجي شفاف',
+                StoreTopBarStyle.metallicGold => 'ميتاليك ذهبي',
+                StoreTopBarStyle.metallicSilver => 'ميتاليك فضي',
+                StoreTopBarStyle.metallicBlack => 'أسود',
+                StoreTopBarStyle.storeTheme => 'لون السمة',
+              }),
+            )).toList(),
+            onChanged: (value) {
+              if (value != null) _saveStoreSettings(topBarStyle: value);
+            },
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(t.get('showStoreName')),
+            value: _storeSettings.showStoreName,
+            onChanged: (value) => _saveStoreSettings(showStoreName: value),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('إظهار الساعة والتاريخ الميلادي'),
+            value: _storeSettings.showClock,
+            onChanged: (value) => _saveStoreSettings(showClock: value),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(t.get('weatherShow')),
+            value: _storeSettings.showWeather,
+            onChanged: (value) => _saveStoreSettings(showWeather: value),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('إظهار الصلاة والتاريخ الهجري'),
+            value: _storeSettings.showPrayerTimes,
+            onChanged: (value) => _saveStoreSettings(showPrayerTimes: value),
+          ),
+        ],
+      )),
+      _sectionCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('تفاصيل التاريخ', style: Theme.of(context).textTheme.titleMedium),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('التاريخ الميلادي'),
+            value: _storeSettings.showGregorianDate,
+            onChanged: (value) => _saveStoreSettings(showGregorianDate: value),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('التاريخ الهجري'),
+            value: _storeSettings.showHijriDate,
+            onChanged: (value) => _saveStoreSettings(showHijriDate: value),
+          ),
+        ],
+      )),
+      _sectionCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Text(t.get('weatherCity'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           DropdownButtonFormField<MoroccanCity>(
@@ -2452,10 +2700,11 @@ Builder(
     final sections = [
       _homeSection(t),
       _displaySection(t),
+      _myStoreSection(t),
       _settingsSection(t, locale),
     ];
-    final labels = [t.get('navHome'), t.get('navDisplay'), t.get('navSettings')];
-    final icons = [Icons.home_outlined, Icons.tv_outlined, Icons.settings_outlined];
+    final labels = [t.get('navHome'), t.get('navDisplay'), 'متجري', t.get('navSettings')];
+    final icons = [Icons.home_outlined, Icons.tv_outlined, Icons.storefront_outlined, Icons.settings_outlined];
     return Scaffold(
       appBar: AppBar(title: Text(t.get('appTitle'))),
       body: IndexedStack(index: _selectedSection, children: sections),
@@ -2463,9 +2712,9 @@ Builder(
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         selectedIndex: _selectedSection,
         onDestinationSelected: (index) => setState(() => _selectedSection = index),
-        destinations: List.generate(3, (index) => NavigationDestination(
+        destinations: List.generate(4, (index) => NavigationDestination(
           icon: Icon(icons[index]),
-          selectedIcon: Icon([Icons.home, Icons.tv, Icons.settings][index]),
+          selectedIcon: Icon([Icons.home, Icons.tv, Icons.storefront, Icons.settings][index]),
           label: labels[index],
         )),
       ),
