@@ -171,7 +171,7 @@ void main() {
       const productsJson =
           '[{"name":"منتج محفوظ","price":70,"currency":"MAD","imagePaths":[]} ]';
       SharedPreferences.setMockInitialValues({
-        StoreDisplaySettings.storeTypeKey: 'clothing',
+        StoreDisplaySettings.storeTypeKey: 'mens_clothing',
         StoreDisplaySettings.storeTypeSelectionCompletedKey: true,
         'smart_shop_display_products_v1': productsJson,
       });
@@ -186,20 +186,21 @@ void main() {
         matching: find.byType(Scrollable),
       ).first;
       await tester.scrollUntilVisible(
-        find.byType(DropdownButtonFormField<String>),
+        find.byKey(const ValueKey('store-type-settings-entry')),
         250,
         scrollable: settingsScroll,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.tap(find.byKey(const ValueKey('store-type-settings-entry')));
       await tester.pumpAndSettle();
+
       await tester.scrollUntilVisible(
         find.text('رياضة'),
-        100,
-        scrollable: find.byType(Scrollable).last,
+        180,
+        scrollable: find.byType(SingleChildScrollView).last,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('رياضة').last);
+      await tester.tap(find.text('رياضة'));
       await tester.pumpAndSettle();
 
       final preferences = await SharedPreferences.getInstance();
@@ -211,9 +212,24 @@ void main() {
         preferences.getString('smart_shop_display_products_v1'),
         productsJson,
       );
+      expect(find.text('رياضة'), findsOneWidget);
     },
   );
 
+  testWidgets('first run shows all four store type category headings',
+      (tester) async {
+    await tester.pumpWidget(const SmartShopDisplayApp());
+    await tester.pumpAndSettle();
+
+    final translations = AppTranslations(const Locale('ar'));
+    for (final key in StoreTypeCatalog.categories.keys) {
+      expect(
+        find.text(translations.get(key)),
+        findsOneWidget,
+        reason: 'Missing first-run category heading: $key',
+      );
+    }
+  });
 
   test('defines all 33 store types in the four approved categories', () {
     const categories = <String, List<String>>{
