@@ -2312,7 +2312,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               template: _storeSettings.displayTemplate,
                             )
                           else
-                            const ColoredBox(color: Color(0xFF20242B)),
+                            const ColoredBox(
+                              key: ValueKey('editor-background-image'),
+                              color: Color(0xFF20242B),
+                            ),
                           bar('name', name, nameText, constraints.maxWidth, constraints.maxHeight),
                           bar('price', price, priceText, constraints.maxWidth, constraints.maxHeight),
                         ],
