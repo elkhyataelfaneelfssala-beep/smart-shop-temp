@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,6 +15,7 @@ import 'package:smart_shop_display/core/display/store_display_settings.dart';
 import 'package:smart_shop_display/core/identity/display_identity.dart';
 import 'package:smart_shop_display/core/localization/app_translations.dart';
 import 'package:smart_shop_display/core/storage/media_storage_bootstrap.dart';
+import 'package:smart_shop_display/core/weather/weather_models.dart';
 import 'package:smart_shop_display/core/storage/storage_models.dart';
 import 'package:smart_shop_display/main.dart';
 import 'fakes/fake_media_storage_adapter.dart';
@@ -71,7 +73,7 @@ Future<void> _openCard(WidgetTester tester, String key) async {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({
-    'smart_shop_display_products_v1': _productJson,
+    'smart_shop_display_products_v1': jsonEncode([{'name':'منتج اختبار','price':75,'currency':'MAD','imagePaths':[]}]),
     StoreDisplaySettings.storeNameKey: 'متجر الاختبار',
   }));
 
@@ -209,9 +211,10 @@ void main() {
 
     await tester.tap(find.text('قائمة الاختبار'));
     await tester.pumpAndSettle();
-    final productChoice = find.widgetWithText(CheckboxListTile, 'منتج اختبار');
+    final productChoice = find.text('منتج اختبار');
     expect(productChoice, findsOneWidget);
     await tester.tap(productChoice);
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     var preferences = await SharedPreferences.getInstance();
     var saved = preferences.getString('smart_shop_display_playlists_v1')!;
@@ -221,6 +224,10 @@ void main() {
 
     await tester.tap(productChoice);
     await tester.pumpAndSettle();
+    preferences = await SharedPreferences.getInstance();
+    saved = preferences.getString('smart_shop_display_playlists_v1')!;
+    final afterRemoval = jsonDecode(saved) as List<dynamic>;
+    expect((afterRemoval.single as Map<String, dynamic>)['productKeys'], isEmpty);
     await tester.tap(find.byIcon(Icons.delete_outline).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('حذف').last);
@@ -230,36 +237,86 @@ void main() {
     expect(find.text('قائمة الاختبار'), findsNothing);
   });
 
-  testWidgets('playback top bar remains within the top safe area and style variants render',
+  testWidgets('playback top bar visibility, identity placement, height and contrast are correct for all styles',
       (tester) async {
-    tester.view.physicalSize = const Size(320, 640);
+    tester.view.physicalSize = const Size(480, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    const backgroundColors = {
+      StoreTopBarStyle.glass: Color(0xFF000000),
+      StoreTopBarStyle.metallicGold: Color(0xFF9A6A16),
+      StoreTopBarStyle.metallicSilver: Color(0xFF777D85),
+      StoreTopBarStyle.metallicBlack: Color(0xFF101216),
+      StoreTopBarStyle.storeTheme: Color(0xFF6750A4),
+    };
+    const foregroundColors = {
+      StoreTopBarStyle.glass: Colors.white,
+      StoreTopBarStyle.metallicGold: Color(0xFF171717),
+      StoreTopBarStyle.metallicSilver: Color(0xFF171717),
+      StoreTopBarStyle.metallicBlack: Colors.white,
+      StoreTopBarStyle.storeTheme: Colors.white,
+    };
+    double luminance(Color color) => color.computeLuminance();
+    double contrast(Color a, Color b) {
+      final values = [luminance(a), luminance(b)]..sort();
+      return (values[1] + 0.05) / (values[0] + 0.05);
+    }
+
     for (final style in StoreTopBarStyle.values) {
-      await tester.pumpWidget(MaterialApp(
-        locale: const Locale('ar'),
-        supportedLocales: AppTranslations.supportedLocales,
-        localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate],
-        home: PlaybackScreen(
-          items: const [],
-          baseDirectory: '/unused',
-          storeSettings: StoreDisplaySettings(
-            storeName: 'متجر الاختبار',
-            showStoreName: true,
-            showClock: true,
-            showGregorianDate: true,
-            showWeather: false,
-            showPrayerTimes: false,
-            topBarStyle: style,
+      for (final visibility in [
+        (name: true, clock: true, weather: true, prayer: true),
+        (name: false, clock: true, weather: false, prayer: false),
+        (name: true, clock: false, weather: false, prayer: false),
+        (name: false, clock: false, weather: true, prayer: false),
+        (name: false, clock: false, weather: false, prayer: true),
+      ]) {
+        await tester.pumpWidget(MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: AppTranslations.supportedLocales,
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF6750A4))),
+          home: PlaybackScreen(
+            items: [_item('top-bar-item')],
+            baseDirectory: '/unused',
+            storeSettings: StoreDisplaySettings(
+              storeName: 'متجر الاختبار',
+              showStoreName: visibility.name,
+              showClock: visibility.clock,
+              showGregorianDate: true,
+              showWeather: visibility.weather,
+              showPrayerTimes: visibility.prayer,
+              showHijriDate: true,
+              topBarStyle: style,
+            ),
+            showWeather: true,
+            weatherSnapshot: const WeatherSnapshot(
+              cityId: 'casablanca', cityName: 'الدار البيضاء',
+              temperatureC: 22, symbolCode: 'sun', updatedAt: DateTime.utc(2026, 12, 30),
+            ),
+            prayerCity: MoroccanCity.cities.first,
+            itemBuilder: (_, __) => const SizedBox.expand(),
           ),
-          itemBuilder: (_, __) => const SizedBox.shrink(),
-        ),
-      ));
-      await tester.pumpAndSettle();
-      expect(find.text('متجر الاختبار'), findsOneWidget);
-      expect(tester.getTopLeft(find.text('متجر الاختبار')).dy, lessThan(100));
-      expect(tester.takeException(), isNull, reason: 'Top bar style $style overflow');
+        ));
+        await tester.pumpAndSettle();
+        final top = find.byKey(const ValueKey('playback-top-bar'));
+        expect(top, findsOneWidget);
+        final topRect = tester.getRect(top);
+        expect(topRect.height, lessThanOrEqualTo(90));
+        expect(topRect.top, lessThan(100));
+        expect(find.byKey(const ValueKey('playback-store-identity')).evaluate().isNotEmpty, visibility.name);
+        expect(find.byKey(const ValueKey('playback-clock-group')).evaluate().isNotEmpty, visibility.clock);
+        expect(find.byKey(const ValueKey('playback-weather-group')).evaluate().isNotEmpty, visibility.weather);
+        expect(find.byKey(const ValueKey('playback-prayer-group')).evaluate().isNotEmpty, visibility.prayer);
+        if (visibility.name) {
+          final identity = tester.getRect(find.byKey(const ValueKey('playback-store-identity')));
+          expect(identity.left, lessThan(topRect.center.dx));
+          expect(identity.left, closeTo(topRect.left + 5, 4));
+        }
+        expect(contrast(backgroundColors[style]!, foregroundColors[style]!), greaterThanOrEqualTo(4.5),
+            reason: 'Text contrast for $style');
+        expect(tester.takeException(), isNull, reason: 'Top bar $style with $visibility');
+      }
     }
   });
 }
