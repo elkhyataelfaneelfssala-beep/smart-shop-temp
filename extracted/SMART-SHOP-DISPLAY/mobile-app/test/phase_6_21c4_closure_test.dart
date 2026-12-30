@@ -360,14 +360,14 @@ void main() {
     await tester.pump();
     print('MEDIA_TRACE image first pump complete');
     await _openCard(tester, 'home-card-media');
-    await tester.tap(find.text('إضافة من المعرض'));
-    print('MEDIA_TRACE image tap dispatched');
     await tester.runAsync(() async {
-      print('MEDIA_TRACE image real-async import wait start');
+      print('MEDIA_TRACE image real-async tap and import start');
+      await tester.tap(find.text('إضافة من المعرض'));
+      print('MEDIA_TRACE image tap dispatched in real-async zone');
       for (var i = 0; i < 40 && adapter.committedAssetCount == 0; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
-      print('MEDIA_TRACE image real-async import wait complete count=${adapter.committedAssetCount}');
+      print('MEDIA_TRACE image real-async tap and import complete count=${adapter.committedAssetCount}');
     });
     await tester.pump(const Duration(milliseconds: 100));
     print('MEDIA_TRACE image UI refresh pump complete');
@@ -399,14 +399,14 @@ void main() {
     await tester.pump();
     print('MEDIA_TRACE video first pump complete');
     await _openCard(tester, 'home-card-media');
-    await tester.tap(find.text('إضافة فيديو من المعرض'));
-    print('MEDIA_TRACE video tap dispatched');
     await tester.runAsync(() async {
-      print('MEDIA_TRACE video real-async import wait start');
+      print('MEDIA_TRACE video real-async tap and import start');
+      await tester.tap(find.text('إضافة فيديو من المعرض'));
+      print('MEDIA_TRACE video tap dispatched in real-async zone');
       for (var i = 0; i < 40 && adapter.committedAssetCount == 0; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
-      print('MEDIA_TRACE video real-async import wait complete count=${adapter.committedAssetCount}');
+      print('MEDIA_TRACE video real-async tap and import complete count=${adapter.committedAssetCount}');
     });
     await tester.pump(const Duration(milliseconds: 100));
     print('MEDIA_TRACE video UI refresh pump complete');
