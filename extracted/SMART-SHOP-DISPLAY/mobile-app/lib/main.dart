@@ -1053,10 +1053,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<MediaAssetDescriptor> _mediaAssets = [];
   Set<String> _selectedMediaAssetIds = {};
   bool _isLoadingMediaLibrary = false;
-  bool _isSavingPlaylist = false;
 
   String _productKey(Product product) =>
       sha256.convert(utf8.encode(jsonEncode(product.toJson()))).toString();
+
+  Map<String, dynamic>? _selectedPlaylist() {
+    for (final playlist in _productPlaylists) {
+      if (playlist['id'] == _selectedProductPlaylistId) return playlist;
+    }
+    return null;
+  }
 
   Future<void> _loadDailyCollections() async {
     final preferences = await SharedPreferences.getInstance();
@@ -1886,7 +1892,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() => _isLoadingPlayback = true);
 
     try {
-      final selectedPlaylist = _productPlaylists.where((item) => item['id'] == _selectedProductPlaylistId).firstOrNull;
+      final selectedPlaylist = _selectedPlaylist();
       final selectedProductKeys = selectedPlaylist == null ? null : Set<String>.from(selectedPlaylist['productKeys'] as List);
       final displayProducts = selectedProductKeys == null ? products : products.where((product) => selectedProductKeys.contains(_productKey(product))).toList();
       final catalogItems = <CatalogDisplayItem>[
@@ -2605,14 +2611,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
             final visual = asset.mimeType.startsWith('image/') || asset.mimeType.startsWith('video/');
             return Card(
               key: ValueKey('media-asset-${asset.assetId}'),
-              child: CheckboxListTile(
-                value: _selectedMediaAssetIds.contains(asset.assetId),
-                onChanged: visual ? (value) => _toggleMediaSelection(asset.assetId, value == true) : null,
-                secondary: Icon(asset.mimeType.startsWith('video/') ? Icons.video_file_outlined : Icons.image_outlined),
+              child: ListTile(
+                leading: Checkbox(
+                  value: _selectedMediaAssetIds.contains(asset.assetId),
+                  onChanged: visual ? (value) => _toggleMediaSelection(asset.assetId, value == true) : null,
+                ),
                 title: Text(asset.mimeType.startsWith('video/') ? t.get('mediaVideo') : t.get('mediaImage')),
                 subtitle: Text('${(asset.byteSize / (1024 * 1024)).toStringAsFixed(1)} MB'),
-                controlAffinity: ListTileControlAffinity.leading,
-                isThreeLine: false,
+                trailing: IconButton(
+                  tooltip: t.get('deleteAdvertisingImage'),
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => _deleteMediaAsset(asset),
+                ),
+                onTap: visual ? () => _toggleMediaSelection(asset.assetId, !_selectedMediaAssetIds.contains(asset.assetId)) : null,
               ),
             );
           }),
@@ -2629,7 +2640,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 8),
         Text(t.get('playlistsDescription')),
         const SizedBox(height: 12),
-        FilledButton.icon(onPressed: _isSavingPlaylist ? null : _createProductPlaylist, icon: const Icon(Icons.add), label: Text(t.get('playlistCreate'))),
+        FilledButton.icon(onPressed: _createProductPlaylist, icon: const Icon(Icons.add), label: Text(t.get('playlistCreate'))),
         if (_productPlaylists.isEmpty)
           Padding(padding: const EdgeInsets.symmetric(vertical: 28), child: Center(child: Text(t.get('playlistsEmpty')))),
         ..._productPlaylists.map((playlist) {
@@ -3070,11 +3081,16 @@ Builder(
     final labels = [t.get('navHome'), t.get('navDisplay'), t.get('navStore'), t.get('navSettings')];
     final icons = [Icons.home_outlined, Icons.tv_outlined, Icons.storefront_outlined, Icons.settings_outlined];
     return Scaffold(
-      appBar: AppBar(title: Text(t.get('appTitle'))),
+      appBar: AppBar(
+        leading: _selectedSection >= 4
+            ? IconButton(tooltip: t.get('navHome'), icon: const Icon(Icons.arrow_back), onPressed: () => setState(() => _selectedSection = 0))
+            : null,
+        title: Text(_selectedSection == 4 ? t.get('mediaLibraryTitle') : _selectedSection == 5 ? t.get('playlistsTitle') : t.get('appTitle')),
+      ),
       body: IndexedStack(index: _selectedSection.clamp(0, sections.length - 1), children: sections),
       bottomNavigationBar: NavigationBar(
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        selectedIndex: _selectedSection,
+        selectedIndex: _selectedSection < 4 ? _selectedSection : 0,
         onDestinationSelected: (index) => setState(() => _selectedSection = index),
         destinations: List.generate(4, (index) => NavigationDestination(
           icon: Icon(icons[index]),
