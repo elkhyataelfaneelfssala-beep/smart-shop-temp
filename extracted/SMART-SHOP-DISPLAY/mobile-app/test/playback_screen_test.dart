@@ -143,7 +143,8 @@ void main() {
         ),
       );
 
-      final image = tester.widget<Image>(find.byType(Image));
+      const imagePath = '/unused/injected/base/fit-image.jpg';
+      final image = tester.widget<Image>(find.byKey(const ValueKey(imagePath)));
       expect(image.fit, BoxFit.contain);
     });
 
