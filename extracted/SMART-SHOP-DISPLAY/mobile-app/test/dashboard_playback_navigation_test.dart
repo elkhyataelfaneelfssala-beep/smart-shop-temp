@@ -135,6 +135,16 @@ Future<void> _scrollUntilVisible(
   await tester.pumpAndSettle();
 }
 
+Future<void> _openHomeCard(WidgetTester tester, String key) async {
+  await tester.tap(find.byType(NavigationDestination).first);
+  await tester.pumpAndSettle();
+  final card = find.byKey(ValueKey(key));
+  await tester.ensureVisible(card);
+  await tester.pumpAndSettle();
+  await tester.tap(find.descendant(of: card, matching: find.byType(InkWell)));
+  await tester.pumpAndSettle();
+}
+
 Finder _editProductFields() => find.descendant(
   of: find.byType(AlertDialog),
   matching: find.byType(TextField),
@@ -199,10 +209,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('العرض'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('display-open-media')));
-    await tester.pumpAndSettle();
+    await _openHomeCard(tester, 'home-card-media');
     await tester.tap(find.text('إضافة من المعرض'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -233,10 +240,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('العرض'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('display-open-media')));
-    await tester.pumpAndSettle();
+    await _openHomeCard(tester, 'home-card-media');
     await tester.tap(find.text('إضافة من المعرض'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -304,12 +308,9 @@ void main() {
       loadPlayback: (_) async => _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('العرض'));
-    await tester.pumpAndSettle();
     expect(find.text('منتج تجريبي'), findsNothing);
     expect(find.text('منتج ثان'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('display-open-products')));
-    await tester.pumpAndSettle();
+    await _openHomeCard(tester, 'home-card-products');
     await tester.tap(find.byKey(const ValueKey('products-add-button')));
     await tester.pumpAndSettle();
     final nameField = tester.widget<TextField>(
@@ -343,8 +344,8 @@ void main() {
     expect(find.text('صورة إعلانية'), findsOneWidget);
     expect(find.byKey(const ValueKey('display-product-0')), findsOneWidget);
     expect(find.byKey(const ValueKey('display-ad-ad-one')), findsOneWidget);
-    expect(find.text('إضافة منتج'), findsOneWidget);
-    expect(find.text('استيراد صور'), findsOneWidget);
+    expect(find.text('إضافة منتج'), findsNothing);
+    expect(find.text('استيراد صور'), findsNothing);
     expect(find.text('المنتجات'), findsNothing);
   });
 
@@ -649,11 +650,10 @@ void main() {
           _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('العرض'));
-    await tester.pumpAndSettle();
+    await _openHomeCard(tester, 'home-card-products');
 
     Future<void> add(String name, String price) async {
-      await tester.tap(find.text('إضافة منتج'));
+      await tester.tap(find.byKey(const ValueKey('products-add-button')));
       await tester.pumpAndSettle();
       final fields = find.descendant(
         of: find.byType(AlertDialog),
@@ -684,10 +684,9 @@ void main() {
           _result(ActivePlaylistPlaybackStatus.noActivePlaylist),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('العرض'));
-    await tester.pumpAndSettle();
+    await _openHomeCard(tester, 'home-card-products');
 
-    final addProductButton = find.text('إضافة منتج').first;
+    final addProductButton = find.byKey(const ValueKey('products-add-button'));
     await tester.ensureVisible(addProductButton);
     await tester.pumpAndSettle();
     await tester.tap(addProductButton);
@@ -701,7 +700,7 @@ void main() {
     await tester.tap(find.text('إلغاء'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('إضافة منتج'));
+    await tester.tap(find.byKey(const ValueKey('products-add-button')));
     await tester.pumpAndSettle();
     final reopened = find.descendant(
       of: find.byType(AlertDialog),
