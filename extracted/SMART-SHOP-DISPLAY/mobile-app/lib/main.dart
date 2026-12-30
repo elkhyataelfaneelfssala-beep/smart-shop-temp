@@ -23,7 +23,6 @@ import 'core/localization/app_translations.dart';
 import 'core/products/product_images_draft.dart';
 import 'core/identity/local_display_identity_provider.dart';
 import 'core/storage/local_image_import_service.dart';
-import 'core/storage/local_image_playlist_service.dart';
 import 'core/storage/media_storage_bootstrap.dart';
 import 'core/storage/product_image_storage.dart';
 import 'core/storage/storage_models.dart';
