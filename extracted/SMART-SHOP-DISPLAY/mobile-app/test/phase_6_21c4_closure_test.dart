@@ -243,8 +243,8 @@ void main() {
       matching: find.byType(ExpansionTile),
     );
     expect(playlistTile, findsOneWidget);
-    await tester.tap(playlistTile);
-    await tester.pumpAndSettle();
+    // The newly created playlist is already selected and initially expanded.
+    // Tapping its tile here would collapse it and hide the product checkboxes.
     final productChoice = find.descendant(
       of: playlistTile,
       matching: find.text('منتج اختبار'),
