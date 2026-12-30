@@ -2449,15 +2449,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final prayer = settings.showPrayerTimes ? MoroccanPrayerTimes.nextPrayer(city, _now) : null;
     final style = settings.topBarStyle;
     final decoration = switch (style) {
-      StoreTopBarStyle.glass => BoxDecoration(color: Colors.black.withValues(alpha: 0.42), borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white.withValues(alpha: 0.22))),
-      StoreTopBarStyle.metallicGold => BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFE7A0), Color(0xFF9A6A16), Color(0xFFFFD76A)]), borderRadius: BorderRadius.circular(10)),
+      StoreTopBarStyle.glass => BoxDecoration(color: Colors.black.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white.withValues(alpha: 0.22))),
+      StoreTopBarStyle.metallicGold => BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF805400), Color(0xFF6B4600), Color(0xFF805400)]), borderRadius: BorderRadius.circular(10)),
       StoreTopBarStyle.metallicSilver => BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFF4F4F4), Color(0xFF777D85), Color(0xFFE8EAED)]), borderRadius: BorderRadius.circular(10)),
       StoreTopBarStyle.metallicBlack => BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF555B63), Color(0xFF101216), Color(0xFF3A3F46)]), borderRadius: BorderRadius.circular(10)),
       StoreTopBarStyle.storeTheme => BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.94), borderRadius: BorderRadius.circular(10)),
     };
-    final darkText = style == StoreTopBarStyle.metallicGold || style == StoreTopBarStyle.metallicSilver;
-    final foreground = darkText ? const Color(0xFF171717) : Colors.white;
-    final muted = darkText ? const Color(0xFF292929) : Colors.white70;
+    final darkText = style == StoreTopBarStyle.metallicSilver;
+    final foreground = style == StoreTopBarStyle.storeTheme ? Theme.of(context).colorScheme.onPrimary : darkText ? Colors.black : Colors.white;
+    final muted = foreground;
     final identityBackground = switch (style) {
       StoreTopBarStyle.glass => Colors.white.withValues(alpha: 0.18),
       StoreTopBarStyle.metallicGold => const Color(0xFF51360F),
