@@ -1254,8 +1254,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  Widget _productBarEditor({required bool isPrice}) {
-    final settings = isPrice ? _storeSettings.productPriceBar : _storeSettings.productNameBar;
+  Widget _productBarEditor({
+    required bool isPrice,
+    ProductInfoBarSettings? initialSettings,
+    ValueChanged<ProductInfoBarSettings>? onChanged,
+  }) {
+    final settings = initialSettings ??
+        (isPrice ? _storeSettings.productPriceBar : _storeSettings.productNameBar);
+    void save(ProductInfoBarSettings value) {
+      if (onChanged != null) {
+        onChanged(value);
+      } else {
+        _saveProductBarSettings(isPrice: isPrice, settings: value);
+      }
+    }
     final language = Localizations.localeOf(context).languageCode;
     final title = isPrice
         ? (language == 'fr' ? 'Bandeau du prix' : language == 'en' ? 'Price bar' : 'شريط الثمن')
@@ -1295,7 +1307,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             DropdownMenuItem(value: value, child: Text(backgroundLabel(value))),
           ).toList(),
           onChanged: (value) {
-            if (value != null) _saveProductBarSettings(isPrice: isPrice, settings: settings.copyWith(background: value));
+            if (value != null) save(settings.copyWith(background: value));
           },
         ),
         DropdownButtonFormField<ProductInfoBarShape>(
@@ -2154,9 +2166,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           collapsedIconColor: Colors.white70,
                           iconColor: Colors.white,
                           children: [
-                            _productBarEditor(isPrice: false),
+                            _productBarEditor(
+                              isPrice: false,
+                              initialSettings: name,
+                              onChanged: (value) => refresh(() => name = value),
+                            ),
                             const SizedBox(height: 8),
-                            _productBarEditor(isPrice: true),
+                            _productBarEditor(
+                              isPrice: true,
+                              initialSettings: price,
+                              onChanged: (value) => refresh(() => price = value),
+                            ),
                           ],
                         ),
                         const Text(
@@ -2731,7 +2751,7 @@ Builder(
       _myStoreSection(t),
       _settingsSection(t, locale),
     ];
-    final labels = [t.get('navHome'), t.get('navDisplay'), 'متجري', t.get('navSettings')];
+    final labels = [t.get('navHome'), t.get('navDisplay'), t.get('navStore'), t.get('navSettings')];
     final icons = [Icons.home_outlined, Icons.tv_outlined, Icons.storefront_outlined, Icons.settings_outlined];
     return Scaffold(
       appBar: AppBar(title: Text(t.get('appTitle'))),
