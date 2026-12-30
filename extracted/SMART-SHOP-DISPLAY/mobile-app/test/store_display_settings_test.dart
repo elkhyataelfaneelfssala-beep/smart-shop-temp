@@ -111,8 +111,102 @@ void main() {
     expect(restored.storeType, 'clothing');
     expect(restored.copyWith(storeType: 'cafe').storeType, 'cafe');
     expect(preferences.getString('smart_shop_display_products_v1'), '[{"name":"قديم","price":70,"currency":"MAD","imagePaths":[]}]');
-    expect(StoreDisplaySettings().storeType, 'other');
+    expect(StoreDisplaySettings().storeType, isNull);
   });
+
+  testWidgets(
+    'first launch with legacy products and no completed store type shows selection once',
+    (tester) async {
+      const savedProducts =
+          '[{"name":"منتج قديم","price":70,"currency":"MAD","imagePaths":[]} ]';
+      SharedPreferences.setMockInitialValues({
+        'smart_shop_display_products_v1': savedProducts,
+        StoreDisplaySettings.storeTypeKey: 'other',
+      });
+
+      await tester.pumpWidget(const SmartShopDisplayApp());
+      await tester.pumpAndSettle();
+
+      expect(find.text('ما نوع محلك؟'), findsOneWidget);
+      expect(find.byType(DashboardScreen), findsNothing);
+
+      await tester.tap(find.text('ملابس').last);
+      await tester.pumpAndSettle();
+
+      final preferences = await SharedPreferences.getInstance();
+      expect(
+        preferences.getString(StoreDisplaySettings.storeTypeKey),
+        'clothing',
+      );
+      expect(
+        preferences.getBool(
+          StoreDisplaySettings.storeTypeSelectionCompletedKey,
+        ),
+        isTrue,
+      );
+      expect(
+        preferences.getString('smart_shop_display_products_v1'),
+        savedProducts,
+      );
+      expect(find.byType(DashboardScreen), findsOneWidget);
+      expect(find.text('ما نوع محلك؟'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await tester.pumpWidget(const SmartShopDisplayApp());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DashboardScreen), findsOneWidget);
+      expect(find.text('ما نوع محلك؟'), findsNothing);
+      expect(
+        preferences.getString('smart_shop_display_products_v1'),
+        savedProducts,
+      );
+    },
+  );
+
+  testWidgets(
+    'changing store type in settings preserves saved products',
+    (tester) async {
+      const productsJson =
+          '[{"name":"منتج محفوظ","price":70,"currency":"MAD","imagePaths":[]} ]';
+      SharedPreferences.setMockInitialValues({
+        StoreDisplaySettings.storeTypeKey: 'clothing',
+        StoreDisplaySettings.storeTypeSelectionCompletedKey: true,
+        'smart_shop_display_products_v1': productsJson,
+      });
+
+      await tester.pumpWidget(_dashboard());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('الإعدادات'));
+      await tester.pumpAndSettle();
+
+      final settingsScroll = find.descendant(
+        of: find.byKey(const PageStorageKey('settings-section')),
+        matching: find.byType(Scrollable),
+      ).first;
+      await tester.scrollUntilVisible(
+        find.byType(DropdownButtonFormField<String>),
+        250,
+        scrollable: settingsScroll,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('رياضة').last);
+      await tester.pumpAndSettle();
+
+      final preferences = await SharedPreferences.getInstance();
+      expect(
+        preferences.getString(StoreDisplaySettings.storeTypeKey),
+        'sports',
+      );
+      expect(
+        preferences.getString('smart_shop_display_products_v1'),
+        productsJson,
+      );
+    },
+  );
 
   test('formats local device time as 24-hour HH:mm', () {
     expect(
