@@ -1778,46 +1778,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Future<void> _importImagesForDisplay() async {
-    if (_isImportingImages) return;
-    setState(() => _isImportingImages = true);
-
-    try {
-      final identity = await _identityProvider.loadIdentity();
-      if (!mounted) return;
-
-      final result = await _importAndActivateImages(
-        ownerId: identity.ownerId,
-        screenId: identity.screenId,
-      );
-      if (!mounted) return;
-
-      if (result != null) {
-        setState(() => _hasActivePlaylist = true);
-        await _refreshActivePlaylistAvailability();
-      }
-      _showImportMessage(
-        result == null
-            ? AppTranslations.of(context).get('importCancelled')
-            : AppTranslations.of(context).get('importSuccess'),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      _showImportMessage(AppTranslations.of(context).get('importFailed'));
-    } finally {
-      if (mounted) {
-        setState(() => _isImportingImages = false);
-      }
-    }
-  }
-
-  void _showImportMessage(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
   Future<void> _removeImportedImage(String assetId) async {
     final bootstrap = widget.mediaStorageBootstrap;
     if (bootstrap == null) {
@@ -2731,118 +2691,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
     padding: const EdgeInsets.all(16),
     children: [
       _sectionCard(Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(t.get('displayContent'), style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.icon(
-                key: const ValueKey('add-product-button'),
-                onPressed: addProduct,
-                icon: const Icon(Icons.add),
-                label: Text(t.get('addProduct')),
-              ),
-              OutlinedButton.icon(
-                onPressed: _isImportingImages ? null : _importImagesForDisplay,
-                icon: _isImportingImages
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.add_photo_alternate_outlined),
-                label: Text(t.get('importDisplayImages')),
-              ),
-            ],
+          const SizedBox(height: 8),
+          Text(
+            products.isEmpty && !_hasActivePlaylist
+                ? t.get('displayAddProductOrImport')
+                : t.get('unifiedDisplayDescription'),
           ),
-          const SizedBox(height: 12),
-          if (products.isEmpty && _activePlaylistItems.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 18),
-              child: Center(child: Text(t.get('displayContentEmpty'))),
-            ),
-          ...products.asMap().entries.map((entry) {
-            final product = entry.value;
-            final priceText = formatMoroccanPrice(product.price, Localizations.localeOf(context), unit: product.unit);
-            final oldPriceText = product.oldPrice == null ? null : formatMoroccanPrice(product.oldPrice!, Localizations.localeOf(context));
-            return Card(
-              key: ValueKey('display-product-${entry.key}'),
-              color: Theme.of(context).colorScheme.surfaceContainerLow,
-              child: ListTile(
-                leading: _productThumbnail(product),
-                title: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(product.name),
-                  if (product.badge != null) Chip(label: Text(t.get(_productBadgeKey(product.badge!)))),
-                ]),
-                subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(priceText),
-                  if (oldPriceText != null) Text(oldPriceText, textDirection: TextDirection.ltr, style: const TextStyle(decoration: TextDecoration.lineThrough)),
-                ]),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: t.get('deleteProduct'),
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => _deleteProduct(entry.key, product),
-                    ),
-                  ],
-                ),
-                onTap: () => _editProduct(entry.key, product),
-              ),
-            );
-          }),
-          ..._activePlaylistItems.map((item) {
-            final filePath = _activePlaylistBaseDirectory.isEmpty
-                ? item.filePath
-                : '$_activePlaylistBaseDirectory${Platform.pathSeparator}${item.filePath}';
-            return Card(
-              key: ValueKey('display-ad-${item.assetId}'),
-              color: Theme.of(context).colorScheme.secondaryContainer.withValues(alpha: 0.35),
-              child: ListTile(
-                leading: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: SizedBox(
-                    width: 52,
-                    height: 52,
-                    child: item.mediaType == PlaybackMediaType.image
-                        ? Image.file(
-                            File(filePath),
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported_outlined),
-                          )
-                        : const Icon(Icons.video_library_outlined),
-                  ),
-                ),
-                title: Text(t.get('advertisingImage')),
-                subtitle: Text(t.get('importedDisplayMedia')),
-                trailing: IconButton(
-                  tooltip: t.get('deleteAdvertisingImage'),
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => _removeImportedImage(item.assetId),
-                ),
-              ),
-            );
-          }),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            key: const ValueKey('start-display-section-button'),
+            onPressed: _isLoadingPlayback ||
+                    _isCheckingPlaylistAvailability ||
+                    (products.isEmpty && !_hasActivePlaylist && !_playlistAvailabilityFailed)
+                ? null
+                : _startUnifiedDisplay,
+            icon: _isLoadingPlayback
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.play_arrow),
+            label: Text(t.get('startUnifiedDisplay')),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${products.length} · ${_activePlaylistItems.length}',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ],
-      )),
-      _sectionCard(ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.play_circle_fill),
-        title: Text(t.get('startUnifiedDisplay')),
-        subtitle: products.isEmpty && !_hasActivePlaylist
-            ? Text(t.get('displayAddProductOrImport'))
-            : Text(t.get('unifiedDisplayDescription')),
-        trailing: _isLoadingPlayback
-            ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-            : const Icon(Icons.play_arrow),
-        enabled: !_isLoadingPlayback &&
-            !_isCheckingPlaylistAvailability &&
-            (products.isNotEmpty || _hasActivePlaylist || _playlistAvailabilityFailed),
-        onTap: !_isLoadingPlayback &&
-                !_isCheckingPlaylistAvailability &&
-                (products.isNotEmpty || _hasActivePlaylist || _playlistAvailabilityFailed)
-            ? _startUnifiedDisplay
-            : null,
       )),
     ],
   );
