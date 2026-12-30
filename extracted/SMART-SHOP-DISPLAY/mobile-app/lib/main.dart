@@ -2167,37 +2167,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     child: Padding(padding: const EdgeInsets.all(16), child: child),
   );
 
-  Widget _homeStoreIdentity({required double logoSize}) {
-    final hasLogo = _storeSettings.showStoreLogo &&
-        (_storeSettings.storeLogoPath?.isNotEmpty ?? false);
-    final storeName = _storeSettings.showStoreName
-        ? _storeSettings.storeName.trim()
-        : '';
-    if (!hasLogo && storeName.isEmpty) return const SizedBox.shrink();
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (hasLogo) _logoPreview(size: logoSize),
-        if (hasLogo && storeName.isNotEmpty) const SizedBox(width: 6),
-        if (storeName.isNotEmpty)
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 150),
-            child: Text(
-              storeName,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.end,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-          ),
-      ],
-    );
-  }
-
   Color _previewBarColor(String value) => switch (value) {
     'red' => Colors.red, 'yellow' => Colors.yellow, 'green' => Colors.green,
     'black' => Colors.black, 'white' => Colors.white, _ => Colors.white,
