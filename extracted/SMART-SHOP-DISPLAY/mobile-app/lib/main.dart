@@ -2742,6 +2742,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ? t.get('displayAddProductOrImport')
                 : t.get('unifiedDisplayDescription'),
           ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                key: const ValueKey('display-open-products'),
+                onPressed: () => setState(() => _selectedSection = 4),
+                icon: const Icon(Icons.inventory_2_outlined),
+                label: Text(t.get('homeProducts')),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('display-open-media'),
+                onPressed: () {
+                  setState(() => _selectedSection = 6);
+                  unawaited(_loadMediaLibrary());
+                },
+                icon: const Icon(Icons.video_library_outlined),
+                label: Text(t.get('mediaLibraryTitle')),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           const SizedBox(height: 16),
           FilledButton.icon(
             key: const ValueKey('start-display-section-button'),
