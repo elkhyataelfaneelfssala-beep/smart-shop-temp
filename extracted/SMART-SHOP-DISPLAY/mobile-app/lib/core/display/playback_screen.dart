@@ -549,6 +549,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     Widget identity = const SizedBox.shrink();
     if (showName || showLogo) {
       identity = Container(
+        key: const ValueKey('playback-store-identity'),
         constraints: const BoxConstraints(minWidth: 52, maxWidth: 180),
         padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 14, 4),
         decoration: BoxDecoration(
@@ -592,6 +593,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         bottom: false,
         child: IgnorePointer(
           child: Container(
+            key: const ValueKey('playback-top-bar'),
             constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
             decoration: decoration,
@@ -602,7 +604,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                 children: [
                   if (showName || showLogo) Flexible(flex: 3, child: identity),
                   if (showClock)
-                    Expanded(flex: 2, child: Column(
+                    Expanded(key: const ValueKey('playback-clock-group'), flex: 2, child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(StoreDisplaySettings.formatClock(_now),
@@ -616,7 +618,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                       ],
                     )),
                   if (weather != null)
-                    Expanded(flex: 2, child: Column(
+                    Expanded(key: const ValueKey('playback-weather-group'), flex: 2, child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -633,7 +635,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                       ],
                     )),
                   if (showPrayer && nextPrayer != null)
-                    Expanded(flex: 2, child: Column(
+                    Expanded(key: const ValueKey('playback-prayer-group'), flex: 2, child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         caption(AppTranslations.of(context).get('nextPrayer'), size: 9),
