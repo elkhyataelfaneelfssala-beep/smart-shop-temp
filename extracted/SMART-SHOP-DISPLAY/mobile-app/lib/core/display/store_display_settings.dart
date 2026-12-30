@@ -106,14 +106,16 @@ class StoreDisplaySettings {
         await preferences.setBool(showClockKey, showClock);
     final prayerVisibilitySaved =
         await preferences.setBool(showPrayerTimesKey, showPrayerTimes);
-    final logoPathSaved = storeLogoPath == null
+    final logoPath = storeLogoPath;
+    final logoPathSaved = logoPath == null
         ? await preferences.remove(storeLogoPathKey)
-        : await preferences.setString(storeLogoPathKey, storeLogoPath!);
+        : await preferences.setString(storeLogoPathKey, logoPath);
     final logoVisibilitySaved =
         await preferences.setBool(showStoreLogoKey, showStoreLogo);
-    final storeTypeSaved = storeType == null
+    final selectedStoreType = storeType;
+    final storeTypeSaved = selectedStoreType == null
         ? await preferences.remove(storeTypeKey)
-        : await preferences.setString(storeTypeKey, storeType);
+        : await preferences.setString(storeTypeKey, selectedStoreType);
     final storeTypeCompletionSaved = storeType == null
         ? await preferences.setBool(storeTypeSelectionCompletedKey, false)
         : await preferences.setBool(storeTypeSelectionCompletedKey, true);
