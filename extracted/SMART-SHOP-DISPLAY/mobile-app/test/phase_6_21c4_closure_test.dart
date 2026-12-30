@@ -154,7 +154,7 @@ void main() {
     expect(frame.right, greaterThanOrEqualTo(barBounds.right));
     expect(frame.top, lessThanOrEqualTo(barBounds.top));
     expect(frame.bottom, greaterThanOrEqualTo(barBounds.bottom));
-    final preview = tester.getRect(find.byKey(const ValueKey('home-preview-image')));
+    final preview = tester.getRect(find.byKey(const ValueKey('editor-background-image')));
     expect(preview.contains(barBounds.topLeft), isTrue);
     expect(barBounds.width, lessThan(300));
 
