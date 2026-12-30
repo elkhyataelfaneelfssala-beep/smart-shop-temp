@@ -51,28 +51,40 @@ class _TestImagePickerPlatform extends ImagePickerPlatform {
   @override
   Future<List<XFile>> getMultiImageWithOptions({
     MultiImagePickerOptions options = const MultiImagePickerOptions(),
-  }) async => [XFile(imagePath)];
+  }) async {
+    print('MEDIA_TRACE image picker future entered');
+    return [XFile(imagePath)];
+  }
 
   @override
   Future<XFile?> getVideo({
     required ImageSource source,
     CameraDevice preferredCameraDevice = CameraDevice.rear,
     Duration? maxDuration,
-  }) async => XFile(videoPath);
+  }) async {
+    print('MEDIA_TRACE video picker future entered');
+    return XFile(videoPath);
+  }
 }
 
 class _TestVideoPlayerPlatform extends VideoPlayerPlatform {
   @override
-  Future<int?> create(DataSource dataSource) async => 41;
+  Future<int?> create(DataSource dataSource) async {
+    print('MEDIA_TRACE video platform create entered');
+    return 41;
+  }
 
   @override
-  Stream<VideoEvent> videoEventsFor(int playerId) => Stream<VideoEvent>.value(
+  Stream<VideoEvent> videoEventsFor(int playerId) {
+    print('MEDIA_TRACE video events stream subscribed');
+    return Stream<VideoEvent>.value(
     VideoEvent(
       eventType: VideoEventType.initialized,
       duration: const Duration(seconds: 2),
       size: const Size(16, 16),
     ),
   );
+  }
 
   @override
   Future<void> dispose(int playerId) async {}
@@ -287,52 +299,69 @@ void main() {
     expect(find.byKey(const ValueKey('media-asset-media-one')), findsNothing);
   });
 
-  testWidgets('media library imports image and video through the actual picker entry points and persists both',
-      (tester) async {
-    final directory = await Directory.systemTemp.createTemp('media-picker-');
+  testWidgets('media library imports a picked image and persists it', (tester) async {
+    final directory = await Directory.systemTemp.createTemp('media-image-picker-');
     addTearDown(() => directory.delete(recursive: true));
-    const imageBytes = <int>[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01];
     final imageFile = File('${directory.path}/picked.png');
-    final videoFile = File('${directory.path}/picked.mp4');
+    final imageBytes = <int>[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01];
     await imageFile.writeAsBytes(imageBytes);
-    await videoFile.writeAsBytes([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70]);
-
     final previousPicker = ImagePickerPlatform.instance;
     ImagePickerPlatform.instance = _TestImagePickerPlatform(
       imagePath: imageFile.path,
+      videoPath: imageFile.path,
+    );
+    addTearDown(() => ImagePickerPlatform.instance = previousPicker);
+    final adapter = FakeMediaStorageAdapter();
+    final bootstrap = MediaStorageBootstrap(port: adapter);
+    await tester.pumpWidget(_app(bootstrap: bootstrap));
+    await tester.pump();
+    await _openCard(tester, 'home-card-media');
+    await tester.tap(find.text('إضافة من المعرض'));
+    print('MEDIA_TRACE image tap dispatched');
+    for (var i = 0; i < 40 && adapter.committedAssetCount == 0; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    print('MEDIA_TRACE image import pump loop finished count=${adapter.committedAssetCount}');
+    expect(adapter.committedAssetCount, 1);
+    final assets = await bootstrap.service.listAssets('owner-test');
+    final imageAsset = assets.singleWhere((asset) => asset.mimeType == 'image/png');
+    expect(imageAsset.byteSize, imageBytes.length);
+    expect(find.byKey(ValueKey('media-asset-${imageAsset.assetId}')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('media library imports a picked video and persists it', (tester) async {
+    final directory = await Directory.systemTemp.createTemp('media-video-picker-');
+    addTearDown(() => directory.delete(recursive: true));
+    final videoFile = File('${directory.path}/picked.mp4');
+    final videoBytes = <int>[0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70];
+    await videoFile.writeAsBytes(videoBytes);
+    final previousPicker = ImagePickerPlatform.instance;
+    ImagePickerPlatform.instance = _TestImagePickerPlatform(
+      imagePath: videoFile.path,
       videoPath: videoFile.path,
     );
     addTearDown(() => ImagePickerPlatform.instance = previousPicker);
-
     final previousPlatform = VideoPlayerPlatform.instance;
     VideoPlayerPlatform.instance = _TestVideoPlayerPlatform();
     addTearDown(() => VideoPlayerPlatform.instance = previousPlatform);
-
     final adapter = FakeMediaStorageAdapter(verifiedDurationMsOverride: 2000);
     final bootstrap = MediaStorageBootstrap(port: adapter);
     await tester.pumpWidget(_app(bootstrap: bootstrap));
-    await tester.pumpAndSettle();
+    await tester.pump();
     await _openCard(tester, 'home-card-media');
-
-    await tester.tap(find.text('إضافة من المعرض'));
-    await tester.pumpAndSettle();
-    await tester.pumpAndSettle();
-    expect(adapter.committedAssetCount, 1);
-    final imageAsset = (await bootstrap.service.listAssets('owner-test'))
-        .singleWhere((asset) => asset.mimeType == 'image/png');
-    expect(imageAsset.byteSize, imageBytes.length);
-    expect(find.byKey(ValueKey('media-asset-${imageAsset.assetId}')), findsOneWidget);
-
     await tester.tap(find.text('إضافة فيديو من المعرض'));
-    await tester.pumpAndSettle();
-    await tester.pumpAndSettle();
+    print('MEDIA_TRACE video tap dispatched');
+    for (var i = 0; i < 40 && adapter.committedAssetCount == 0; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    print('MEDIA_TRACE video import pump loop finished count=${adapter.committedAssetCount}');
+    expect(adapter.committedAssetCount, 1);
     final assets = await bootstrap.service.listAssets('owner-test');
-    expect(assets, hasLength(2));
     final videoAsset = assets.singleWhere((asset) => asset.mimeType == 'video/mp4');
     expect(videoAsset.durationMs, 2000);
-    expect(videoAsset.byteSize, greaterThan(0));
+    expect(videoAsset.byteSize, videoBytes.length);
     expect(find.byKey(ValueKey('media-asset-${videoAsset.assetId}')), findsOneWidget);
-    expect(adapter.committedAssetCount, 2);
     expect(tester.takeException(), isNull);
   });
 
