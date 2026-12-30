@@ -161,7 +161,7 @@ class StoreDisplaySettings {
     this.storeName = '',
     this.showStoreName = true,
     this.showClock = true,
-    this.showPrayerTimes = false,
+    this.showPrayerTimes = true,
     this.showWeather = true,
     this.showGregorianDate = true,
     this.showHijriDate = true,
@@ -174,7 +174,7 @@ class StoreDisplaySettings {
     this.productInfoBackground = ProductInfoBackground.translucent,
     this.productInfoPosition = ProductInfoPosition.togetherBottom,
     this.productNameBar = const ProductInfoBarSettings(background: ProductInfoBackground.translucent, positionX: 0.5, positionY: 0.88),
-    this.productPriceBar = const ProductInfoBarSettings(background: ProductInfoBackground.red, positionX: 0.12, positionY: 0.12),
+    this.productPriceBar = const ProductInfoBarSettings(background: ProductInfoBackground.red, positionX: 0.12, positionY: 0.24),
   });
 
   static const storeNameKey = 'smart_shop_display_store_name_v1';
@@ -267,7 +267,7 @@ class StoreDisplaySettings {
       storeName: preferences.getString(storeNameKey) ?? '',
       showStoreName: preferences.getBool(showStoreNameKey) ?? true,
       showClock: preferences.getBool(showClockKey) ?? true,
-      showPrayerTimes: preferences.getBool(showPrayerTimesKey) ?? false,
+      showPrayerTimes: preferences.getBool(showPrayerTimesKey) ?? true,
       showWeather: preferences.getBool(showWeatherKey) ?? true,
       showGregorianDate: preferences.getBool(showGregorianDateKey) ?? true,
       showHijriDate: preferences.getBool(showHijriDateKey) ?? true,
@@ -285,7 +285,7 @@ class StoreDisplaySettings {
         preferences.getString(productInfoPositionKey),
       ),
       productNameBar: ProductInfoBarSettings.load(preferences, productNameBarPrefix, defaultBackground: ProductInfoBackground.translucent, defaultX: 0.5, defaultY: 0.88),
-      productPriceBar: ProductInfoBarSettings.load(preferences, productPriceBarPrefix, defaultBackground: ProductInfoBackground.red, defaultX: 0.12, defaultY: 0.12),
+      productPriceBar: ProductInfoBarSettings.load(preferences, productPriceBarPrefix, defaultBackground: ProductInfoBackground.red, defaultX: 0.12, defaultY: 0.24),
     );
   }
 
