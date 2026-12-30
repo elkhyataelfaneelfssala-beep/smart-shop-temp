@@ -145,7 +145,44 @@ Future<void> _openCard(WidgetTester tester, String key) async {
   print('MEDIA_TRACE openCard destination pump complete key=$key');
 }
 
+late Directory _mediaImageDirectory;
+late Directory _mediaVideoDirectory;
+late File _mediaImageFile;
+late File _mediaVideoFile;
+const List<int> _mediaImageBytes = <int>[
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01,
+];
+const List<int> _mediaVideoBytes = <int>[
+  0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70,
+];
+
 void main() {
+  setUpAll(() async {
+    print('MEDIA_TRACE setup image temp directory create start');
+    _mediaImageDirectory =
+        await Directory.systemTemp.createTemp('media-image-picker-');
+    print('MEDIA_TRACE setup image temp directory create complete');
+    _mediaImageFile = File('${_mediaImageDirectory.path}/picked.png');
+    print('MEDIA_TRACE setup image file write start');
+    await _mediaImageFile.writeAsBytes(_mediaImageBytes);
+    print('MEDIA_TRACE setup image file write complete');
+    print('MEDIA_TRACE setup video temp directory create start');
+    _mediaVideoDirectory =
+        await Directory.systemTemp.createTemp('media-video-picker-');
+    print('MEDIA_TRACE setup video temp directory create complete');
+    _mediaVideoFile = File('${_mediaVideoDirectory.path}/picked.mp4');
+    print('MEDIA_TRACE setup video file write start');
+    await _mediaVideoFile.writeAsBytes(_mediaVideoBytes);
+    print('MEDIA_TRACE setup video file write complete');
+  });
+
+  tearDownAll(() async {
+    print('MEDIA_TRACE cleanup temporary media files start');
+    await _mediaImageDirectory.delete(recursive: true);
+    await _mediaVideoDirectory.delete(recursive: true);
+    print('MEDIA_TRACE cleanup temporary media files complete');
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({
     'smart_shop_display_products_v1': jsonEncode([{'name':'منتج اختبار','price':75,'currency':'MAD','imagePaths':[]}]),
     StoreDisplaySettings.storeNameKey: 'متجر الاختبار',
@@ -307,18 +344,11 @@ void main() {
   });
 
   testWidgets('media library imports a picked image and persists it', (tester) async {
-    print('MEDIA_TRACE image test entered');
-    final directory = await Directory.systemTemp.createTemp('media-image-picker-');
-    print('MEDIA_TRACE image temp directory created');
-    addTearDown(() => directory.delete(recursive: true));
-    final imageFile = File('${directory.path}/picked.png');
-    final imageBytes = <int>[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01];
-    await imageFile.writeAsBytes(imageBytes);
-    print('MEDIA_TRACE image temporary file written');
+    print('MEDIA_TRACE image test entered with prepared file');
     final previousPicker = ImagePickerPlatform.instance;
     ImagePickerPlatform.instance = _TestImagePickerPlatform(
-      imagePath: imageFile.path,
-      videoPath: imageFile.path,
+      imagePath: _mediaImageFile.path,
+      videoPath: _mediaImageFile.path,
     );
     print('MEDIA_TRACE image picker installed');
     addTearDown(() => ImagePickerPlatform.instance = previousPicker);
@@ -332,31 +362,30 @@ void main() {
     await _openCard(tester, 'home-card-media');
     await tester.tap(find.text('إضافة من المعرض'));
     print('MEDIA_TRACE image tap dispatched');
-    for (var i = 0; i < 40 && adapter.committedAssetCount == 0; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    await tester.runAsync(() async {
+      print('MEDIA_TRACE image real-async import wait start');
+      for (var i = 0; i < 40 && adapter.committedAssetCount == 0; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      print('MEDIA_TRACE image real-async import wait complete count=${adapter.committedAssetCount}');
+    });
+    await tester.pump(const Duration(milliseconds: 100));
+    print('MEDIA_TRACE image UI refresh pump complete');
     print('MEDIA_TRACE image import pump loop finished count=${adapter.committedAssetCount}');
     expect(adapter.committedAssetCount, 1);
     final assets = await bootstrap.service.listAssets('owner-test');
     final imageAsset = assets.singleWhere((asset) => asset.mimeType == 'image/png');
-    expect(imageAsset.byteSize, imageBytes.length);
+    expect(imageAsset.byteSize, _mediaImageBytes.length);
     expect(find.byKey(ValueKey('media-asset-${imageAsset.assetId}')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('media library imports a picked video and persists it', (tester) async {
-    print('MEDIA_TRACE video test entered');
-    final directory = await Directory.systemTemp.createTemp('media-video-picker-');
-    print('MEDIA_TRACE video temp directory created');
-    addTearDown(() => directory.delete(recursive: true));
-    final videoFile = File('${directory.path}/picked.mp4');
-    final videoBytes = <int>[0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70];
-    await videoFile.writeAsBytes(videoBytes);
-    print('MEDIA_TRACE video temporary file written');
+    print('MEDIA_TRACE video test entered with prepared file');
     final previousPicker = ImagePickerPlatform.instance;
     ImagePickerPlatform.instance = _TestImagePickerPlatform(
-      imagePath: videoFile.path,
-      videoPath: videoFile.path,
+      imagePath: _mediaVideoFile.path,
+      videoPath: _mediaVideoFile.path,
     );
     addTearDown(() => ImagePickerPlatform.instance = previousPicker);
     final previousPlatform = VideoPlayerPlatform.instance;
@@ -372,15 +401,21 @@ void main() {
     await _openCard(tester, 'home-card-media');
     await tester.tap(find.text('إضافة فيديو من المعرض'));
     print('MEDIA_TRACE video tap dispatched');
-    for (var i = 0; i < 40 && adapter.committedAssetCount == 0; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    await tester.runAsync(() async {
+      print('MEDIA_TRACE video real-async import wait start');
+      for (var i = 0; i < 40 && adapter.committedAssetCount == 0; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      print('MEDIA_TRACE video real-async import wait complete count=${adapter.committedAssetCount}');
+    });
+    await tester.pump(const Duration(milliseconds: 100));
+    print('MEDIA_TRACE video UI refresh pump complete');
     print('MEDIA_TRACE video import pump loop finished count=${adapter.committedAssetCount}');
     expect(adapter.committedAssetCount, 1);
     final assets = await bootstrap.service.listAssets('owner-test');
     final videoAsset = assets.singleWhere((asset) => asset.mimeType == 'video/mp4');
     expect(videoAsset.durationMs, 2000);
-    expect(videoAsset.byteSize, videoBytes.length);
+    expect(videoAsset.byteSize, _mediaVideoBytes.length);
     expect(find.byKey(ValueKey('media-asset-${videoAsset.assetId}')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
