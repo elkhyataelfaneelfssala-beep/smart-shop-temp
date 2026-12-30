@@ -281,7 +281,7 @@ void main() {
     final pickerChannel = MethodChannel('plugins.flutter.io/image_picker');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pickerChannel, (call) async {
-      if (call.method == 'pickMultiImage') {
+      if (call.method == 'pickImages' || call.method == 'pickMultiImage') {
         return [
           {'path': imageFile.path, 'name': 'picked.png', 'mimeType': 'image/png'},
         ];
