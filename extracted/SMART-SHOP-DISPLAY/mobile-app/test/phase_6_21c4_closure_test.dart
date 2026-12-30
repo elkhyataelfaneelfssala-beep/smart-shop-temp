@@ -230,7 +230,7 @@ void main() {
     await tester.tap(find.text('إضافة منتج').last);
     await tester.pumpAndSettle();
     final createdProduct = find.descendant(
-      of: find.byKey(const ValueKey('products-library-section')),
+      of: find.byKey(const ValueKey('library-product-0')),
       matching: find.text('منتج اختبار'),
     );
     expect(createdProduct, findsOneWidget);
