@@ -2272,6 +2272,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 settings.positionY.clamp(0.0, 1.0) * 2 - 1,
               ),
               child: GestureDetector(
+                key: ValueKey(key == 'name' ? 'editor-name-bar' : 'editor-price-bar'),
                 behavior: HitTestBehavior.translucent,
                 onLongPress: () => refresh(() => selected = key),
                 onPanStart: (_) => refresh(() => selected = key),
@@ -2484,6 +2485,86 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ));
   }
 
+  Widget _homeTopBarPreview(AppTranslations t) {
+    final settings = _storeSettings;
+    final showName = settings.showStoreName && settings.storeName.trim().isNotEmpty;
+    final showLogo = settings.showStoreLogo && settings.storeLogoPath != null && settings.storeLogoPath!.trim().isNotEmpty;
+    final weather = settings.showWeather && _weatherEnabled ? _weatherSnapshot : null;
+    final city = _weatherRepository?.selectedCity ?? MoroccanCity.cities.first;
+    final prayer = settings.showPrayerTimes ? MoroccanPrayerTimes.nextPrayer(city, _now) : null;
+    final style = settings.topBarStyle;
+    final decoration = switch (style) {
+      StoreTopBarStyle.glass => BoxDecoration(color: Colors.black.withValues(alpha: 0.42), borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white.withValues(alpha: 0.22))),
+      StoreTopBarStyle.metallicGold => BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFE7A0), Color(0xFF9A6A16), Color(0xFFFFD76A)]), borderRadius: BorderRadius.circular(10)),
+      StoreTopBarStyle.metallicSilver => BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFF4F4F4), Color(0xFF777D85), Color(0xFFE8EAED)]), borderRadius: BorderRadius.circular(10)),
+      StoreTopBarStyle.metallicBlack => BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF555B63), Color(0xFF101216), Color(0xFF3A3F46)]), borderRadius: BorderRadius.circular(10)),
+      StoreTopBarStyle.storeTheme => BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.94), borderRadius: BorderRadius.circular(10)),
+    };
+    final darkText = style == StoreTopBarStyle.metallicGold || style == StoreTopBarStyle.metallicSilver;
+    final foreground = darkText ? const Color(0xFF171717) : Colors.white;
+    final muted = darkText ? const Color(0xFF292929) : Colors.white70;
+    final identityBackground = switch (style) {
+      StoreTopBarStyle.glass => Colors.white.withValues(alpha: 0.18),
+      StoreTopBarStyle.metallicGold => const Color(0xFF51360F),
+      StoreTopBarStyle.metallicSilver => const Color(0xFF353A42),
+      StoreTopBarStyle.metallicBlack => const Color(0xFFB9C0C9),
+      StoreTopBarStyle.storeTheme => Theme.of(context).colorScheme.secondaryContainer,
+    };
+    final identityForeground = style == StoreTopBarStyle.metallicSilver ? Colors.white : style == StoreTopBarStyle.storeTheme ? Theme.of(context).colorScheme.onSecondaryContainer : style == StoreTopBarStyle.metallicBlack ? const Color(0xFF171717) : style == StoreTopBarStyle.glass ? Colors.white : const Color(0xFFFFE7A0);
+    final language = Localizations.localeOf(context).languageCode;
+    const weekdaysAr = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+    const weekdaysFr = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+    const weekdaysEn = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    final weekdays = language == 'fr' ? weekdaysFr : language == 'en' ? weekdaysEn : weekdaysAr;
+    String prayerKey(MoroccanPrayer value) => switch (value) { MoroccanPrayer.fajr => 'prayerFajr', MoroccanPrayer.sunrise => 'prayerSunrise', MoroccanPrayer.dhuhr => 'prayerDhuhr', MoroccanPrayer.asr => 'prayerAsr', MoroccanPrayer.maghrib => 'prayerMaghrib', MoroccanPrayer.isha => 'prayerIsha' };
+    String hijriDate(DateTime value) {
+      final jd = (value.millisecondsSinceEpoch / Duration.millisecondsPerDay).floor() + 2440588;
+      final l = jd - 1948440 + 10632;
+      final n = ((l - 1) / 10631).floor();
+      final ll = l - 10631 * n + 354;
+      final j = ((10985 - ll) / 5316).floor() * ((50 * ll) / 17719).floor() + (ll / 5670).floor() * ((43 * ll) / 15238).floor();
+      final adjusted = ll - ((30 - j) / 15).floor() * ((17719 * j) / 50).floor() - (j / 16).floor() * ((15238 * j) / 43).floor() + 29;
+      final month = ((24 * adjusted) / 709).floor();
+      final day = adjusted - ((709 * month) / 24).floor();
+      final year = 30 * n + j - 30;
+      const monthsAr = ['محرم','صفر','ربيع الأول','ربيع الثاني','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'];
+      const monthsFr = ['Mouharram','Safar','Rabi I','Rabi II','Joumada I','Joumada II','Rajab','Chaabane','Ramadan','Chawwal','Dhou al-Qi’da','Dhou al-hijja'];
+      const monthsEn = ['Muharram','Safar','Rabi I','Rabi II','Jumada I','Jumada II','Rajab','Sha’ban','Ramadan','Shawwal','Dhu al-Qi’dah','Dhu al-Hijjah'];
+      final names = language == 'fr' ? monthsFr : language == 'en' ? monthsEn : monthsAr;
+      return '$day ${names[month.clamp(1, 12) - 1]} $year';
+    }
+    Widget caption(String value, {bool strong = false}) => Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(color: strong ? foreground : muted, fontSize: 7, height: 1.0, fontWeight: strong ? FontWeight.w700 : FontWeight.w500));
+    return Container(
+      key: const ValueKey('home-top-bar-preview'),
+      constraints: const BoxConstraints(minHeight: 38),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      decoration: decoration,
+      child: Directionality(textDirection: TextDirection.ltr, child: Row(children: [
+        if (showName || showLogo) Flexible(flex: 3, child: Container(
+          constraints: const BoxConstraints(minWidth: 36, maxWidth: 100),
+          padding: const EdgeInsetsDirectional.fromSTEB(4, 2, 7, 2),
+          decoration: BoxDecoration(color: identityBackground, borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(8), end: Radius.circular(16))),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (showLogo) Padding(padding: const EdgeInsetsDirectional.only(end: 3), child: _logoPreview(size: 18)),
+            if (showName) Flexible(child: Text(settings.storeName.trim(), maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.rtl, style: TextStyle(color: identityForeground, fontSize: 8, height: 1, fontWeight: FontWeight.w800))),
+          ]),
+        )),
+        if (settings.showClock) Expanded(flex: 2, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(StoreDisplaySettings.formatClock(_now), textDirection: TextDirection.ltr, style: TextStyle(color: foreground, fontSize: 11, height: 1, fontWeight: FontWeight.w900)),
+          if (settings.showGregorianDate) ...[caption(weekdays[_now.weekday - 1]), caption('${_now.day}/${_now.month}/${_now.year}', strong: true)],
+        ])),
+        if (weather != null) Expanded(flex: 2, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('${weather.temperatureC.round()}°C', textDirection: TextDirection.ltr, style: TextStyle(color: foreground, fontSize: 9, fontWeight: FontWeight.w800)),
+          caption(t.get(city.nameKey)),
+        ])),
+        if (prayer != null) Expanded(flex: 2, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          caption(t.get('nextPrayer')),
+          Text('${t.get(prayerKey(prayer.prayer))} · ${prayer.formattedTime}', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(color: foreground, fontSize: 8, fontWeight: FontWeight.w800)),
+          if (settings.showHijriDate) caption(hijriDate(_now), strong: true),
+        ])),
+      ])),
+    );
+  }
   Widget _homeDisplayPreview(AppTranslations t) {
     final firstProduct = products.isEmpty ? null : products.first;
     final imagePath = firstProduct?.mainImagePath;
@@ -2521,9 +2602,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: ConstrainedBox(constraints: BoxConstraints(maxWidth: constraints.maxWidth - 8),
                       child: _previewProductBar(priceBar, priceText, isPrice: true, compact: true))),
               ])),
-            PositionedDirectional(top: 5, start: 5, child: DecoratedBox(
-              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(8)),
-              child: Padding(padding: const EdgeInsets.all(4), child: _homeStoreIdentity(logoSize: 26)))),
+            Positioned(top: 5, left: 5, right: 5, child: _homeTopBarPreview(t)),
             PositionedDirectional(bottom: 5, start: 5, child: const Icon(Icons.open_in_full, color: Colors.white70, size: 17)),
           ]),
         ),
