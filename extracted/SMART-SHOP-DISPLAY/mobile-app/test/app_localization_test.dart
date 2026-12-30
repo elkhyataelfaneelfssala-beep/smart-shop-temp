@@ -23,10 +23,7 @@ Future<void> _scrollUntilVisible(
     final productsCard = find.byKey(const ValueKey('home-card-products'));
     await tester.ensureVisible(productsCard);
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(
-      of: productsCard,
-      matching: find.byType(InkWell),
-    ));
+    await tester.tap(productsCard);
     await tester.pumpAndSettle();
   }
   final productsSection = find.byKey(PageStorageKey(
