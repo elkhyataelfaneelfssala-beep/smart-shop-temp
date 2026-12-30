@@ -34,6 +34,8 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({
       'smart_shop_display_products_v1': '[{"name":"Produit test","price":180,"currency":"MAD","promoPrice":149}]',
+      'smart_shop_display_store_type_v1': 'other',
+      'smart_shop_display_store_type_selection_completed_v1': true,
     });
   });
 
