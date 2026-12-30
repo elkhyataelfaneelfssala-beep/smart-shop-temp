@@ -377,7 +377,8 @@ void main() {
       );
     });
 
-    testWidgets('groups clock with weather city and respects visibility settings',
+    testWidgets(
+        'groups clock with Gregorian date and weather with city in the top bar, respecting visibility settings',
         (tester) async {
       final weather = WeatherSnapshot(
         cityId: 'rabat',
@@ -386,10 +387,12 @@ void main() {
         symbolCode: 'cloudy',
         updatedAt: DateTime(2026, 12, 28, 10),
       );
+      const now = DateTime(2026, 12, 28, 10, 30);
 
       Future<void> pumpDisplay({
         required bool showClock,
         required bool showWeather,
+        bool showGregorianDate = true,
       }) async {
         await tester.pumpWidget(MaterialApp(
           locale: const Locale('ar'),
@@ -402,9 +405,11 @@ void main() {
               showStoreName: false,
               showClock: showClock,
               showPrayerTimes: false,
+              showGregorianDate: showGregorianDate,
             ),
             weatherSnapshot: weather,
             showWeather: showWeather,
+            now: () => now,
             itemBuilder: (item, onFinished) =>
                 const ColoredBox(color: Colors.black),
           ),
@@ -420,45 +425,66 @@ void main() {
             widget is Text &&
             RegExp(r'^\d{2}:\d{2}$').hasMatch(widget.data ?? ''),
       );
+      final weekday = find.text('الاثنين');
+      final gregorianDate = find.text('28 دجنبر 2026');
+
       expect(city, findsOneWidget);
       expect(temperature, findsOneWidget);
       expect(clock, findsOneWidget);
-      final weatherClockPanel = find.ancestor(
+      expect(weekday, findsOneWidget);
+      expect(gregorianDate, findsOneWidget);
+
+      final weatherPanel = find.ancestor(
         of: city,
         matching: find.byType(Column),
       ).first;
-      expect(find.descendant(of: weatherClockPanel, matching: temperature),
-          findsOneWidget);
-      expect(find.descendant(of: weatherClockPanel, matching: clock),
-          findsOneWidget);
+      final clockPanel = find.ancestor(
+        of: clock,
+        matching: find.byType(Column),
+      ).first;
+      expect(
+        find.descendant(of: weatherPanel, matching: temperature),
+        findsOneWidget,
+      );
+      expect(find.descendant(of: clockPanel, matching: weekday), findsOneWidget);
+      expect(
+        find.descendant(of: clockPanel, matching: gregorianDate),
+        findsOneWidget,
+      );
+      expect(find.descendant(of: weatherPanel, matching: clock), findsNothing);
+      expect(find.descendant(of: clockPanel, matching: city), findsNothing);
       expect(find.textContaining('MET Norway'), findsNothing);
-      expect(
-        tester.getCenter(city).dx,
-        lessThan(tester.view.physicalSize.width /
-            tester.view.devicePixelRatio / 2),
-      );
-      expect(
-        tester.getCenter(temperature).dx,
-        lessThan(tester.view.physicalSize.width /
-            tester.view.devicePixelRatio / 2),
-      );
-      expect(
-        tester.getCenter(clock).dx,
-        lessThan(tester.view.physicalSize.width /
-            tester.view.devicePixelRatio / 2),
-      );
+      for (final overlay in [city, temperature, clock, weekday, gregorianDate]) {
+        expect(
+          tester.getTopLeft(overlay).dy,
+          lessThan(100),
+          reason: 'All store information must remain in the top bar.',
+        );
+      }
 
       await pumpDisplay(showClock: false, showWeather: true);
       expect(find.text('الرباط'), findsOneWidget);
       expect(find.text('13°C'), findsOneWidget);
       expect(clock, findsNothing);
-      expect(find.text(' · '), findsNothing);
+      expect(weekday, findsNothing);
+      expect(gregorianDate, findsNothing);
 
       await pumpDisplay(showClock: true, showWeather: false);
       expect(clock, findsOneWidget);
+      expect(weekday, findsOneWidget);
+      expect(gregorianDate, findsOneWidget);
       expect(find.text('الرباط'), findsNothing);
       expect(find.text('13°C'), findsNothing);
       expect(find.textContaining('MET Norway'), findsNothing);
+
+      await pumpDisplay(
+        showClock: true,
+        showWeather: false,
+        showGregorianDate: false,
+      );
+      expect(clock, findsOneWidget);
+      expect(weekday, findsNothing);
+      expect(gregorianDate, findsNothing);
     });
 
     testWidgets('exit button starts hidden, appears on tap, and pops playback',
