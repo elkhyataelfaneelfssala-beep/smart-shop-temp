@@ -171,4 +171,55 @@ void main() {
     expect(find.text('عنصر العرض'), findsOneWidget);
   });
 
+  testWidgets('dashboard and editor remain within narrow, regular and wide phone widths',
+      (tester) async {
+    for (final size in [
+      const Size(320, 640),
+      const Size(390, 844),
+      const Size(480, 960),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(buildDashboard());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'Dashboard overflow at $size');
+
+      await tester.tap(find.text('العرض'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('add-product-button')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'منتج الاختبار');
+      // Close the add dialog without creating a product; the existing home preview
+      // remains available for a deterministic editor viewport test.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+  });
+
+  testWidgets('home preview editor controls do not overflow on narrow phones',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1':
+          '[{"name":"منتج تجريبي","price":70,"currency":"MAD","imagePaths":[]}]',
+    });
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الرئيسية'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('معاينة شاشة العرض'));
+    await tester.pumpAndSettle();
+    expect(find.text('تحرير موضع وحجم الشريطين'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
