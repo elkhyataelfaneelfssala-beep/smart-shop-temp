@@ -42,7 +42,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('محتوى العرض'), findsOneWidget);
     expect(find.text('استيراد صور'), findsOneWidget);
-    expect(find.text('إضافة منتج'), findsOneWidget);
+    expect(find.text('إدارة المنتجات'), findsOneWidget);
 
     await tester.tap(find.byType(NavigationDestination).at(2));
     await tester.pumpAndSettle();
@@ -111,10 +111,10 @@ void main() {
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
     expect(find.text('محتوى العرض'), findsOneWidget);
-    expect(find.text('إضافة منتج'), findsOneWidget);
+    expect(find.text('إدارة المنتجات'), findsOneWidget);
     expect(find.text('الفيديوهات والوسائط'), findsOneWidget);
 
-    await tester.tap(find.text('إضافة منتج'));
+    await tester.tap(find.byKey(const ValueKey('display-open-products')));
     await tester.pumpAndSettle();
     expect(find.text('لا توجد منتجات بعد. أضف أول منتج للبدء.'), findsOneWidget);
     expect(find.text('محتوى العرض'), findsNothing);
