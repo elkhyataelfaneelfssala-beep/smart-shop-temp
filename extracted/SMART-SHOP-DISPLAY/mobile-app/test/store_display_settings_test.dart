@@ -502,11 +502,11 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_dashboard());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('العرض'));
+    await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
 
     final displayScrollable = find.descendant(
-      of: find.byKey(const PageStorageKey('display-section')),
+      of: find.byKey(const PageStorageKey('settings-section')),
       matching: find.byType(Scrollable),
     ).first;
     final nameSwitch = find.ancestor(
@@ -527,7 +527,7 @@ void main() {
     expect(preferences.getBool(StoreDisplaySettings.showClockKey), isTrue);
 
     final clockSwitch = find.ancestor(
-      of: find.text('إظهار الساعة'),
+      of: find.text('إظهار الساعة والتاريخ الميلادي'),
       matching: find.byType(SwitchListTile),
     );
     await tester.scrollUntilVisible(
@@ -555,7 +555,7 @@ void main() {
     expect(tester.widget<SwitchListTile>(weatherSwitch).value, isFalse);
 
     final prayerSwitch = find.ancestor(
-      of: find.text('إظهار أوقات الصلاة'),
+      of: find.text('إظهار الصلاة والتاريخ الهجري'),
       matching: find.byType(SwitchListTile),
     );
     await tester.scrollUntilVisible(
@@ -568,7 +568,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       preferences.getBool(StoreDisplaySettings.showPrayerTimesKey),
-      isTrue,
+      isFalse,
     );
   });
 
