@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -177,8 +179,8 @@ void main() {
     expect(find.byKey(const ValueKey('media-asset-media-one')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('media-asset-media-one')));
     await tester.pumpAndSettle();
-    expect(find.text('إظهار المحدد'), findsOneWidget);
-    await tester.tap(find.text('إظهار المحدد'));
+    expect(find.text('عرض المحدد'), findsOneWidget);
+    await tester.tap(find.text('عرض المحدد'));
     await tester.pumpAndSettle();
     expect(adapter.playlistActivationCallCount, 1);
     expect(adapter.lastPlaylistItems, hasLength(1));
@@ -196,7 +198,7 @@ void main() {
     await tester.pumpAndSettle();
     await _openCard(tester, 'home-card-playlists');
 
-    await tester.tap(find.text('إنشاء قائمة جديدة'));
+    await tester.tap(find.text('إنشاء قائمة'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'قائمة الاختبار');
     await tester.tap(find.text('حفظ').last);
@@ -211,7 +213,9 @@ void main() {
     await tester.pumpAndSettle();
     var preferences = await SharedPreferences.getInstance();
     var saved = preferences.getString('smart_shop_display_playlists_v1')!;
-    expect(saved, contains('منتج اختبار').having((_) => true, 'selected product key stored', true));
+    final decoded = jsonDecode(saved) as List<dynamic>;
+    final savedList = decoded.single as Map<String, dynamic>;
+    expect(savedList['productKeys'], isNotEmpty);
 
     await tester.tap(productChoice);
     await tester.pumpAndSettle();
