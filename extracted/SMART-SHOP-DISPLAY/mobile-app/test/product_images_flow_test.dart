@@ -111,9 +111,9 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Display'));
+    await tester.tap(find.byKey(const ValueKey('home-card-products')));
     await tester.pumpAndSettle();
-    expect(find.text('Display content'), findsOneWidget);
+    expect(find.text('Products'), findsOneWidget);
 
     final image = tester.widgetList<Image>(find.byType(Image)).first;
     expect(image.image, isA<FileImage>());
