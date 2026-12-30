@@ -1891,109 +1891,195 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  Color _previewBarColor(String value) => switch (value) {
+    'red' => Colors.red, 'yellow' => Colors.yellow, 'green' => Colors.green,
+    'black' => Colors.black, 'white' => Colors.white, _ => Colors.white,
+  };
+
+  Widget _previewProductBar(ProductInfoBarSettings settings, String text,
+      {required bool isPrice, required bool compact}) {
+    if (!settings.visible) return const SizedBox.shrink();
+    final background = switch (settings.background) {
+      ProductInfoBackground.none => null,
+      ProductInfoBackground.translucent => Colors.black.withValues(alpha: settings.opacity),
+      ProductInfoBackground.red => Colors.red.withValues(alpha: settings.opacity),
+      ProductInfoBackground.yellow => Colors.yellow.withValues(alpha: settings.opacity),
+      ProductInfoBackground.green => Colors.green.withValues(alpha: settings.opacity),
+      ProductInfoBackground.black => Colors.black.withValues(alpha: settings.opacity),
+      ProductInfoBackground.white => Colors.white.withValues(alpha: settings.opacity),
+    };
+    final foreground = settings.textColor == 'auto'
+        ? (settings.background == ProductInfoBackground.yellow || settings.background == ProductInfoBackground.white ? Colors.black : Colors.white)
+        : _previewBarColor(settings.textColor);
+    final radius = switch (settings.shape) {
+      ProductInfoBarShape.rounded => BorderRadius.circular(22),
+      ProductInfoBarShape.softCorners => BorderRadius.circular(8),
+      ProductInfoBarShape.square || ProductInfoBarShape.fullWidth => BorderRadius.zero,
+      ProductInfoBarShape.discountStar => BorderRadius.circular(12),
+    };
+    final bar = DecoratedBox(
+      decoration: BoxDecoration(
+        color: background, borderRadius: radius,
+        border: settings.showBorder ? Border.all(color: _previewBarColor(settings.borderColor), width: 1.5) : null,
+        boxShadow: settings.shadowEnabled || background == null
+            ? const [BoxShadow(color: Colors.black54, blurRadius: 4, offset: Offset(1, 1))] : null,
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: (compact ? 8 : 14) * settings.scale,
+          vertical: (compact ? 5 : 8) * settings.scale),
+        child: Text(text, textAlign: TextAlign.center, maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: foreground, fontSize: (compact ? 14 : 22) * settings.scale,
+            fontWeight: settings.bold ? FontWeight.w900 : FontWeight.w700,
+            shadows: background == null ? const [Shadow(color: Colors.black87, blurRadius: 4)] : null)),
+      ),
+    );
+    return settings.shape == ProductInfoBarShape.fullWidth
+        ? SizedBox(width: double.infinity, child: Center(child: bar)) : bar;
+  }
+
+  Future<void> _openProductBarLayoutEditor() async {
+    if (products.isEmpty) return;
+    var name = _storeSettings.productNameBar;
+    var price = _storeSettings.productPriceBar;
+    var selected = 'name';
+    final product = products.first;
+    final nameText = product.name;
+    final priceText = formatMoroccanPrice(product.price, Localizations.localeOf(context), unit: product.unit);
+    final imagePath = product.mainImagePath;
+    await Navigator.of(context).push<void>(PageRouteBuilder(
+      opaque: true,
+      pageBuilder: (routeContext, animation, secondaryAnimation) =>
+        StatefulBuilder(builder: (context, refresh) {
+          ProductInfoBarSettings current() => selected == 'name' ? name : price;
+          void update(ProductInfoBarSettings value) {
+            refresh(() {
+              if (selected == 'name') { name = value; } else { price = value; }
+            });
+          }
+          Widget bar(String key, ProductInfoBarSettings settings, String label) {
+            final center = Offset(settings.positionX, settings.positionY);
+            return LayoutBuilder(builder: (context, constraints) {
+              return Positioned(
+                left: (center.dx * constraints.maxWidth).clamp(0.0, constraints.maxWidth - 1),
+                top: (center.dy * constraints.maxHeight).clamp(0.0, constraints.maxHeight - 1),
+                child: GestureDetector(
+                  onLongPress: () => refresh(() => selected = key),
+                  onPanUpdate: (details) {
+                    final box = context.findRenderObject() as RenderBox?;
+                    final size = box?.size ?? Size(constraints.maxWidth, constraints.maxHeight);
+                    final dx = details.delta.dx / constraints.maxWidth;
+                    final dy = details.delta.dy / constraints.maxHeight;
+                    refresh(() {
+                      final next = settings.copyWith(positionX: settings.positionX + dx, positionY: settings.positionY + dy);
+                      if (key == 'name') { name = next; } else { price = next; }
+                    });
+                  },
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border.all(color: selected == key ? Colors.amber : Colors.transparent, width: 3),
+                      borderRadius: BorderRadius.circular(8)),
+                    child: Padding(padding: const EdgeInsets.all(3),
+                      child: _previewProductBar(settings, label, isPrice: key == 'price', compact: false)),
+                  ),
+                ),
+              );
+            });
+          }
+          final currentSettings = current();
+          return Scaffold(
+            backgroundColor: Colors.black,
+            appBar: AppBar(
+              backgroundColor: Colors.black,
+              foregroundColor: Colors.white,
+              title: const Text('تحرير موضع وحجم الشريطين'),
+              leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
+              actions: [
+                TextButton(onPressed: () async {
+                  final updated = _storeSettings.copyWith(productNameBar: name, productPriceBar: price);
+                  final prefs = await SharedPreferences.getInstance();
+                  if (!await updated.save(prefs)) { _showStoreSettingsMessage(AppTranslations.of(context).get('storeNameSaveFailed')); return; }
+                  if (mounted) setState(() => _storeSettings = updated);
+                  if (context.mounted) Navigator.pop(context);
+                }, child: const Text('حفظ')),
+              ],
+            ),
+            body: SafeArea(child: Column(children: [
+              Expanded(child: LayoutBuilder(builder: (context, constraints) => Stack(fit: StackFit.expand, children: [
+                if (imagePath != null) StoreDisplayImage(imagePath: imagePath, template: _storeSettings.displayTemplate)
+                else const ColoredBox(color: Color(0xFF20242B)),
+                bar('name', name, nameText),
+                bar('price', price, priceText),
+              ]))),
+              Padding(padding: const EdgeInsets.all(10), child: Column(children: [
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  ChoiceChip(label: const Text('شريط الاسم'), selected: selected == 'name', onSelected: (_) => refresh(() => selected = 'name')),
+                  const SizedBox(width: 8),
+                  ChoiceChip(label: const Text('شريط الثمن'), selected: selected == 'price', onSelected: (_) => refresh(() => selected = 'price')),
+                ]),
+                Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                  IconButton(onPressed: () => update(currentSettings.copyWith(scale: currentSettings.scale + 0.1)), icon: const Icon(Icons.add_circle, color: Colors.white, size: 32)),
+                  Text(currentSettings.scale.toStringAsFixed(1), style: const TextStyle(color: Colors.white)),
+                  IconButton(onPressed: () => update(currentSettings.copyWith(scale: currentSettings.scale - 0.1)), icon: const Icon(Icons.remove_circle, color: Colors.white, size: 32)),
+                  IconButton(onPressed: () => update(currentSettings.copyWith(positionY: currentSettings.positionY - 0.03)), icon: const Icon(Icons.keyboard_arrow_up, color: Colors.white)),
+                  IconButton(onPressed: () => update(currentSettings.copyWith(positionY: currentSettings.positionY + 0.03)), icon: const Icon(Icons.keyboard_arrow_down, color: Colors.white)),
+                  IconButton(onPressed: () => update(currentSettings.copyWith(positionX: currentSettings.positionX - 0.03)), icon: const Icon(Icons.keyboard_arrow_left, color: Colors.white)),
+                  IconButton(onPressed: () => update(currentSettings.copyWith(positionX: currentSettings.positionX + 0.03)), icon: const Icon(Icons.keyboard_arrow_right, color: Colors.white)),
+                  IconButton(onPressed: () => update(const ProductInfoBarSettings()), icon: const Icon(Icons.restart_alt, color: Colors.white)),
+                ]),
+                const Text('اضغط مطولاً على الشريط لتحديده، ثم اسحبه بالإصبع.', style: TextStyle(color: Colors.white70)),
+              ])),
+            ])),
+          );
+        }),
+    ));
+  }
+
   Widget _homeDisplayPreview(AppTranslations t) {
     final firstProduct = products.isEmpty ? null : products.first;
     final imagePath = firstProduct?.mainImagePath;
     final template = _storeSettings.displayTemplate;
-    final background = _storeSettings.productInfoBackground;
-    final position = _storeSettings.productInfoPosition;
-    final priceText = firstProduct == null ? null :
+    final priceText = firstProduct == null ? '' :
       formatMoroccanPrice(firstProduct.price, Localizations.localeOf(context), unit: firstProduct.unit);
-    final oldPriceText = firstProduct?.oldPrice == null ? null :
-      formatMoroccanPrice(firstProduct!.oldPrice!, Localizations.localeOf(context));
-    final backgroundColor = switch (background) {
-      ProductInfoBackground.none => null,
-      ProductInfoBackground.translucent => Colors.black.withValues(alpha: 0.76),
-      ProductInfoBackground.red => Colors.red,
-      ProductInfoBackground.yellow => Colors.yellow,
-      ProductInfoBackground.green => Colors.green,
-      ProductInfoBackground.black => Colors.black,
-      ProductInfoBackground.white => Colors.white,
-    };
-    final textColor = background == ProductInfoBackground.yellow ||
-            background == ProductInfoBackground.white
-        ? Colors.black
-        : Colors.white;
-    Widget label(Widget child, {bool compact = false}) => DecoratedBox(
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: compact ? BorderRadius.zero : BorderRadius.circular(10),
-        boxShadow: background == ProductInfoBackground.none
-            ? const [BoxShadow(color: Colors.black54, blurRadius: 4)]
-            : null,
-      ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 10, vertical: compact ? 7 : 10),
-        child: child,
-      ),
-    );
-    Widget nameLabel({bool compact = false}) => label(Column(mainAxisSize: MainAxisSize.min, children: [
-      if (firstProduct!.badge != null)
-        Text(t.get(_productBadgeKey(firstProduct.badge!)), style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
-      Text(firstProduct.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-        style: TextStyle(color: textColor, fontSize: compact ? 14 : 18, fontWeight: FontWeight.bold,
-          shadows: background == ProductInfoBackground.none ? const [Shadow(color: Colors.black87, blurRadius: 4)] : null)),
-    ]), compact: compact);
-    Widget priceLabel({bool compact = false}) => label(Column(mainAxisSize: MainAxisSize.min, children: [
-      if (priceText != null) Text(priceText,
-        style: TextStyle(color: textColor, fontSize: compact ? 13 : 16, fontWeight: FontWeight.bold,
-          shadows: background == ProductInfoBackground.none ? const [Shadow(color: Colors.black87, blurRadius: 4)] : null)),
-      if (oldPriceText != null) Text(oldPriceText,
-        style: TextStyle(color: textColor.withValues(alpha: 0.75), decoration: TextDecoration.lineThrough)),
-    ]), compact: compact);
-    Widget productInfo({required bool compact}) {
-      final together = position == ProductInfoPosition.togetherTop ||
-          position == ProductInfoPosition.togetherBottom;
-      if (together) {
-        return label(Column(mainAxisSize: MainAxisSize.min, children: [
-          nameLabel(compact: compact),
-          const SizedBox(height: 3),
-          priceLabel(compact: compact),
-        ]), compact: compact);
-      }
-      final children = position == ProductInfoPosition.nameTopPriceBottom
-          ? [nameLabel(compact: compact), priceLabel(compact: compact)]
-          : [priceLabel(compact: compact), nameLabel(compact: compact)];
-      return Column(mainAxisSize: MainAxisSize.min, children: children);
-    }
-    final atTop = position == ProductInfoPosition.togetherTop ||
-        position == ProductInfoPosition.nameTopPriceBottom;
+    final nameBar = _storeSettings.productNameBar;
+    final priceBar = _storeSettings.productPriceBar;
     return _sectionCard(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(t.get('displayPreview'), style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 12),
-      Container(
-        constraints: const BoxConstraints(minHeight: 190),
-        height: 190,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant)),
-        child: Stack(fit: StackFit.expand, children: [
-          if (imagePath != null)
-            StoreDisplayImage(imagePath: imagePath, template: template,
-              imageKey: const ValueKey('home-preview-image'))
-          else
-            const ColoredBox(color: Color(0xFF20242B)),
-          if (firstProduct != null && template != StoreDisplayTemplate.infoBar)
-            const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                colors: [Color(0x11000000), Color(0xCC000000)])))),
-          PositionedDirectional(top: 8, end: 8, child: DecoratedBox(
-            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(8)),
-            child: Padding(padding: const EdgeInsets.all(5), child: _homeStoreIdentity(logoSize: 34)))),
-          if (firstProduct == null)
-            Center(child: Text(t.get('previewAddFirstProduct'), textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)))
-          else
-            Align(
-              alignment: atTop ? Alignment.topCenter : Alignment.bottomCenter,
-              child: SafeArea(
-                top: atTop,
-                bottom: !atTop,
-                child: productInfo(compact: template == StoreDisplayTemplate.infoBar),
-              ),
-            ),
-        ]),
+      GestureDetector(
+        onTap: firstProduct == null ? null : _openProductBarLayoutEditor,
+        child: Container(
+          height: 190,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant)),
+          child: Stack(fit: StackFit.expand, children: [
+            if (imagePath != null)
+              StoreDisplayImage(imagePath: imagePath, template: template, imageKey: const ValueKey('home-preview-image'))
+            else const ColoredBox(color: Color(0xFF20242B)),
+            if (firstProduct == null)
+              Center(child: Text(t.get('previewAddFirstProduct'), textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600))),
+            if (firstProduct != null)
+              LayoutBuilder(builder: (context, constraints) => Stack(fit: StackFit.expand, children: [
+                if (nameBar.visible)
+                  Align(alignment: Alignment(nameBar.positionX * 2 - 1, nameBar.positionY * 2 - 1),
+                    child: ConstrainedBox(constraints: BoxConstraints(maxWidth: constraints.maxWidth - 8),
+                      child: _previewProductBar(nameBar, firstProduct.name, isPrice: false, compact: true))),
+                if (priceBar.visible)
+                  Align(alignment: Alignment(priceBar.positionX * 2 - 1, priceBar.positionY * 2 - 1),
+                    child: ConstrainedBox(constraints: BoxConstraints(maxWidth: constraints.maxWidth - 8),
+                      child: _previewProductBar(priceBar, priceText, isPrice: true, compact: true))),
+              ])),
+            PositionedDirectional(top: 5, end: 5, child: DecoratedBox(
+              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(8)),
+              child: Padding(padding: const EdgeInsets.all(4), child: _homeStoreIdentity(logoSize: 26)))),
+            PositionedDirectional(bottom: 5, start: 5, child: const Icon(Icons.open_in_full, color: Colors.white70, size: 17)),
+          ]),
+        ),
       ),
+      const SizedBox(height: 5),
+      Text('اضغط على المعاينة لتحرير موضع وحجم الشريطين', style: Theme.of(context).textTheme.bodySmall),
     ]));
   }
 
