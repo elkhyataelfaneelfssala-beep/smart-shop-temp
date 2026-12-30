@@ -2610,7 +2610,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     padding: const EdgeInsets.all(16),
     children: [
       _sectionCard(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(t.get('homeProducts'), style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
         FilledButton.icon(key: const ValueKey('products-add-button'), onPressed: addProduct, icon: const Icon(Icons.add), label: Text(t.get('addProduct'))),
         if (products.isEmpty)
