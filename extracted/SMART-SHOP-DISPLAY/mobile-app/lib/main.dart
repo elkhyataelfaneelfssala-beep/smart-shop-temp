@@ -1224,8 +1224,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _importMediaLibraryImages() async {
-    final bootstrap = widget.mediaStorageBootstrap;
-    if (bootstrap == null || _isImportingImages) {
+    if (_isImportingImages) {
       _showImportMessage(AppTranslations.of(context).get('genericOperationFailed'));
       return;
     }
