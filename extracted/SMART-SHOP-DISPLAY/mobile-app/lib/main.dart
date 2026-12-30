@@ -2659,7 +2659,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Padding(padding: const EdgeInsets.symmetric(vertical: 28), child: Center(child: Text(t.get('mediaLibraryEmpty'))))
         else
           ..._mediaAssets.map((asset) {
-            final active = _activePlaylistItems.any((item) => item.assetId == asset.assetId);
             final visual = asset.mimeType.startsWith('image/') || asset.mimeType.startsWith('video/');
             return Card(
               key: ValueKey('media-asset-${asset.assetId}'),
