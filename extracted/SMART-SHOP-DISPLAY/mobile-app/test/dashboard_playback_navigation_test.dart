@@ -109,7 +109,10 @@ Future<void> _scrollUntilVisible(
   if (isProduct && sectionKey == 'display-section') {
     await tester.tap(find.byType(NavigationDestination).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('home-card-products')));
+    final productsCard = find.byKey(const ValueKey('home-card-products'));
+    await tester.ensureVisible(productsCard);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: productsCard, matching: find.byType(InkWell)));
     await tester.pumpAndSettle();
   }
   final resolvedSectionKey = isProduct && sectionKey == 'display-section'
