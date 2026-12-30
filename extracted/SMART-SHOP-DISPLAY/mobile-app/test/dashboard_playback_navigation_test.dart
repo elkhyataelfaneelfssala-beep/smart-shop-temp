@@ -308,7 +308,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('منتج تجريبي'), findsNothing);
     expect(find.text('منتج ثان'), findsNothing);
-    await tester.tap(find.text('إضافة منتج'));
+    await tester.tap(find.byKey(const ValueKey('display-open-products')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('products-add-button')));
     await tester.pumpAndSettle();
     final nameField = tester.widget<TextField>(
       find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)).first,
