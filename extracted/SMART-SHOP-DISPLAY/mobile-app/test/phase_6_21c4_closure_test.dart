@@ -245,9 +245,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('قائمة الاختبار'), findsOneWidget);
 
-    await tester.tap(find.text('قائمة الاختبار'));
+    final playlistTile = find.ancestor(
+      of: find.text('قائمة الاختبار'),
+      matching: find.byType(ExpansionTile),
+    );
+    expect(playlistTile, findsOneWidget);
+    await tester.tap(playlistTile);
     await tester.pumpAndSettle();
-    final productChoice = find.text('منتج اختبار');
+    final productChoice = find.descendant(
+      of: find.byKey(ValueKey('product-playlist-${savedList['id']}')),
+      matching: find.text('منتج اختبار'),
+    );
     expect(productChoice, findsOneWidget);
     await tester.tap(productChoice);
     await tester.pumpAndSettle();
