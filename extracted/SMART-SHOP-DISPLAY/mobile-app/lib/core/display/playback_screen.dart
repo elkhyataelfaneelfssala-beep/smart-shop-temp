@@ -502,39 +502,95 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         : null;
     final showAny = showName || showLogo || showClock || weather != null || showPrayer;
     if (!showAny) return const SizedBox.shrink();
+
     final style = settings.topBarStyle;
     final decoration = switch (style) {
       StoreTopBarStyle.glass => BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.48),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
-          backgroundBlendMode: BlendMode.srcOver,
+          color: Colors.black.withValues(alpha: 0.42),
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
         ),
       StoreTopBarStyle.metallicGold => BoxDecoration(
           gradient: const LinearGradient(colors: [Color(0xFFFFE7A0), Color(0xFF9A6A16), Color(0xFFFFD76A)]),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(13),
         ),
       StoreTopBarStyle.metallicSilver => BoxDecoration(
           gradient: const LinearGradient(colors: [Color(0xFFF4F4F4), Color(0xFF777D85), Color(0xFFE8EAED)]),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(13),
         ),
       StoreTopBarStyle.metallicBlack => BoxDecoration(
           gradient: const LinearGradient(colors: [Color(0xFF555B63), Color(0xFF101216), Color(0xFF3A3F46)]),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(13),
         ),
       StoreTopBarStyle.storeTheme => BoxDecoration(
           color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.94),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(13),
         ),
     };
     final darkText = style == StoreTopBarStyle.metallicGold ||
         style == StoreTopBarStyle.metallicSilver;
     final foreground = darkText ? const Color(0xFF171717) : Colors.white;
     final muted = darkText ? const Color(0xFF292929) : Colors.white70;
-    Widget caption(String value, {double size = 11, bool strong = false}) =>
+    final identityBackground = switch (style) {
+      StoreTopBarStyle.glass => Colors.white.withValues(alpha: 0.18),
+      StoreTopBarStyle.metallicGold => const Color(0xFF51360F),
+      StoreTopBarStyle.metallicSilver => const Color(0xFF353A42),
+      StoreTopBarStyle.metallicBlack => const Color(0xFFB9C0C9),
+      StoreTopBarStyle.storeTheme => Theme.of(context).colorScheme.secondaryContainer,
+    };
+    final identityForeground = style == StoreTopBarStyle.metallicSilver
+        ? Colors.white
+        : style == StoreTopBarStyle.storeTheme
+            ? Theme.of(context).colorScheme.onSecondaryContainer
+            : style == StoreTopBarStyle.metallicBlack
+                ? const Color(0xFF171717)
+                : style == StoreTopBarStyle.glass
+                    ? Colors.white
+                    : const Color(0xFFFFE7A0);
+
+    Widget caption(String value, {double size = 10, bool strong = false}) =>
         Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
           style: TextStyle(color: strong ? foreground : muted, fontSize: size,
-            fontWeight: strong ? FontWeight.w700 : FontWeight.w500));
+            height: 1.05, fontWeight: strong ? FontWeight.w700 : FontWeight.w500));
+
+    Widget identity = const SizedBox.shrink();
+    if (showName || showLogo) {
+      identity = Container(
+        constraints: const BoxConstraints(minWidth: 52, maxWidth: 180),
+        padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 14, 4),
+        decoration: BoxDecoration(
+          color: identityBackground,
+          borderRadius: const BorderRadiusDirectional.horizontal(
+            start: Radius.circular(11),
+            end: Radius.circular(22),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showLogo)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Image.file(File(logoPath), width: 29, height: 29,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                ),
+              ),
+            if (showName)
+              Flexible(
+                child: Text(settings.storeName.trim(),
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(color: identityForeground, fontSize: 12,
+                    height: 1.0, fontWeight: FontWeight.w800)),
+              ),
+          ],
+        ),
+      );
+    }
 
     return Positioned(
       top: 0,
@@ -544,66 +600,60 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         bottom: false,
         child: IgnorePointer(
           child: Container(
-            constraints: const BoxConstraints(minHeight: 62),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
             decoration: decoration,
-            child: Row(
-              children: [
-                if (showLogo)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 7),
-                    child: ClipRRect(borderRadius: BorderRadius.circular(8),
-                      child: Image.file(File(logoPath), width: 38, height: 38,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-                  ),
-                if (showName)
-                  Expanded(flex: 2, child: Text(settings.storeName.trim(),
-                    maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: foreground, fontSize: 15,
-                      fontWeight: FontWeight.w800))),
-                if (showClock)
-                  Expanded(flex: 2, child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(StoreDisplaySettings.formatClock(_now),
-                        textDirection: TextDirection.ltr,
-                        style: TextStyle(color: foreground, fontSize: 23,
-                          height: 1.0, fontWeight: FontWeight.w900)),
-                      if (settings.showGregorianDate) ...[
-                        caption(_weekdayLabel(_now), size: 10),
-                        caption(_gregorianDate(_now), size: 10, strong: true),
-                      ],
-                    ],
-                  )),
-                if (weather != null)
-                  Expanded(flex: 2, child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Icon(Icons.cloud_outlined, color: foreground, size: 17),
-                        const SizedBox(width: 3),
-                        Text('${weather.temperatureC.round()}°C',
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Row(
+                mainAxisSize: MainAxisSize.max,
+                children: [
+                  if (showName || showLogo) Flexible(flex: 3, child: identity),
+                  if (showClock)
+                    Expanded(flex: 2, child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(StoreDisplaySettings.formatClock(_now),
                           textDirection: TextDirection.ltr,
-                          style: TextStyle(color: foreground, fontWeight: FontWeight.w800, fontSize: 14)),
-                      ]),
-                      caption(AppTranslations.of(context).get(
-                        MoroccanCity.byId(weather.cityId)?.nameKey ?? 'weatherCityCasablanca')),
-                      caption(AppTranslations.of(context).get(_weatherDescriptionKey(weather.symbolCode))),
-                    ],
-                  )),
-                if (showPrayer && nextPrayer != null)
-                  Expanded(flex: 2, child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      caption(AppTranslations.of(context).get('nextPrayer')),
-                      Text('${AppTranslations.of(context).get(_prayerTranslationKey(nextPrayer.prayer))} · ${nextPrayer.formattedTime}',
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: foreground, fontSize: 12, fontWeight: FontWeight.w800)),
-                      if (settings.showHijriDate) caption(_hijriDate(_now), size: 10, strong: true),
-                    ],
-                  )),
-              ],
+                          style: TextStyle(color: foreground, fontSize: 18,
+                            height: 1.0, fontWeight: FontWeight.w900)),
+                        if (settings.showGregorianDate) ...[
+                          caption(_weekdayLabel(_now), size: 9),
+                          caption(_gregorianDate(_now), size: 9, strong: true),
+                        ],
+                      ],
+                    )),
+                  if (weather != null)
+                    Expanded(flex: 2, child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Icon(Icons.cloud_outlined, color: foreground, size: 15),
+                          const SizedBox(width: 2),
+                          Flexible(child: Text('${weather.temperatureC.round()}°C',
+                            textDirection: TextDirection.ltr,
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: foreground, fontWeight: FontWeight.w800, fontSize: 12))),
+                        ]),
+                        caption(AppTranslations.of(context).get(
+                          MoroccanCity.byId(weather.cityId)?.nameKey ?? 'weatherCityCasablanca'),
+                          size: 9),
+                      ],
+                    )),
+                  if (showPrayer && nextPrayer != null)
+                    Expanded(flex: 2, child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        caption(AppTranslations.of(context).get('nextPrayer'), size: 9),
+                        Text('${AppTranslations.of(context).get(_prayerTranslationKey(nextPrayer.prayer))} · ${nextPrayer.formattedTime}',
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: foreground, fontSize: 10, fontWeight: FontWeight.w800)),
+                        if (settings.showHijriDate) caption(_hijriDate(_now), size: 9, strong: true),
+                      ],
+                    )),
+                ],
+              ),
             ),
           ),
         ),
