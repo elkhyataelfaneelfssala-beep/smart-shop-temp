@@ -1980,16 +1980,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 for (var index = 0; index < category.value.length; index++)
                   DropdownMenuItem<String>(
                     value: category.value[index].value,
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(
-                          t.get(category.value[index].translationKey),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
+                    child: Text(
+                      t.get(category.value[index].translationKey),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
             ],
