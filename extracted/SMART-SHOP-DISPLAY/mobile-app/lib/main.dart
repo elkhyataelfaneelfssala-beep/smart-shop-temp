@@ -2621,7 +2621,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: ListTile(
             leading: _productThumbnail(entry.value),
             title: Text(entry.value.name),
-            subtitle: Text(formatMoroccanPrice(entry.value.price, Localizations.localeOf(context), unit: entry.value.unit)),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(formatMoroccanPrice(entry.value.price, Localizations.localeOf(context), unit: entry.value.unit)),
+                if (entry.value.oldPrice != null)
+                  Text(
+                    formatMoroccanPrice(entry.value.oldPrice!, Localizations.localeOf(context)),
+                    style: const TextStyle(decoration: TextDecoration.lineThrough),
+                  ),
+              ],
+            ),
             trailing: IconButton(tooltip: t.get('deleteProduct'), icon: const Icon(Icons.delete_outline), onPressed: () => _deleteProduct(entry.key, entry.value)),
             onTap: () => _editProduct(entry.key, entry.value),
           ),
