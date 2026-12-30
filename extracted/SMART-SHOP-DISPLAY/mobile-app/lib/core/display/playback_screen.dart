@@ -138,146 +138,151 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
 
   String _catalogAssetId(int index) => '__catalog_product__$index';
 
-  Color? _productInfoBackgroundColor() =>
-      switch (widget.storeSettings.productInfoBackground) {
+  Color? _barBackgroundColor(ProductInfoBarSettings settings) =>
+      switch (settings.background) {
         ProductInfoBackground.none => null,
-        ProductInfoBackground.translucent => Colors.black.withValues(alpha: 0.76),
-        ProductInfoBackground.red => Colors.red,
-        ProductInfoBackground.yellow => Colors.yellow,
-        ProductInfoBackground.green => Colors.green,
-        ProductInfoBackground.black => Colors.black,
-        ProductInfoBackground.white => Colors.white,
+        ProductInfoBackground.translucent => Colors.black.withValues(alpha: settings.opacity),
+        ProductInfoBackground.red => Colors.red.withValues(alpha: settings.opacity),
+        ProductInfoBackground.yellow => Colors.yellow.withValues(alpha: settings.opacity),
+        ProductInfoBackground.green => Colors.green.withValues(alpha: settings.opacity),
+        ProductInfoBackground.black => Colors.black.withValues(alpha: settings.opacity),
+        ProductInfoBackground.white => Colors.white.withValues(alpha: settings.opacity),
       };
 
-  Color _productInfoTextColor() =>
-      switch (widget.storeSettings.productInfoBackground) {
-        ProductInfoBackground.yellow || ProductInfoBackground.white => Colors.black,
-        _ => Colors.white,
+  Color _barTextColor(ProductInfoBarSettings settings) {
+    if (settings.textColor != 'auto') {
+      return switch (settings.textColor) {
+        'red' => Colors.red, 'yellow' => Colors.yellow, 'green' => Colors.green,
+        'black' => Colors.black, 'white' => Colors.white, _ => Colors.white,
       };
+    }
+    return settings.background == ProductInfoBackground.yellow ||
+            settings.background == ProductInfoBackground.white
+        ? Colors.black : Colors.white;
+  }
 
-  Widget _productInfoLabel(
-    Widget child, {
-    required EdgeInsets padding,
-    BorderRadius? radius,
+  Color _namedBarColor(String value) => switch (value) {
+    'red' => Colors.red, 'yellow' => Colors.yellow, 'green' => Colors.green,
+    'black' => Colors.black, 'white' => Colors.white, _ => Colors.white,
+  };
+
+  Widget _productInfoBar({
+    required ProductInfoBarSettings settings,
+    required Widget child,
+    required double baseFontSize,
+    required bool compact,
+    required bool isPrice,
   }) {
-    final background = _productInfoBackgroundColor();
-    return DecoratedBox(
+    if (!settings.visible) return const SizedBox.shrink();
+    final background = _barBackgroundColor(settings);
+    final textColor = _barTextColor(settings);
+    final radius = switch (settings.shape) {
+      ProductInfoBarShape.rounded => BorderRadius.circular(24),
+      ProductInfoBarShape.softCorners => BorderRadius.circular(8),
+      ProductInfoBarShape.square || ProductInfoBarShape.fullWidth => BorderRadius.zero,
+      ProductInfoBarShape.discountStar => BorderRadius.circular(12),
+    };
+    final horizontal = (compact ? 10.0 : 16.0) * settings.scale;
+    final vertical = (compact ? 6.0 : 9.0) * settings.scale;
+    final decorated = DecoratedBox(
       decoration: BoxDecoration(
         color: background,
         borderRadius: radius,
-        boxShadow: background == null
-            ? const [
-                BoxShadow(color: Colors.black54, blurRadius: 4, offset: Offset(1, 1)),
-              ]
+        border: settings.showBorder
+            ? Border.all(color: _namedBarColor(settings.borderColor), width: 1.5)
+            : null,
+        boxShadow: settings.shadowEnabled || settings.background == ProductInfoBackground.none
+            ? const [BoxShadow(color: Colors.black54, blurRadius: 4, offset: Offset(1, 1))]
             : null,
       ),
-      child: Padding(padding: padding, child: child),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: horizontal, vertical: vertical),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(
+            color: textColor,
+            fontSize: baseFontSize * settings.scale,
+            fontWeight: settings.bold ? FontWeight.w800 : FontWeight.w600,
+            shadows: settings.background == ProductInfoBackground.none
+                ? const [Shadow(color: Colors.black87, blurRadius: 3)]
+                : null,
+          ),
+          child: IconTheme.merge(
+            data: IconThemeData(color: textColor, size: baseFontSize * settings.scale),
+            child: child,
+          ),
+        ),
+      ),
     );
+    final shaped = settings.shape == ProductInfoBarShape.fullWidth
+        ? SizedBox(width: double.infinity, child: Center(child: decorated))
+        : settings.shape == ProductInfoBarShape.discountStar && isPrice
+            ? Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.star, color: Colors.amber, size: baseFontSize * settings.scale),
+                const SizedBox(width: 4), decorated,
+              ])
+            : decorated;
+    return shaped;
   }
 
   Widget _catalogProductInfo(CatalogDisplayItem product, {required bool compact}) {
-    final textColor = _productInfoTextColor();
-    final nameStyle = TextStyle(
-      color: textColor,
-      fontSize: compact ? 27 : 32,
-      fontWeight: FontWeight.bold,
-      shadows: widget.storeSettings.productInfoBackground == ProductInfoBackground.none
-          ? const [Shadow(color: Colors.black87, blurRadius: 4)]
-          : null,
-    );
-    final priceStyle = TextStyle(
-      color: textColor,
-      fontSize: compact ? 25 : 29,
-      fontWeight: FontWeight.w700,
-      shadows: widget.storeSettings.productInfoBackground == ProductInfoBackground.none
-          ? const [Shadow(color: Colors.black87, blurRadius: 4)]
-          : null,
-    );
-    final padding = EdgeInsets.symmetric(
-      horizontal: compact ? 20 : 24,
-      vertical: compact ? 13 : 16,
-    );
-    final radius = compact ? BorderRadius.zero : BorderRadius.circular(12);
-
-    Widget name = _productInfoLabel(
-      Column(mainAxisSize: MainAxisSize.min, children: [
+    final nameSettings = widget.storeSettings.productNameBar;
+    final priceSettings = widget.storeSettings.productPriceBar;
+    final name = _productInfoBar(
+      settings: nameSettings,
+      baseFontSize: compact ? 18 : 30,
+      compact: compact,
+      isPrice: false,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (product.badgeText != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text(
-              product.badgeText!,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: const Color(0xFFFFD36A),
-                fontSize: compact ? 19 : 22,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            padding: const EdgeInsets.only(bottom: 3),
+            child: Text(product.badgeText!, textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFFFFD36A), fontWeight: FontWeight.bold)),
           ),
-        Text(
-          product.name,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: nameStyle,
-        ),
+        Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center),
       ]),
-      padding: padding,
-      radius: radius,
     );
-    Widget price = _productInfoLabel(
-      Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(product.priceText, textAlign: TextAlign.center, style: priceStyle),
+    final price = _productInfoBar(
+      settings: priceSettings,
+      baseFontSize: compact ? 17 : 27,
+      compact: compact,
+      isPrice: true,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(product.priceText, textAlign: TextAlign.center),
         if (product.originalPriceText != null)
-          Text(
-            product.originalPriceText!,
-            style: TextStyle(
-              color: textColor.withValues(alpha: 0.75),
-              fontSize: compact ? 19 : 22,
-              decoration: TextDecoration.lineThrough,
-              decorationColor: textColor.withValues(alpha: 0.75),
+          Text(product.originalPriceText!, textAlign: TextAlign.center,
+            style: TextStyle(fontSize: (compact ? 13 : 20) * priceSettings.scale,
+              decoration: TextDecoration.lineThrough)),
+      ]),
+    );
+    return LayoutBuilder(builder: (context, constraints) {
+      Widget place(ProductInfoBarSettings settings, Widget bar, String key) {
+        if (!settings.visible) return const SizedBox.shrink();
+        return Align(
+          alignment: Alignment(
+            (settings.positionX.clamp(0.0, 1.0) * 2) - 1,
+            (settings.positionY.clamp(0.0, 1.0) * 2) - 1,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth - 20),
+              child: KeyedSubtree(key: ValueKey(key), child: bar),
             ),
           ),
-      ]),
-      padding: padding,
-      radius: radius,
-    );
-
-    final position = widget.storeSettings.productInfoPosition;
-    if (position == ProductInfoPosition.togetherTop ||
-        position == ProductInfoPosition.togetherBottom) {
-      final together = _productInfoLabel(
-        Column(mainAxisSize: MainAxisSize.min, children: [
-          name,
-          const SizedBox(height: 3),
-          price,
-        ]),
-        padding: EdgeInsets.zero,
-        radius: radius,
-      );
-      return together;
-    }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: position == ProductInfoPosition.nameTopPriceBottom
-          ? [name, price]
-          : [price, name],
-    );
+        );
+      }
+      return Stack(fit: StackFit.expand, children: [
+        place(nameSettings, name, 'product-name-display-bar'),
+        place(priceSettings, price, 'product-price-display-bar'),
+      ]);
+    });
   }
-
-  bool get _catalogInfoAtTop =>
-      widget.storeSettings.productInfoPosition == ProductInfoPosition.togetherTop ||
-      widget.storeSettings.productInfoPosition == ProductInfoPosition.nameTopPriceBottom;
 
   Widget _catalogProductContent(CatalogDisplayItem product) {
     final template = widget.storeSettings.displayTemplate;
     final imagePath = product.imagePath;
-    final atTop = _catalogInfoAtTop;
-    final info = _catalogProductInfo(
-      product,
-      compact: template == StoreDisplayTemplate.infoBar,
-    );
     return Stack(fit: StackFit.expand, children: [
       if (imagePath == null || imagePath.isEmpty)
         const ColoredBox(color: Color(0xFF20242B),
@@ -285,23 +290,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       else
         StoreDisplayImage(imagePath: imagePath, template: template,
           imageKey: ValueKey(imagePath)),
-      if (template == StoreDisplayTemplate.infoBar)
-        Align(
-          alignment: atTop ? Alignment.topCenter : Alignment.bottomCenter,
-          child: SafeArea(
-            top: atTop,
-            bottom: !atTop,
-            child: info,
-          ),
-        )
-      else
-        Positioned(
-          left: 20,
-          right: 20,
-          top: atTop ? 28 : null,
-          bottom: atTop ? null : 28,
-          child: SafeArea(top: atTop, bottom: !atTop, child: info),
-        ),
+      _catalogProductInfo(product, compact: template == StoreDisplayTemplate.infoBar),
     ]);
   }
 
