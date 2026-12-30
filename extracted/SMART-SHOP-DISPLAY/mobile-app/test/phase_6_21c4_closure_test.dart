@@ -307,21 +307,28 @@ void main() {
   });
 
   testWidgets('media library imports a picked image and persists it', (tester) async {
+    print('MEDIA_TRACE image test entered');
     final directory = await Directory.systemTemp.createTemp('media-image-picker-');
+    print('MEDIA_TRACE image temp directory created');
     addTearDown(() => directory.delete(recursive: true));
     final imageFile = File('${directory.path}/picked.png');
     final imageBytes = <int>[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01];
     await imageFile.writeAsBytes(imageBytes);
+    print('MEDIA_TRACE image temporary file written');
     final previousPicker = ImagePickerPlatform.instance;
     ImagePickerPlatform.instance = _TestImagePickerPlatform(
       imagePath: imageFile.path,
       videoPath: imageFile.path,
     );
+    print('MEDIA_TRACE image picker installed');
     addTearDown(() => ImagePickerPlatform.instance = previousPicker);
     final adapter = FakeMediaStorageAdapter();
     final bootstrap = MediaStorageBootstrap(port: adapter);
+    print('MEDIA_TRACE image pumpWidget start');
     await tester.pumpWidget(_app(bootstrap: bootstrap));
+    print('MEDIA_TRACE image pumpWidget complete');
     await tester.pump();
+    print('MEDIA_TRACE image first pump complete');
     await _openCard(tester, 'home-card-media');
     await tester.tap(find.text('إضافة من المعرض'));
     print('MEDIA_TRACE image tap dispatched');
@@ -338,11 +345,14 @@ void main() {
   });
 
   testWidgets('media library imports a picked video and persists it', (tester) async {
+    print('MEDIA_TRACE video test entered');
     final directory = await Directory.systemTemp.createTemp('media-video-picker-');
+    print('MEDIA_TRACE video temp directory created');
     addTearDown(() => directory.delete(recursive: true));
     final videoFile = File('${directory.path}/picked.mp4');
     final videoBytes = <int>[0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70];
     await videoFile.writeAsBytes(videoBytes);
+    print('MEDIA_TRACE video temporary file written');
     final previousPicker = ImagePickerPlatform.instance;
     ImagePickerPlatform.instance = _TestImagePickerPlatform(
       imagePath: videoFile.path,
@@ -351,11 +361,14 @@ void main() {
     addTearDown(() => ImagePickerPlatform.instance = previousPicker);
     final previousPlatform = VideoPlayerPlatform.instance;
     VideoPlayerPlatform.instance = _TestVideoPlayerPlatform();
+    print('MEDIA_TRACE video player platform installed');
     addTearDown(() => VideoPlayerPlatform.instance = previousPlatform);
     final adapter = FakeMediaStorageAdapter(verifiedDurationMsOverride: 2000);
     final bootstrap = MediaStorageBootstrap(port: adapter);
     await tester.pumpWidget(_app(bootstrap: bootstrap));
+    print('MEDIA_TRACE video pumpWidget complete');
     await tester.pump();
+    print('MEDIA_TRACE video first pump complete');
     await _openCard(tester, 'home-card-media');
     await tester.tap(find.text('إضافة فيديو من المعرض'));
     print('MEDIA_TRACE video tap dispatched');
