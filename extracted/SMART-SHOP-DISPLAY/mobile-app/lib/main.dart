@@ -1974,12 +1974,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ? _storeSettings.storeType
                 : 'other',
             decoration: InputDecoration(labelText: t.get('storeType')),
+            itemHeight: 56,
             items: [
               for (final category in StoreTypeCatalog.categories.entries)
                 for (var index = 0; index < category.value.length; index++)
                   DropdownMenuItem<String>(
                     value: category.value[index].value,
-                    height: 56,
                     child: SizedBox(
                       width: double.infinity,
                       child: Align(
