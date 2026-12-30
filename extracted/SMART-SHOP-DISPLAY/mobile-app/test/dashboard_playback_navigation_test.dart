@@ -103,9 +103,11 @@ Future<void> _scrollUntilVisible(
   Finder finder, {
   required String sectionKey,
 }) async {
-  final isProduct = finder.toString().contains('منتج') ||
-      finder.toString().contains('محفوظ') ||
-      finder.toString().contains('عشري');
+  final target = finder.toString();
+  final isDisplayControl = target.contains('تشغيل العرض') ||
+      target.contains('استيراد صور') ||
+      target.contains('محتوى العرض');
+  final isProduct = sectionKey == 'display-section' && !isDisplayControl;
   if (isProduct && sectionKey == 'display-section') {
     await tester.tap(find.byType(NavigationDestination).first);
     await tester.pumpAndSettle();
