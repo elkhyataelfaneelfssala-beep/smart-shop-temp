@@ -138,6 +138,23 @@ class ProductInfoBarSettings {
   }
 }
 
+enum StoreTopBarStyle {
+  glass('glass'),
+  metallicGold('metallic_gold'),
+  metallicSilver('metallic_silver'),
+  metallicBlack('metallic_black'),
+  storeTheme('store_theme');
+
+  const StoreTopBarStyle(this.storageValue);
+  final String storageValue;
+
+  static StoreTopBarStyle fromStorage(String? value) =>
+      StoreTopBarStyle.values.firstWhere(
+        (style) => style.storageValue == value,
+        orElse: () => StoreTopBarStyle.glass,
+      );
+}
+
 /// Local-only store overlay preferences shared by the dashboard and playback.
 class StoreDisplaySettings {
   const StoreDisplaySettings({
@@ -145,6 +162,10 @@ class StoreDisplaySettings {
     this.showStoreName = true,
     this.showClock = true,
     this.showPrayerTimes = false,
+    this.showWeather = true,
+    this.showGregorianDate = true,
+    this.showHijriDate = true,
+    this.topBarStyle = StoreTopBarStyle.glass,
     this.storeLogoPath,
     this.showStoreLogo = true,
     this.storeType,
@@ -160,6 +181,10 @@ class StoreDisplaySettings {
   static const showStoreNameKey = 'smart_shop_display_show_store_name_v1';
   static const showClockKey = 'smart_shop_display_show_clock_v1';
   static const showPrayerTimesKey = 'smart_shop_display_show_prayer_times_v1';
+  static const showWeatherKey = 'smart_shop_display_show_weather_v1';
+  static const showGregorianDateKey = 'smart_shop_display_show_gregorian_date_v1';
+  static const showHijriDateKey = 'smart_shop_display_show_hijri_date_v1';
+  static const topBarStyleKey = 'smart_shop_display_top_bar_style_v1';
   static const storeLogoPathKey = 'smart_shop_display_store_logo_path_v1';
   static const showStoreLogoKey = 'smart_shop_display_show_store_logo_v1';
   static const storeTypeKey = 'smart_shop_display_store_type_v1';
@@ -178,6 +203,10 @@ class StoreDisplaySettings {
   final bool showStoreName;
   final bool showClock;
   final bool showPrayerTimes;
+  final bool showWeather;
+  final bool showGregorianDate;
+  final bool showHijriDate;
+  final StoreTopBarStyle topBarStyle;
   final String? storeLogoPath;
   final bool showStoreLogo;
   final String? storeType;
@@ -193,6 +222,10 @@ class StoreDisplaySettings {
     bool? showStoreName,
     bool? showClock,
     bool? showPrayerTimes,
+    bool? showWeather,
+    bool? showGregorianDate,
+    bool? showHijriDate,
+    StoreTopBarStyle? topBarStyle,
     String? storeLogoPath,
     bool clearStoreLogo = false,
     bool? showStoreLogo,
@@ -210,6 +243,10 @@ class StoreDisplaySettings {
         showStoreName: showStoreName ?? this.showStoreName,
         showClock: showClock ?? this.showClock,
         showPrayerTimes: showPrayerTimes ?? this.showPrayerTimes,
+        showWeather: showWeather ?? this.showWeather,
+        showGregorianDate: showGregorianDate ?? this.showGregorianDate,
+        showHijriDate: showHijriDate ?? this.showHijriDate,
+        topBarStyle: topBarStyle ?? this.topBarStyle,
         storeLogoPath: clearStoreLogo ? null : storeLogoPath ?? this.storeLogoPath,
         showStoreLogo: showStoreLogo ?? this.showStoreLogo,
         storeType: clearStoreType ? null : storeType ?? this.storeType,
@@ -231,6 +268,10 @@ class StoreDisplaySettings {
       showStoreName: preferences.getBool(showStoreNameKey) ?? true,
       showClock: preferences.getBool(showClockKey) ?? true,
       showPrayerTimes: preferences.getBool(showPrayerTimesKey) ?? false,
+      showWeather: preferences.getBool(showWeatherKey) ?? true,
+      showGregorianDate: preferences.getBool(showGregorianDateKey) ?? true,
+      showHijriDate: preferences.getBool(showHijriDateKey) ?? true,
+      topBarStyle: StoreTopBarStyle.fromStorage(preferences.getString(topBarStyleKey)),
       storeLogoPath: preferences.getString(storeLogoPathKey),
       showStoreLogo: preferences.getBool(showStoreLogoKey) ?? true,
       storeType: _normalizeStoreType(preferences.getString(storeTypeKey)),
@@ -276,6 +317,14 @@ class StoreDisplaySettings {
         await preferences.setBool(showClockKey, showClock);
     final prayerVisibilitySaved =
         await preferences.setBool(showPrayerTimesKey, showPrayerTimes);
+    final weatherVisibilitySaved =
+        await preferences.setBool(showWeatherKey, showWeather);
+    final gregorianDateVisibilitySaved =
+        await preferences.setBool(showGregorianDateKey, showGregorianDate);
+    final hijriDateVisibilitySaved =
+        await preferences.setBool(showHijriDateKey, showHijriDate);
+    final topBarStyleSaved =
+        await preferences.setString(topBarStyleKey, topBarStyle.storageValue);
     final logoPath = storeLogoPath;
     final logoPathSaved = logoPath == null
         ? await preferences.remove(storeLogoPathKey)
@@ -308,6 +357,10 @@ class StoreDisplaySettings {
         nameVisibilitySaved &&
         clockVisibilitySaved &&
         prayerVisibilitySaved &&
+        weatherVisibilitySaved &&
+        gregorianDateVisibilitySaved &&
+        hijriDateVisibilitySaved &&
+        topBarStyleSaved &&
         logoPathSaved &&
         logoVisibilitySaved &&
         storeTypeSaved &&
