@@ -726,11 +726,60 @@ class SmartShopDisplayApp extends StatefulWidget {
 class _SmartShopDisplayAppState extends State<SmartShopDisplayApp> {
   static const String localeStorageKey = 'smart_shop_display_locale_v1';
   Locale _locale = const Locale('ar');
+  bool _storeTypeResolved = false;
+  bool _needsStoreTypeSelection = true;
 
   @override
   void initState() {
     super.initState();
     _restoreLocale();
+    _restoreStoreTypeSelection();
+  }
+
+  Future<void> _restoreStoreTypeSelection() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final selected = preferences.getString(StoreDisplaySettings.storeTypeKey);
+      final completed = preferences.getBool(
+            StoreDisplaySettings.storeTypeSelectionCompletedKey,
+          ) ??
+          (selected != null && selected != 'other');
+      if (!mounted) return;
+      setState(() {
+        _needsStoreTypeSelection = !completed;
+        _storeTypeResolved = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _needsStoreTypeSelection = true;
+        _storeTypeResolved = true;
+      });
+    }
+  }
+
+  Future<void> _selectStoreType(String type) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final savedType = await preferences.setString(
+        StoreDisplaySettings.storeTypeKey,
+        type,
+      );
+      final savedCompletion = await preferences.setBool(
+        StoreDisplaySettings.storeTypeSelectionCompletedKey,
+        true,
+      );
+      if (!savedType || !savedCompletion) {
+        throw StateError('Store type preference save failed');
+      }
+      if (mounted) setState(() => _needsStoreTypeSelection = false);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppTranslations.of(context).get('storeTypeSaveFailed')),
+        ),
+      );
+    }
   }
 
   Future<void> _restoreLocale() async {
@@ -780,11 +829,104 @@ class _SmartShopDisplayAppState extends State<SmartShopDisplayApp> {
     ],
     locale: _locale,
     theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
-    home: DashboardScreen(
-      mediaStorageBootstrap: widget.mediaStorageBootstrap,
-      onLocaleChanged: _selectLocale,
-    ),
+    home: !_storeTypeResolved
+        ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+        : _needsStoreTypeSelection
+            ? _StoreTypeSelectionScreen(onSelected: _selectStoreType)
+            : DashboardScreen(
+                mediaStorageBootstrap: widget.mediaStorageBootstrap,
+                onLocaleChanged: _selectLocale,
+              ),
   );
+}
+
+class _StoreTypeSelectionScreen extends StatelessWidget {
+  const _StoreTypeSelectionScreen({required this.onSelected});
+
+  final ValueChanged<String> onSelected;
+
+  static const _types = <(String, String, IconData)>[
+    ('clothing', 'storeTypeChoiceClothing', Icons.checkroom_outlined),
+    ('barber_beauty', 'storeTypeChoiceBarberBeauty', Icons.content_cut_outlined),
+    ('perfumes', 'storeTypeChoicePerfumes', Icons.local_florist_outlined),
+    ('sports', 'storeTypeChoiceSports', Icons.sports_soccer_outlined),
+    ('travel', 'storeTypeChoiceTravel', Icons.flight_takeoff_outlined),
+    ('grocery', 'storeTypeChoiceGrocery', Icons.local_grocery_store_outlined),
+    ('electronics', 'storeTypeChoiceElectronics', Icons.phone_iphone_outlined),
+    ('furniture', 'storeTypeChoiceFurniture', Icons.chair_outlined),
+    ('other', 'storeTypeChoiceOther', Icons.storefront_outlined),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTranslations.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(t.get('appTitle'))),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                t.get('storeTypeSelectionTitle'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                t.get('storeTypeSelectionSubtitle'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 20),
+              Expanded(
+                child: GridView.builder(
+                  key: const ValueKey('store-type-selection-grid'),
+                  itemCount: _types.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    childAspectRatio: 0.92,
+                  ),
+                  itemBuilder: (context, index) {
+                    final (value, labelKey, icon) = _types[index];
+                    return Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: ValueKey('store-type-$value'),
+                        onTap: () => onSelected(value),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(icon, size: 34),
+                              const SizedBox(height: 8),
+                              Text(
+                                t.get(labelKey),
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class DashboardScreen extends StatefulWidget {
@@ -1826,10 +1968,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Text(t.get('storeDisplaySettings'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: _storeSettings.storeType,
+            value: _storeSettings.storeType ?? 'other',
             decoration: InputDecoration(labelText: t.get('storeType')),
-            items: const ['grocery','produce','meat','bakery','cafe','restaurant','clothing','shoes','beauty','pharmacy','electronics','barber','salon','gym','travel','furniture','books','auto','other'].map((type) => DropdownMenuItem(value: type, child: Text(t.get('storeType${type[0].toUpperCase()}${type.substring(1)}')))).toList(),
-            onChanged: (value) { if (value != null) _saveStoreSettings(storeType: value); },
+            items: const <(String, String)>[
+              ('clothing', 'storeTypeChoiceClothing'),
+              ('barber_beauty', 'storeTypeChoiceBarberBeauty'),
+              ('perfumes', 'storeTypeChoicePerfumes'),
+              ('sports', 'storeTypeChoiceSports'),
+              ('travel', 'storeTypeChoiceTravel'),
+              ('grocery', 'storeTypeChoiceGrocery'),
+              ('electronics', 'storeTypeChoiceElectronics'),
+              ('furniture', 'storeTypeChoiceFurniture'),
+              ('other', 'storeTypeChoiceOther'),
+            ].map((entry) => DropdownMenuItem<String>(
+              value: entry.$1,
+              child: Text(t.get(entry.$2)),
+            )).toList(),
+            onChanged: (value) {
+              if (value != null) _saveStoreSettings(storeType: value);
+            },
           ),
           const SizedBox(height: 12),
           TextField(
