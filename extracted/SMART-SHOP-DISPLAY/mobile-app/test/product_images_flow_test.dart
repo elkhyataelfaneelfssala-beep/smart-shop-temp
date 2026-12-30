@@ -111,7 +111,13 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('home-card-products')));
+    final productsCard = find.byKey(const ValueKey('home-card-products'));
+    await tester.ensureVisible(productsCard);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: productsCard,
+      matching: find.byType(InkWell),
+    ));
     await tester.pumpAndSettle();
     expect(find.text('Products'), findsOneWidget);
 
