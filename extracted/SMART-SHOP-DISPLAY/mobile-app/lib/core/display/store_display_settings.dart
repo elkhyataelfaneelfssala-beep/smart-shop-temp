@@ -24,7 +24,7 @@ class StoreDisplaySettings {
     this.showPrayerTimes = false,
     this.storeLogoPath,
     this.showStoreLogo = true,
-    this.storeType = 'other',
+    this.storeType,
     this.displayTemplate = StoreDisplayTemplate.fullScreen,
   });
 
@@ -35,6 +35,7 @@ class StoreDisplaySettings {
   static const storeLogoPathKey = 'smart_shop_display_store_logo_path_v1';
   static const showStoreLogoKey = 'smart_shop_display_show_store_logo_v1';
   static const storeTypeKey = 'smart_shop_display_store_type_v1';
+  static const storeTypeSelectionCompletedKey = 'smart_shop_display_store_type_selection_completed_v1';
   static const displayTemplateKey = 'smart_shop_display_template_v1';
 
   final String storeName;
@@ -43,7 +44,7 @@ class StoreDisplaySettings {
   final bool showPrayerTimes;
   final String? storeLogoPath;
   final bool showStoreLogo;
-  final String storeType;
+  final String? storeType;
   final StoreDisplayTemplate displayTemplate;
 
   StoreDisplaySettings copyWith({
@@ -55,6 +56,7 @@ class StoreDisplaySettings {
     bool clearStoreLogo = false,
     bool? showStoreLogo,
     String? storeType,
+    bool clearStoreType = false,
     StoreDisplayTemplate? displayTemplate,
   }) =>
       StoreDisplaySettings(
@@ -64,7 +66,7 @@ class StoreDisplaySettings {
         showPrayerTimes: showPrayerTimes ?? this.showPrayerTimes,
         storeLogoPath: clearStoreLogo ? null : storeLogoPath ?? this.storeLogoPath,
         showStoreLogo: showStoreLogo ?? this.showStoreLogo,
-        storeType: storeType ?? this.storeType,
+        storeType: clearStoreType ? null : storeType ?? this.storeType,
         displayTemplate: displayTemplate ?? this.displayTemplate,
       );
 
@@ -78,9 +80,22 @@ class StoreDisplaySettings {
       showPrayerTimes: preferences.getBool(showPrayerTimesKey) ?? false,
       storeLogoPath: preferences.getString(storeLogoPathKey),
       showStoreLogo: preferences.getBool(showStoreLogoKey) ?? true,
-      storeType: preferences.getString(storeTypeKey) ?? 'other',
+      storeType: _normalizeStoreType(preferences.getString(storeTypeKey)),
       displayTemplate: StoreDisplayTemplate.fromStorage(preferences.getString(displayTemplateKey)),
     );
+  }
+
+  static String? _normalizeStoreType(String? value) {
+    if (value == null) return null;
+    return switch (value) {
+      'barber' || 'salon' => 'barber_beauty',
+      'beauty' => 'perfumes',
+      'gym' => 'sports',
+      'produce' || 'meat' || 'bakery' || 'cafe' || 'restaurant' => 'grocery',
+      'shoes' => 'clothing',
+      'pharmacy' || 'books' || 'auto' => 'other',
+      _ => value,
+    };
   }
 
   Future<bool> save(SharedPreferences preferences) async {
@@ -96,7 +111,12 @@ class StoreDisplaySettings {
         : await preferences.setString(storeLogoPathKey, storeLogoPath!);
     final logoVisibilitySaved =
         await preferences.setBool(showStoreLogoKey, showStoreLogo);
-    final storeTypeSaved = await preferences.setString(storeTypeKey, storeType);
+    final storeTypeSaved = storeType == null
+        ? await preferences.remove(storeTypeKey)
+        : await preferences.setString(storeTypeKey, storeType);
+    final storeTypeCompletionSaved = storeType == null
+        ? await preferences.setBool(storeTypeSelectionCompletedKey, false)
+        : await preferences.setBool(storeTypeSelectionCompletedKey, true);
     final displayTemplateSaved = await preferences.setString(displayTemplateKey, displayTemplate.storageValue);
     return nameSaved &&
         nameVisibilitySaved &&
@@ -105,6 +125,7 @@ class StoreDisplaySettings {
         logoPathSaved &&
         logoVisibilitySaved &&
         storeTypeSaved &&
+        storeTypeCompletionSaved &&
         displayTemplateSaved;
   }
 
