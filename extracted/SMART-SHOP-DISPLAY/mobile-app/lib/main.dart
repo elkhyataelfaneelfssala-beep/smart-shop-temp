@@ -1396,12 +1396,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String _displayDirection = 'horizontal';
   bool _marqueeEnabled = false;
   String _marqueeText = '';
+  late final TextEditingController _marqueeController = TextEditingController();
 
   @override
   void dispose() {
     _weatherRepository?.dispose();
     _clockTimer?.cancel();
     _storeNameController.dispose();
+    _marqueeController.dispose();
     super.dispose();
   }
 
@@ -1433,6 +1435,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _displayDirection = direction == 'vertical' ? 'vertical' : 'horizontal';
       _marqueeEnabled = LegacyDisplayPreferencesMigration.readBool(preferences, _marqueeEnabledKey, fallback: false);
       _marqueeText = LegacyDisplayPreferencesMigration.readString(preferences, _marqueeTextKey) ?? '';
+      _marqueeController.text = _marqueeText;
     });
   }
 
@@ -2937,6 +2940,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _sectionCard(Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(t.get('displayTemplate'), style: Theme.of(context).textTheme.titleMedium),
+          DropdownButtonFormField<StoreDisplayTemplate>(
+            key: const ValueKey('display-template-selector'),
+            value: _storeSettings.displayTemplate,
+            decoration: InputDecoration(labelText: t.get('displayTemplate')),
+            items: StoreDisplayTemplate.values.map((template) => DropdownMenuItem(
+              value: template,
+              child: Text(t.get(switch (template) {
+                StoreDisplayTemplate.fullScreen => 'templateFullScreen',
+                StoreDisplayTemplate.blurredBackground => 'templateBlurredBackground',
+                StoreDisplayTemplate.infoBar => 'templateInfoBar',
+              })),
+            )).toList(),
+            onChanged: (value) { if (value != null) _saveStoreSettings(displayTemplate: value); },
+          ),
+          const SizedBox(height: 12),
           Text(t.get('displayContent'), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
           const SizedBox(height: 12),
@@ -3149,7 +3168,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             key: const ValueKey('marquee-text-field'),
             enabled: _marqueeEnabled,
             decoration: const InputDecoration(labelText: 'نص الشريط المتحرك'),
-            controller: TextEditingController(text: _marqueeText)..selection = TextSelection.collapsed(offset: _marqueeText.length),
+            controller: _marqueeController,
             onChanged: (v) { _marqueeText = v; _saveDisplayControl(_marqueeTextKey, v); },
           ),
         ],
