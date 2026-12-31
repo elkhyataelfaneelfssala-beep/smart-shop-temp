@@ -143,6 +143,26 @@ Widget _app({
   ),
 );
 
+Future<void> _openProductBarEditor(WidgetTester tester) async {
+  final styleCard = find.byKey(const ValueKey('home-card-style'));
+  final homeSection = find.byKey(
+    const PageStorageKey<String>('home-section'),
+  );
+  final homeList = find.descendant(
+    of: homeSection,
+    matching: find.byType(Scrollable),
+  ).first;
+
+  await tester.scrollUntilVisible(
+    styleCard,
+    300,
+    scrollable: homeList,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(styleCard);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _openCard(WidgetTester tester, String key) async {
   await tester.tap(find.byType(NavigationDestination).first);
   await tester.pumpAndSettle();
@@ -217,7 +237,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'Home overflow at width $width');
 
-        await tester.tap(find.byKey(const ValueKey('home-display-preview-tap-target')));
+        await _openProductBarEditor(tester);
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('editor-name-bar')), findsOneWidget);
         expect(find.byKey(const ValueKey('editor-price-bar')), findsOneWidget);
@@ -251,7 +271,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('home-display-preview-tap-target')));
+    await _openProductBarEditor(tester);
     await tester.pumpAndSettle();
 
     final nameBar = find.byKey(const ValueKey('editor-name-bar'));
@@ -313,7 +333,7 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('home-display-preview-tap-target')));
+    await _openProductBarEditor(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('تكبير'));
     await tester.pumpAndSettle();
@@ -323,7 +343,7 @@ void main() {
     var restored = await StoreDisplaySettings.load(preferences);
     expect(restored.productNameBar.scale, 1.0);
 
-    await tester.tap(find.byKey(const ValueKey('home-display-preview-tap-target')));
+    await _openProductBarEditor(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('تكبير'));
     await tester.pumpAndSettle();
