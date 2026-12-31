@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/core/display/playback_plan.dart';
+import '../lib/core/localization/app_translations.dart';
 import '../lib/core/display/playback_screen.dart';
 import '../lib/main.dart';
 
@@ -246,4 +247,66 @@ void main() {
       expect(Directionality.of(tester.element(find.text(entry.$2))), entry.$3);
     }
   });
+
+  test('every UI get() key has a real Arabic French and English translation',
+      () {
+    final usedKeys = <String>{};
+    final getCall = RegExp(r"""\\.get\\s*\\(\\s*(?:'([^']+)'|switch\\s*\\([^)]*\\)\\s*\\{([\\s\\S]*?)\\})""");
+    final anyGetCall = RegExp(r"""\\.get\\s*\\(""");
+    var recognizedCalls = 0;
+
+    for (final entity in Directory('lib')
+        .listSync(recursive: true, followLinks: false)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.dart'))) {
+      final source = entity.readAsStringSync();
+      final matches = getCall.allMatches(source).toList();
+      recognizedCalls += matches.length;
+      for (final match in matches) {
+        final literal = match.group(1);
+        if (literal != null) {
+          usedKeys.add(literal);
+        } else {
+          usedKeys.addAll(
+            RegExp(r"""'([^']+)'""")
+                .allMatches(match.group(2)!)
+                .map((key) => key.group(1)!),
+          );
+        }
+      }
+      expect(
+        anyGetCall.allMatches(source).length,
+        matches.length,
+        reason:
+            'Every .get() call must use a literal key or switch: ${entity.path}',
+      );
+    }
+
+    expect(usedKeys, isNotEmpty);
+    expect(recognizedCalls, greaterThanOrEqualTo(usedKeys.length));
+    for (final language in const ['ar', 'fr', 'en']) {
+      final translations = AppTranslations(Locale(language));
+      final missing = usedKeys
+          .where((key) => !translations.hasTranslation(key))
+          .toList()
+        ..sort();
+      expect(
+        missing,
+        isEmpty,
+        reason:
+            'Missing real $language translations for UI keys: ${missing.join(', ')}',
+      );
+      final fallback = switch (language) {
+        'ar' => 'ترجمة غير متاحة',
+        'fr' => 'Traduction indisponible',
+        _ => 'Translation unavailable',
+      };
+      expect(
+        usedKeys.where((key) => translations.get(key) == fallback),
+        isEmpty,
+        reason: 'Fallback text must never be visible in $language',
+      );
+    }
+  });
+
 }
