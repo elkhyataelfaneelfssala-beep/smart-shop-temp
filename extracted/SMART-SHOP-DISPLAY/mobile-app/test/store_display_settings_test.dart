@@ -782,6 +782,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  test('persists item duration and horizontal or vertical display direction', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    const settings = StoreDisplaySettings(itemDurationSeconds: 18, displayDirection: 'vertical');
+    expect(await settings.save(preferences), isTrue);
+    final restored = await StoreDisplaySettings.load(preferences);
+    expect(restored.itemDurationSeconds, 18);
+    expect(restored.displayDirection, 'vertical');
+
+    const bounded = StoreDisplaySettings(itemDurationSeconds: 99, displayDirection: 'diagonal');
+    expect(await bounded.save(preferences), isTrue);
+    final boundedRestored = await StoreDisplaySettings.load(preferences);
+    expect(boundedRestored.itemDurationSeconds, 60);
+    expect(boundedRestored.displayDirection, 'horizontal');
+  });
+
   test('persists every top bar style and independent visibility preference', () async {
     final preferences = await SharedPreferences.getInstance();
     for (final style in StoreTopBarStyle.values) {
