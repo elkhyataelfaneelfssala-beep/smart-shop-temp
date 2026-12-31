@@ -2719,7 +2719,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           isScrollable: true,
           onTap: (index) => setState(() => _contentTabIndex = index),
           tabs: [
-            Tab(text: t.get('productsLibraryTitle')),
+            Tab(text: t.get('navProducts')),
             Tab(text: t.get('mediaLibraryTitle')),
             Tab(text: t.get('playlistsTitle')),
           ],
