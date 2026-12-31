@@ -2704,7 +2704,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           children: [
             _homeActionCard(key: const ValueKey('home-card-products'), icon: Icons.add_box_outlined, title: t.get('addProduct'), subtitle: t.get('homeProducts'), onTap: addProduct),
             _homeActionCard(key: const ValueKey('home-card-content'), icon: Icons.video_library_outlined, title: t.get('manageContent'), subtitle: t.get('homeMedia'), onTap: () => setState(() { _selectedSection = 1; _showContentManagement = true; _contentTabIndex = 0; })),
-            _homeActionCard(key: const ValueKey('home-card-style'), icon: Icons.dashboard_customize_outlined, title: t.get('customizeAppearance'), subtitle: t.get('displayPreview'), onTap: _openProductBarLayoutEditor),
+            _homeActionCard(key: const ValueKey('home-card-style'), icon: Icons.dashboard_customize_outlined, title: t.get('customizeAppearance'), subtitle: t.get('customizeAppearanceHint'), onTap: _openProductBarLayoutEditor),
             _homeActionCard(key: const ValueKey('home-card-marquee'), icon: Icons.subtitles_outlined, title: t.get('marqueeSettings'), subtitle: t.get('homeMarquee'), onTap: () => setState(() => _selectedSection = 3)),
           ],
         ),
@@ -3083,6 +3083,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: 12),
           ListTile(
+            key: const ValueKey('store-type-settings-entry'),
             contentPadding: EdgeInsets.zero,
             title: Text(t.get('storeType')),
             subtitle: Text(StoreTypeCatalog.all.where((item) => item.value == _storeSettings.storeType).map((item) => t.get(item.translationKey)).firstOrNull ?? t.get('storeTypeSelectionTitle')),
