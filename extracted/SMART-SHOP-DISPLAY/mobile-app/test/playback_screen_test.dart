@@ -176,6 +176,72 @@ void main() {
       }
     });
 
+    testWidgets('catalog duration uses saved item duration', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: PlaybackScreen(
+          items: const <PlaybackPlanItem>[],
+          baseDirectory: '/unused',
+          catalogItems: const [
+            CatalogDisplayItem(name: 'First', priceText: '10 MAD', imagePath: null),
+            CatalogDisplayItem(name: 'Second', priceText: '20 MAD', imagePath: null),
+          ],
+          storeSettings: const StoreDisplaySettings(itemDurationSeconds: 3),
+        ),
+      ));
+      expect(find.text('First'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 2999));
+      expect(find.text('First'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Second'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('transition effect and direction are reflected in playback', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: PlaybackScreen(
+          items: const <PlaybackPlanItem>[],
+          baseDirectory: '/unused',
+          catalogItems: const [
+            CatalogDisplayItem(name: 'First', priceText: '10 MAD', imagePath: null),
+            CatalogDisplayItem(name: 'Second', priceText: '20 MAD', imagePath: null),
+          ],
+          storeSettings: const StoreDisplaySettings(
+            itemDurationSeconds: 3,
+            transitionEffect: 'slide',
+            displayDirection: 'vertical',
+          ),
+        ),
+      ));
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+      expect(find.byType(SlideTransition), findsWidgets);
+      final slide = tester.widget<SlideTransition>(find.byType(SlideTransition).first);
+      expect(slide.position.value.dy, lessThan(0.1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('configured marquee is visible in customer playback only when enabled', (tester) async {
+      Future<void> show(bool enabled) async {
+        await tester.pumpWidget(MaterialApp(
+          home: PlaybackScreen(
+            items: [_item('marquee-item', durationMs: null)],
+            baseDirectory: '/unused',
+            marqueeEnabled: enabled,
+            marqueeText: 'Special offers today',
+            itemBuilder: (item, onFinished) => const ColoredBox(color: Colors.black),
+          ),
+        ));
+        await tester.pump();
+      }
+      await show(true);
+      expect(find.byKey(const ValueKey('playback-marquee')), findsOneWidget);
+      expect(find.text('Special offers today'), findsOneWidget);
+      await show(false);
+      expect(find.byKey(const ValueKey('playback-marquee')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('advertising image builds with each display template', (tester) async {
       for (final template in StoreDisplayTemplate.values) {
         await tester.pumpWidget(MaterialApp(
