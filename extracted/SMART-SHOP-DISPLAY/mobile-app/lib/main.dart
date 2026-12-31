@@ -1344,7 +1344,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (selected.isEmpty) return;
       final generatedAt = DateTime.now().toUtc();
       final ids = selected.map((asset) => asset.assetId).toList();
-      final manifest = <String>[identity.ownerId, identity.screenId, ...ids].join('\\n');
+      final manifest = <String>[identity.ownerId, identity.screenId, ...ids].join('\n');
       final digest = sha256.convert(utf8.encode(manifest)).toString();
       final active = await bootstrap.service.getActivePlaylist(ownerId: identity.ownerId, screenId: identity.screenId);
       await bootstrap.service.createAndActivatePlaylist(
@@ -1666,12 +1666,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ProductInfoBarShape.discountStar => language == 'fr' ? 'Étoile promo' : language == 'en' ? 'Discount star' : 'نجمة تخفيض',
     };
     const colors = ['auto', 'red', 'yellow', 'green', 'black', 'white'];
-    final shapes = ProductInfoBarShape.values.where(
-      (shape) => isPrice || shape != ProductInfoBarShape.discountStar,
-    );
-    String colorLabel(String value) => value == 'auto'
-        ? (language == 'fr' ? 'Automatique' : language == 'en' ? 'Automatic' : 'تلقائي')
-        : value;
+    final shapes = isPrice
+        ? ProductInfoBarShape.values
+        : ProductInfoBarShape.values
+            .where((shape) => shape != ProductInfoBarShape.discountStar)
+            .toList();
+    String colorLabel(String value) => switch (value) {
+      'auto' => language == 'fr' ? 'Automatique' : language == 'en' ? 'Automatic' : 'تلقائي',
+      'red' => language == 'fr' ? 'Rouge' : language == 'en' ? 'Red' : 'أحمر',
+      'yellow' => language == 'fr' ? 'Jaune' : language == 'en' ? 'Yellow' : 'أصفر',
+      'green' => language == 'fr' ? 'Vert' : language == 'en' ? 'Green' : 'أخضر',
+      'black' => language == 'fr' ? 'Noir' : language == 'en' ? 'Black' : 'أسود',
+      'white' => language == 'fr' ? 'Blanc' : language == 'en' ? 'White' : 'أبيض',
+      _ => value,
+    };
     return _sectionCard(Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1736,7 +1744,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               DropdownButtonFormField<String>(
                 value: const ['red', 'yellow', 'green', 'black', 'white'].contains(settings.borderColor) ? settings.borderColor : 'white',
                 decoration: InputDecoration(labelText: language == 'fr' ? 'Couleur du contour' : language == 'en' ? 'Border color' : 'لون الإطار'),
-                items: const ['red', 'yellow', 'green', 'black', 'white'].map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+                items: const ['red', 'yellow', 'green', 'black', 'white']
+                    .map((value) => DropdownMenuItem(value: value, child: Text(colorLabel(value))))
+                    .toList(),
                 onChanged: (value) {
                   if (value != null) save(settings.copyWith(borderColor: value));
                 },
@@ -2276,6 +2286,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       opaque: true,
       pageBuilder: (routeContext, animation, secondaryAnimation) =>
         StatefulBuilder(builder: (context, refresh) {
+          final t = AppTranslations.of(context);
           ProductInfoBarSettings current() => selected == 'name' ? name : price;
           void update(ProductInfoBarSettings value) {
             refresh(() {
@@ -2334,7 +2345,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             appBar: AppBar(
               backgroundColor: Colors.black,
               foregroundColor: Colors.white,
-              title: const Text('تحرير موضع وحجم الشريطين'),
+              title: Text(t.get('editorTitle')),
               leading: IconButton(
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => Navigator.pop(context),
@@ -2355,7 +2366,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     if (mounted) setState(() => _storeSettings = updated);
                     if (context.mounted) Navigator.pop(context);
                   },
-                  child: const Text('حفظ'),
+                  child: Text(t.get('save')),
                 ),
               ],
             ),
@@ -2399,12 +2410,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           spacing: 8,
                           children: [
                             ChoiceChip(
-                              label: const Text('شريط الاسم'),
+                              label: Text(t.get('productNameBarTitle')),
                               selected: selected == 'name',
                               onSelected: (_) => refresh(() => selected = 'name'),
                             ),
                             ChoiceChip(
-                              label: const Text('شريط الثمن'),
+                              label: Text(t.get('productPriceBarTitle')),
                               selected: selected == 'price',
                               onSelected: (_) => refresh(() => selected = 'price'),
                             ),
@@ -2418,7 +2429,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           runSpacing: 0,
                           children: [
                             IconButton(
-                              tooltip: 'تكبير',
+                              tooltip: t.get('zoomIn'),
                               visualDensity: VisualDensity.compact,
                               onPressed: () => update(currentSettings.copyWith(scale: currentSettings.scale + 0.1)),
                               icon: const Icon(Icons.add_circle, color: Colors.white),
@@ -2430,37 +2441,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 style: const TextStyle(color: Colors.white)),
                             ),
                             IconButton(
-                              tooltip: 'تصغير',
+                              tooltip: t.get('zoomOut'),
                               visualDensity: VisualDensity.compact,
                               onPressed: () => update(currentSettings.copyWith(scale: currentSettings.scale - 0.1)),
                               icon: const Icon(Icons.remove_circle, color: Colors.white),
                             ),
                             IconButton(
-                              tooltip: 'أعلى',
+                              tooltip: t.get('moveUp'),
                               visualDensity: VisualDensity.compact,
                               onPressed: () => update(currentSettings.copyWith(positionY: currentSettings.positionY - 0.02)),
                               icon: const Icon(Icons.keyboard_arrow_up, color: Colors.white),
                             ),
                             IconButton(
-                              tooltip: 'أسفل',
+                              tooltip: t.get('moveDown'),
                               visualDensity: VisualDensity.compact,
                               onPressed: () => update(currentSettings.copyWith(positionY: currentSettings.positionY + 0.02)),
                               icon: const Icon(Icons.keyboard_arrow_down, color: Colors.white),
                             ),
                             IconButton(
-                              tooltip: 'يسار',
+                              tooltip: t.get('moveLeft'),
                               visualDensity: VisualDensity.compact,
                               onPressed: () => update(currentSettings.copyWith(positionX: currentSettings.positionX - 0.02)),
                               icon: const Icon(Icons.keyboard_arrow_left, color: Colors.white),
                             ),
                             IconButton(
-                              tooltip: 'يمين',
+                              tooltip: t.get('moveRight'),
                               visualDensity: VisualDensity.compact,
                               onPressed: () => update(currentSettings.copyWith(positionX: currentSettings.positionX + 0.02)),
                               icon: const Icon(Icons.keyboard_arrow_right, color: Colors.white),
                             ),
                             IconButton(
-                              tooltip: 'إعادة الضبط',
+                              tooltip: t.get('resetPosition'),
                               visualDensity: VisualDensity.compact,
                               onPressed: () => update(
                                 selected == 'name'
@@ -2473,8 +2484,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                         ExpansionTile(
                           tilePadding: const EdgeInsets.symmetric(horizontal: 8),
-                          title: const Text('خيارات متقدمة لكل شريط',
-                            style: TextStyle(color: Colors.white)),
+                          title: Text(t.get('barAdvancedOptions'),
+                            style: const TextStyle(color: Colors.white)),
                           collapsedIconColor: Colors.white70,
                           iconColor: Colors.white,
                           children: [
@@ -2491,10 +2502,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                           ],
                         ),
-                        const Text(
-                          'اضغط مطولاً لتحديد الشريط، ثم اسحبه. أدوات الحجم والاتجاه تخص الشريط المحدد فقط.',
+                        Text(
+                          t.get('barDragHint'),
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white70, fontSize: 12),
+                          style: const TextStyle(color: Colors.white70, fontSize: 12),
                         ),
                       ],
                     ),
@@ -2535,10 +2546,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     };
     final identityForeground = style == StoreTopBarStyle.metallicSilver ? Colors.white : style == StoreTopBarStyle.storeTheme ? Theme.of(context).colorScheme.onSecondaryContainer : style == StoreTopBarStyle.metallicBlack ? const Color(0xFF171717) : style == StoreTopBarStyle.glass ? Colors.white : const Color(0xFFFFE7A0);
     final language = Localizations.localeOf(context).languageCode;
-    const weekdaysAr = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
-    const weekdaysFr = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-    const weekdaysEn = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    final weekdays = language == 'fr' ? weekdaysFr : language == 'en' ? weekdaysEn : weekdaysAr;
+    const weekdays = [
+      'weekdayMonday', 'weekdayTuesday', 'weekdayWednesday',
+      'weekdayThursday', 'weekdayFriday', 'weekdaySaturday', 'weekdaySunday',
+    ];
     String prayerKey(MoroccanPrayer value) => switch (value) { MoroccanPrayer.fajr => 'prayerFajr', MoroccanPrayer.sunrise => 'prayerSunrise', MoroccanPrayer.dhuhr => 'prayerDhuhr', MoroccanPrayer.asr => 'prayerAsr', MoroccanPrayer.maghrib => 'prayerMaghrib', MoroccanPrayer.isha => 'prayerIsha' };
     String hijriDate(DateTime value) {
       final jd = (value.millisecondsSinceEpoch / Duration.millisecondsPerDay).floor() + 2440588;
@@ -2574,7 +2585,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         )),
         if (settings.showClock) Expanded(flex: 2, child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(StoreDisplaySettings.formatClock(_now), textDirection: TextDirection.ltr, style: TextStyle(color: foreground, fontSize: 11, height: 1, fontWeight: FontWeight.w900)),
-          if (settings.showGregorianDate) ...[caption(weekdays[_now.weekday - 1]), caption('${_now.day}/${_now.month}/${_now.year}', strong: true)],
+          if (settings.showGregorianDate) ...[caption(t.get(weekdays[_now.weekday - 1])), caption('${_now.day}/${_now.month}/${_now.year}', strong: true)],
         ])),
         if (weather != null) Expanded(flex: 2, child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('${weather.temperatureC.round()}°C', textDirection: TextDirection.ltr, style: TextStyle(color: foreground, fontSize: 9, fontWeight: FontWeight.w800)),
