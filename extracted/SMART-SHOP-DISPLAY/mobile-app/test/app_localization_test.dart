@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -251,8 +252,8 @@ void main() {
   test('every UI get() key has a real Arabic French and English translation',
       () {
     final usedKeys = <String>{};
-    final getCall = RegExp(r"""\\.get\\s*\\(\\s*(?:'([^']+)'|switch\\s*\\([^)]*\\)\\s*\\{([\\s\\S]*?)\\})""");
-    final anyGetCall = RegExp(r"""\\.get\\s*\\(""");
+    final getCall = RegExp(r".get\\s*\\(\\s*(?:'([^']+)'|switch\\s*\\([^)]*\\)\\s*\\{([\\s\\S]*?)\\})");
+    final anyGetCall = RegExp(r".get\\s*\\(");
     var recognizedCalls = 0;
 
     for (final entity in Directory('lib')
