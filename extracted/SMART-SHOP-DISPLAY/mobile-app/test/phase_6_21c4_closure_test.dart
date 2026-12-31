@@ -549,6 +549,263 @@ void main() {
     expect(find.text('قائمة الاختبار'), findsNothing);
   });
 
+
+  testWidgets(
+    'editor and ProductInfoOverlay preserve the same normalized name-bar center',
+    (tester) async {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setDouble('${StoreDisplaySettings.productNameBarPrefix}_position_x', 0.35);
+      await preferences.setDouble('${StoreDisplaySettings.productNameBarPrefix}_position_y', 0.65);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await _openProductBarEditor(tester);
+      await tester.pumpAndSettle();
+
+      final editorFrame = find.byKey(
+        const ValueKey('editor-name-selection-frame'),
+      );
+      final editorSurface = tester.getRect(
+        find.byKey(const ValueKey('editor-background-image')),
+      ).deflate(10);
+      final editorCenter = tester.getRect(editorFrame).center;
+      final editorX =
+          (editorCenter.dx - editorSurface.left) / editorSurface.width;
+      final editorY =
+          (editorCenter.dy - editorSurface.top) / editorSurface.height;
+      expect(editorX, closeTo(0.35, 0.002));
+      expect(editorY, closeTo(0.65, 0.002));
+
+      await tester.tap(find.text('حفظ'));
+      await tester.pumpAndSettle();
+      final homePreview = find.byKey(
+        const ValueKey('home-display-preview-tap-target'),
+      );
+      await tester.ensureVisible(homePreview);
+      await tester.pumpAndSettle();
+      final previewOverlayFinder = find.byKey(
+        const ValueKey('shared-product-info-overlay'),
+      );
+      expect(previewOverlayFinder, findsOneWidget);
+      final previewInnerSurface =
+          tester.getRect(previewOverlayFinder).deflate(10);
+      final previewCenter = tester.getRect(
+        find.byKey(const ValueKey('product-name-display-bar')),
+      ).center;
+      final previewX =
+          (previewCenter.dx - previewInnerSurface.left) /
+              previewInnerSurface.width;
+      final previewY =
+          (previewCenter.dy - previewInnerSurface.top) /
+              previewInnerSurface.height;
+      expect(previewX, closeTo(editorX, 0.002));
+      expect(previewY, closeTo(editorY, 0.002));
+      expect(previewX, closeTo(0.35, 0.002));
+      expect(previewY, closeTo(0.65, 0.002));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'editor drag applies the measured offset and persists normalized coordinates including both clamps',
+    (tester) async {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setDouble('${StoreDisplaySettings.productNameBarPrefix}_position_x', 0.35);
+      await preferences.setDouble('${StoreDisplaySettings.productNameBarPrefix}_position_y', 0.65);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await _openProductBarEditor(tester);
+      await tester.pumpAndSettle();
+
+      final nameBar = find.byKey(const ValueKey('editor-name-bar'));
+      final editorSurface = tester.getRect(
+        find.byKey(const ValueKey('editor-background-image')),
+      ).deflate(10);
+      final gesture = await tester.startGesture(tester.getCenter(nameBar));
+      await gesture.moveBy(const Offset(32, 24));
+      await tester.pump();
+      final activatedCenter = tester.getRect(nameBar).center;
+      await gesture.moveBy(const Offset(18, 12));
+      await tester.pump();
+      final movedCenter = tester.getRect(nameBar).center;
+      expect(movedCenter.dx - activatedCenter.dx, closeTo(18, 0.5));
+      expect(movedCenter.dy - activatedCenter.dy, closeTo(12, 0.5));
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      final finalCenter = tester.getRect(nameBar).center;
+      final expectedX =
+          (finalCenter.dx - editorSurface.left) / editorSurface.width;
+      final expectedY =
+          (finalCenter.dy - editorSurface.top) / editorSurface.height;
+      await tester.tap(find.text('حفظ'));
+      await tester.pumpAndSettle();
+      final saved = await StoreDisplaySettings.load(preferences);
+      expect(saved.productNameBar.positionX, closeTo(expectedX, 0.002));
+      expect(saved.productNameBar.positionY, closeTo(expectedY, 0.002));
+
+      await _openProductBarEditor(tester);
+      await tester.pumpAndSettle();
+      final clampSurface = tester.getRect(
+        find.byKey(const ValueKey('editor-background-image')),
+      ).deflate(10);
+      final clampBar = find.byKey(const ValueKey('editor-name-bar'));
+      final toZero = await tester.startGesture(tester.getCenter(clampBar));
+      await toZero.moveBy(
+        Offset(-clampSurface.width * 2, -clampSurface.height * 2),
+      );
+      await tester.pump();
+      await toZero.up();
+      await tester.pumpAndSettle();
+      var clampedCenter = tester.getRect(clampBar).center;
+      expect(
+        (clampedCenter.dx - clampSurface.left) / clampSurface.width,
+        closeTo(0.0, 0.002),
+      );
+      expect(
+        (clampedCenter.dy - clampSurface.top) / clampSurface.height,
+        closeTo(0.0, 0.002),
+      );
+
+      final toOne = await tester.startGesture(tester.getCenter(clampBar));
+      await toOne.moveBy(
+        Offset(clampSurface.width * 2, clampSurface.height * 2),
+      );
+      await tester.pump();
+      await toOne.up();
+      await tester.pumpAndSettle();
+      clampedCenter = tester.getRect(clampBar).center;
+      expect(
+        (clampedCenter.dx - clampSurface.left) / clampSurface.width,
+        closeTo(1.0, 0.002),
+      );
+      expect(
+        (clampedCenter.dy - clampSurface.top) / clampSurface.height,
+        closeTo(1.0, 0.002),
+      );
+      await tester.tap(find.text('حفظ'));
+      await tester.pumpAndSettle();
+      final finalSaved = await StoreDisplaySettings.load(preferences);
+      expect(finalSaved.productNameBar.positionX, 1.0);
+      expect(finalSaved.productNameBar.positionY, 1.0);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'editor arrow controls move exactly 0.05 and clamp both axes at zero and one',
+    (tester) async {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setDouble('${StoreDisplaySettings.productNameBarPrefix}_position_x', 0.50);
+      await preferences.setDouble('${StoreDisplaySettings.productNameBarPrefix}_position_y', 0.50);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await _openProductBarEditor(tester);
+      await tester.pumpAndSettle();
+
+      final frame = find.byKey(
+        const ValueKey('editor-name-selection-frame'),
+      );
+      final surface = tester.getRect(
+        find.byKey(const ValueKey('editor-background-image')),
+      ).deflate(10);
+      double normalizedX() =>
+          (tester.getRect(frame).center.dx - surface.left) / surface.width;
+      double normalizedY() =>
+          (tester.getRect(frame).center.dy - surface.top) / surface.height;
+      expect(normalizedX(), closeTo(0.50, 0.002));
+      expect(normalizedY(), closeTo(0.50, 0.002));
+
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_right));
+      await tester.pumpAndSettle();
+      expect(normalizedX(), closeTo(0.55, 0.002));
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_left));
+      await tester.pumpAndSettle();
+      expect(normalizedX(), closeTo(0.50, 0.002));
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+      await tester.pumpAndSettle();
+      expect(normalizedY(), closeTo(0.45, 0.002));
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+      await tester.pumpAndSettle();
+      expect(normalizedY(), closeTo(0.50, 0.002));
+
+      for (var i = 0; i < 12; i++) {
+        await tester.tap(find.byIcon(Icons.keyboard_arrow_left));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+        await tester.pumpAndSettle();
+      }
+      expect(normalizedX(), closeTo(0.0, 0.002));
+      expect(normalizedY(), closeTo(0.0, 0.002));
+      await tester.tap(find.text('حفظ'));
+      await tester.pumpAndSettle();
+      var saved = await StoreDisplaySettings.load(preferences);
+      expect(saved.productNameBar.positionX, 0.0);
+      expect(saved.productNameBar.positionY, 0.0);
+
+      await _openProductBarEditor(tester);
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 21; i++) {
+        await tester.tap(find.byIcon(Icons.keyboard_arrow_right));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+        await tester.pumpAndSettle();
+      }
+      final upperSurface = tester.getRect(
+        find.byKey(const ValueKey('editor-background-image')),
+      ).deflate(10);
+      final upperFrame = tester.getRect(
+        find.byKey(const ValueKey('editor-name-selection-frame')),
+      );
+      expect(
+        (upperFrame.center.dx - upperSurface.left) / upperSurface.width,
+        closeTo(1.0, 0.002),
+      );
+      expect(
+        (upperFrame.center.dy - upperSurface.top) / upperSurface.height,
+        closeTo(1.0, 0.002),
+      );
+      await tester.tap(find.text('حفظ'));
+      await tester.pumpAndSettle();
+      saved = await StoreDisplaySettings.load(preferences);
+      expect(saved.productNameBar.positionX, 1.0);
+      expect(saved.productNameBar.positionY, 1.0);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'short editor height has no overflow before and after opening advanced options',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 480);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await _openProductBarEditor(tester);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final expansionTiles = find.byType(ExpansionTile);
+      expect(expansionTiles, findsOneWidget);
+      await tester.ensureVisible(expansionTiles.first);
+      await tester.pumpAndSettle();
+      await tester.tap(expansionTiles.first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final nameAdvanced = find.byKey(
+        const PageStorageKey<String>('name-bar-advanced'),
+      );
+      expect(nameAdvanced, findsOneWidget);
+      await tester.ensureVisible(nameAdvanced);
+      await tester.pumpAndSettle();
+      await tester.tap(nameAdvanced);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('playback top bar visibility, identity placement, height and contrast are correct for all styles',
       (tester) async {
     tester.view.physicalSize = const Size(480, 800);
