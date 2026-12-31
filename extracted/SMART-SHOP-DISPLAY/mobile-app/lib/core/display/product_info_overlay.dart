@@ -5,12 +5,12 @@ import 'store_display_settings.dart';
 /// Shared normalized placement for product name and price bars.
 class ProductInfoOverlay extends StatelessWidget {
   const ProductInfoOverlay({
-    super.key,
+    Key? key,
     required this.settings,
     required this.nameBar,
     required this.priceBar,
     this.inset = 10,
-  });
+  }) : super(key: key ?? const ValueKey('shared-product-info-overlay'));
 
   final StoreDisplaySettings settings;
   final Widget nameBar;
