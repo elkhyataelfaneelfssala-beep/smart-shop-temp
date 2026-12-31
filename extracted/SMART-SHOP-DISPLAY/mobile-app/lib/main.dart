@@ -2136,11 +2136,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (picked == null || !mounted) return;
       final sourceBytes = await picked.readAsBytes();
       if (sourceBytes.isEmpty) throw const FormatException('Empty image');
+      final normalizedSource = await _logoStorage.normalizeImage(sourceBytes);
       if (!mounted) return;
       final cropped = await showDialog<Uint8List>(
         context: context,
         barrierDismissible: false,
-        builder: (dialogContext) => _StoreLogoCropDialog(imageBytes: sourceBytes),
+        builder: (dialogContext) => _StoreLogoCropDialog(imageBytes: normalizedSource),
       );
       if (cropped == null || !mounted) return;
       final newPath = await _logoStorage.saveCroppedLogo(cropped);
