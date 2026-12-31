@@ -111,10 +111,12 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    final productsCard = find.byKey(const ValueKey('home-card-products'));
-    await tester.ensureVisible(productsCard);
+    final contentCard = find.byKey(const ValueKey('home-card-content'));
+    await tester.ensureVisible(contentCard);
     await tester.pumpAndSettle();
-    await tester.tap(productsCard);
+    await tester.tap(contentCard);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Tab).first);
     await tester.pumpAndSettle();
     expect(find.text('Products'), findsOneWidget);
 
