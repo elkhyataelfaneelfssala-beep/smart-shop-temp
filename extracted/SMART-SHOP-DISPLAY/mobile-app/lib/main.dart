@@ -2033,6 +2033,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             storeSettings: _storeSettings,
             weatherSnapshot: _weatherSnapshot,
             showWeather: _weatherEnabled,
+            marqueeEnabled: _marqueeEnabled,
+            marqueeText: _marqueeText,
             prayerCity: _weatherRepository?.selectedCity ??
                 MoroccanCity.cities.first,
           ),
