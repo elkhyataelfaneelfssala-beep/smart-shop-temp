@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 
 import 'playback_controller.dart';
 import 'store_display_settings.dart';
+import 'product_info_overlay.dart';
 import '../localization/app_translations.dart';
 import 'playback_plan.dart';
 import '../weather/weather_models.dart';
@@ -256,28 +257,13 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
               decoration: TextDecoration.lineThrough)),
       ]),
     );
-    return LayoutBuilder(builder: (context, constraints) {
-      Widget place(ProductInfoBarSettings settings, Widget bar, String key) {
-        if (!settings.visible) return const SizedBox.shrink();
-        return Align(
-          alignment: Alignment(
-            (settings.positionX.clamp(0.0, 1.0) * 2) - 1,
-            (settings.positionY.clamp(0.0, 1.0) * 2) - 1,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: constraints.maxWidth - 20),
-              child: KeyedSubtree(key: ValueKey(key), child: bar),
-            ),
-          ),
-        );
-      }
-      return Stack(fit: StackFit.expand, children: [
-        place(nameSettings, name, 'product-name-display-bar'),
-        place(priceSettings, price, 'product-price-display-bar'),
-      ]);
-    });
+    return ProductInfoOverlay(
+      key: const ValueKey('shared-product-info-overlay'),
+      settings: widget.storeSettings,
+      nameBar: name,
+      priceBar: price,
+      inset: 10,
+    );
   }
 
   Widget _catalogProductContent(CatalogDisplayItem product) {
