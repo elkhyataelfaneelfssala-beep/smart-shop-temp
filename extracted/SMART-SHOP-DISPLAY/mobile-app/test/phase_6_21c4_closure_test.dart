@@ -144,20 +144,22 @@ Widget _app({
 );
 
 Future<void> _openCard(WidgetTester tester, String key) async {
-  print('MEDIA_TRACE openCard navigation tap start key=$key');
   await tester.tap(find.byType(NavigationDestination).first);
-  print('MEDIA_TRACE openCard navigation tap complete key=$key');
-  await tester.pump(const Duration(milliseconds: 500));
-  print('MEDIA_TRACE openCard navigation pump complete key=$key');
-  final card = find.byKey(ValueKey(key));
+  await tester.pumpAndSettle();
+  final card = find.byKey(const ValueKey('home-card-content'));
   await tester.ensureVisible(card);
-  print('MEDIA_TRACE openCard ensureVisible complete key=$key');
-  await tester.pump(const Duration(milliseconds: 500));
-  print('MEDIA_TRACE openCard card pump complete key=$key');
+  await tester.pumpAndSettle();
   await tester.tap(card);
-  print('MEDIA_TRACE openCard card tap complete key=$key');
-  await tester.pump(const Duration(milliseconds: 500));
-  print('MEDIA_TRACE openCard destination pump complete key=$key');
+  await tester.pumpAndSettle();
+  final tabIndex = key.contains('media')
+      ? 1
+      : key.contains('playlists')
+          ? 2
+          : 0;
+  if (tabIndex != 0) {
+    await tester.tap(find.byType(Tab).at(tabIndex));
+    await tester.pumpAndSettle();
+  }
 }
 
 late Directory _mediaImageDirectory;
