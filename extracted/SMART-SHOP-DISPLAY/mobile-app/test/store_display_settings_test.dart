@@ -503,11 +503,11 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_dashboard());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('متجري'));
+    await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
 
     final displayScrollable = find.descendant(
-      of: find.byKey(const PageStorageKey('my-store-section')),
+      of: find.byKey(const PageStorageKey('settings-section')),
       matching: find.byType(Scrollable),
     ).first;
     final nameSwitch = find.ancestor(
