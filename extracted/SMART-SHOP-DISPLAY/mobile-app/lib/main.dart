@@ -1377,6 +1377,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   WeatherSnapshot? _weatherSnapshot;
   bool _weatherEnabled = true;
   bool _weatherLoading = false;
+  int _contentTabIndex = 0;
 
   @override
   void dispose() {
@@ -2616,22 +2617,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
 
   Widget _homeSection(AppTranslations t) {
+    final active = _selectedPlaylist();
+    final activeName = active == null ? t.get('playlistShowAllProducts') : active['name'] as String;
+    final activeCount = active == null ? products.length : (active['productKeys'] as List).length;
     return ListView(
       key: const PageStorageKey('home-section'),
       padding: const EdgeInsets.all(16),
       children: [
         _homeDisplayPreview(t),
         const SizedBox(height: 12),
-        SizedBox(
-          height: 62,
-          child: FilledButton.icon(
-            onPressed: _isLoadingPlayback ? null : _startUnifiedDisplay,
-            icon: _isLoadingPlayback
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.play_arrow),
-            label: Text(t.get('startUnifiedDisplay'), style: const TextStyle(fontSize: 17)),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 6,
+              children: [
+                Text('${t.get('playlistActive')}: $activeName'),
+                Text('${t.get('itemsCount')}: $activeCount'),
+                Text('${t.get('itemDuration')}: ${_storeSettings.itemDurationSeconds}s'),
+                Text('${t.get('displayDirection')}: ${_storeSettings.displayDirection.name}'),
+              ],
+            ),
           ),
         ),
+        const SizedBox(height: 12),
         GridView.count(
           crossAxisCount: 2,
           crossAxisSpacing: 10,
@@ -2640,15 +2650,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
           physics: const NeverScrollableScrollPhysics(),
           childAspectRatio: 1.65,
           children: [
-            _homeActionCard(key: const ValueKey('home-card-products'), icon: Icons.inventory_2_outlined, title: t.get('homeProducts'), subtitle: '${products.length}', onTap: () => setState(() => _selectedSection = 4)),
-            _homeActionCard(key: const ValueKey('home-card-templates'), icon: Icons.dashboard_customize_outlined, title: t.get('homeTemplates'), subtitle: t.get('displayTemplate'), onTap: () => setState(() => _selectedSection = 5)),
-            _homeActionCard(key: const ValueKey('home-card-media'), icon: Icons.video_library_outlined, title: t.get('homeMedia'), subtitle: '${_mediaAssets.length}', onTap: () { setState(() => _selectedSection = 6); unawaited(_loadMediaLibrary()); }),
-            _homeActionCard(key: const ValueKey('home-card-playlists'), icon: Icons.playlist_play_outlined, title: t.get('homePlaylists'), subtitle: '${_productPlaylists.length}', onTap: () => setState(() => _selectedSection = 7)),
+            _homeActionCard(key: const ValueKey('home-card-products'), icon: Icons.add_box_outlined, title: t.get('addProduct'), subtitle: t.get('homeProducts'), onTap: addProduct),
+            _homeActionCard(key: const ValueKey('home-card-content'), icon: Icons.video_library_outlined, title: t.get('manageContent'), subtitle: t.get('homeMedia'), onTap: () => setState(() { _selectedSection = 4; _contentTabIndex = 1; })),
+            _homeActionCard(key: const ValueKey('home-card-style'), icon: Icons.dashboard_customize_outlined, title: t.get('customizeAppearance'), subtitle: t.get('displayPreview'), onTap: _openProductBarLayoutEditor),
+            _homeActionCard(key: const ValueKey('home-card-marquee'), icon: Icons.view_headline_outlined, title: t.get('marqueeSettings'), subtitle: t.get('navSettings'), onTap: () => setState(() => _selectedSection = 3)),
           ],
         ),
       ],
     );
   }
+
+  Widget _contentSection(AppTranslations t) => Column(
+    children: [
+      Material(
+        color: Theme.of(context).colorScheme.surface,
+        child: TabBar(
+          isScrollable: true,
+          onTap: (index) => setState(() => _contentTabIndex = index),
+          tabs: [
+            Tab(text: t.get('productsLibraryTitle')),
+            Tab(text: t.get('mediaLibraryTitle')),
+            Tab(text: t.get('playlistsTitle')),
+          ],
+        ),
+      ),
+      Expanded(
+        child: IndexedStack(
+          index: _contentTabIndex,
+          children: [
+            _productsLibrarySection(t),
+            _mediaLibrarySection(t),
+            _productPlaylistsSection(t),
+          ],
+        ),
+      ),
+    ],
+  );
 
   Widget _productsLibrarySection(AppTranslations t) => ListView(
     key: const PageStorageKey('products-library-section'),
@@ -3159,24 +3196,19 @@ Builder(
       _displaySection(t),
       _myStoreSection(t),
       _settingsSection(t, locale),
-      _productsLibrarySection(t),
-      _templatesLibrarySection(t),
-      _mediaLibrarySection(t),
-      _productPlaylistsSection(t),
+      DefaultTabController(length: 3, child: _contentSection(t)),
     ];
     final labels = [t.get('navHome'), t.get('navDisplay'), t.get('navStore'), t.get('navSettings')];
     final icons = [Icons.home_outlined, Icons.tv_outlined, Icons.storefront_outlined, Icons.settings_outlined];
     return Scaffold(
       appBar: AppBar(
-        leading: _selectedSection >= 4
-            ? IconButton(tooltip: t.get('navHome'), icon: const Icon(Icons.arrow_back), onPressed: () => setState(() => _selectedSection = 0))
-            : null,
-        title: Text(_selectedSection == 4 ? t.get('homeProducts') : _selectedSection == 5 ? t.get('homeTemplates') : _selectedSection == 6 ? t.get('mediaLibraryTitle') : _selectedSection == 7 ? t.get('playlistsTitle') : t.get('appTitle')),
+        leading: null,
+        title: Text(t.get('appTitle')),
       ),
       body: IndexedStack(index: _selectedSection.clamp(0, sections.length - 1), children: sections),
       bottomNavigationBar: NavigationBar(
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        selectedIndex: _selectedSection < 4 ? _selectedSection : 0,
+        selectedIndex: _selectedSection.clamp(0, 3),
         onDestinationSelected: (index) => setState(() => _selectedSection = index),
         destinations: List.generate(4, (index) => NavigationDestination(
           icon: Icon(icons[index]),
