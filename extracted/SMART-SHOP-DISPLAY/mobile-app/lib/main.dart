@@ -34,6 +34,8 @@ import 'core/storage/storage_models.dart';
 import 'core/weather/weather_models.dart';
 import 'core/weather/weather_repository.dart';
 
+const double _productInfoOverlayInset = 10;
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final mediaStorageBootstrap = MediaStorageBootstrap();
@@ -2356,8 +2358,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               key: ValueKey('editor-background-image'),
                               color: Color(0xFF20242B),
                             ),
-                          bar('name', name, nameText, constraints.maxWidth, constraints.maxHeight),
-                          bar('price', price, priceText, constraints.maxWidth, constraints.maxHeight),
+                          Positioned.fill(
+                            child: Padding(
+                              padding: const EdgeInsets.all(
+                                _productInfoOverlayInset,
+                              ),
+                              child: LayoutBuilder(
+                                builder: (context, positionConstraints) =>
+                                    Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    bar(
+                                      'name',
+                                      name,
+                                      nameText,
+                                      positionConstraints.maxWidth,
+                                      positionConstraints.maxHeight,
+                                    ),
+                                    bar(
+                                      'price',
+                                      price,
+                                      priceText,
+                                      positionConstraints.maxWidth,
+                                      positionConstraints.maxHeight,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -2628,7 +2657,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ProductInfoOverlay.fromText(
                 key: const ValueKey('shared-product-info-overlay'),
                 settings: _storeSettings,
-                inset: 4,
+                inset: _productInfoOverlayInset,
                 nameText: firstProduct.name,
                 priceText: priceText,
               ),
