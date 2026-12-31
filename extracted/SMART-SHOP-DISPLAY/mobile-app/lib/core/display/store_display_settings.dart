@@ -398,7 +398,7 @@ class StoreDisplaySettings {
     String storeType,
   ) async {
     await LegacyDisplayPreferencesMigration.migrate(preferences);
-    if (LegacyDisplayPreferencesMigration.readBool(preferences, displayTemplateManualSelectionKey, fallback: false) ?? false) {
+    if (LegacyDisplayPreferencesMigration.readBool(preferences, displayTemplateManualSelectionKey, fallback: false)) {
       return true;
     }
     final template = templateForStoreType(storeType);
