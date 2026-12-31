@@ -22,18 +22,22 @@ class ProductInfoOverlay extends StatelessWidget {
         builder: (context, constraints) {
           Widget place(ProductInfoBarSettings bar, Widget child, String key) {
             if (!bar.visible) return const SizedBox.shrink();
+            final alignment = Alignment(
+              bar.positionX.clamp(0.0, 1.0) * 2 - 1,
+              bar.positionY.clamp(0.0, 1.0) * 2 - 1,
+            );
             return Align(
-              alignment: Alignment(
-                bar.positionX.clamp(0.0, 1.0) * 2 - 1,
-                bar.positionY.clamp(0.0, 1.0) * 2 - 1,
-              ),
-              child: Padding(
-                padding: EdgeInsets.all(inset),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: (constraints.maxWidth - inset * 2).clamp(0.0, double.infinity),
+              alignment: alignment,
+              child: FractionalTranslation(
+                translation: Offset(alignment.x / 2, alignment.y / 2),
+                child: Padding(
+                  padding: EdgeInsets.all(inset),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: (constraints.maxWidth - inset * 2).clamp(0.0, double.infinity),
+                    ),
+                    child: KeyedSubtree(key: ValueKey(key), child: child),
                   ),
-                  child: KeyedSubtree(key: ValueKey(key), child: child),
                 ),
               ),
             );
