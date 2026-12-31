@@ -1392,6 +1392,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _weatherEnabled = true;
   bool _weatherLoading = false;
   int _contentTabIndex = 0;
+  int _itemDurationSeconds = 10;
+  String _displayDirection = 'horizontal';
+  bool _marqueeEnabled = false;
+  String _marqueeText = '';
 
   @override
   void dispose() {
@@ -1407,11 +1411,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _loadSavedProducts();
     unawaited(_loadDailyCollections());
     _loadStoreSettings();
+    unawaited(_loadDisplayControls());
     _loadWeather();
     unawaited(_refreshActivePlaylistAvailability());
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
+  }
+
+  static const String _itemDurationKey = 'smart_shop_display_item_duration_seconds_v1';
+  static const String _displayDirectionKey = 'smart_shop_display_direction_v1';
+  static const String _marqueeEnabledKey = 'smart_shop_display_marquee_enabled_v1';
+  static const String _marqueeTextKey = 'smart_shop_display_marquee_text_v1';
+
+  Future<void> _loadDisplayControls() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _itemDurationSeconds = (LegacyDisplayPreferencesMigration.readInt(preferences, _itemDurationKey) ?? 10).clamp(3, 60);
+      final direction = LegacyDisplayPreferencesMigration.readString(preferences, _displayDirectionKey);
+      _displayDirection = direction == 'vertical' ? 'vertical' : 'horizontal';
+      _marqueeEnabled = LegacyDisplayPreferencesMigration.readBool(preferences, _marqueeEnabledKey, fallback: false);
+      _marqueeText = LegacyDisplayPreferencesMigration.readString(preferences, _marqueeTextKey) ?? '';
+    });
+  }
+
+  Future<void> _saveDisplayControl(String key, Object value) async {
+    final preferences = await SharedPreferences.getInstance();
+    final ok = switch (value) {
+      bool v => await preferences.setBool(key, v),
+      int v => await preferences.setInt(key, v),
+      String v => await preferences.setString(key, v),
+      _ => false,
+    };
+    if (!ok && mounted) _showStoreSettingsMessage(AppTranslations.of(context).get('genericOperationFailed'));
   }
 
   Future<void> _loadWeather() async {
@@ -2649,8 +2682,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Text('${t.get('playlistActive')}: $activeName'),
                 Text('${t.get('itemsCount')}: $activeCount'),
-                Text('${t.get('itemDuration')}: ${_storeSettings.itemDurationSeconds}s'),
-                Text('${t.get('displayDirection')}: ${_storeSettings.displayDirection.name}'),
+                Text('${t.get('itemDuration')}: ${_itemDurationSeconds}s'),
+                Text('${t.get('displayDirection')}: $_displayDirection'),
               ],
             ),
           ),
@@ -3054,52 +3087,55 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _sectionCard(Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('إعدادات الشريط العلوي', style: Theme.of(context).textTheme.titleMedium),
+          Text(t.get('language'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            _languageChoice(const Locale('ar'), 'العربية', locale),
+            _languageChoice(const Locale('fr'), 'Français', locale),
+            _languageChoice(const Locale('en'), 'English', locale),
+          ]),
+        ],
+      )),
+      _sectionCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('تخصيص الشاشة', style: Theme.of(context).textTheme.titleMedium),
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(t.get('showStoreName')), value: _storeSettings.showStoreName, onChanged: (v) => _saveStoreSettings(showStoreName: v)),
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('إظهار الساعة والتاريخ الميلادي'), value: _storeSettings.showClock, onChanged: (v) => _saveStoreSettings(showClock: v)),
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(t.get('weatherShow')), value: _storeSettings.showWeather, onChanged: (v) { _saveStoreSettings(showWeather: v); if (v != _weatherEnabled) _setWeatherEnabled(v); }),
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('إظهار الصلاة والتاريخ الهجري'), value: _storeSettings.showPrayerTimes, onChanged: (v) => _saveStoreSettings(showPrayerTimes: v)),
+        ],
+      )),
+      _sectionCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('الشريط المتحرك', style: Theme.of(context).textTheme.titleMedium),
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('إظهار الشريط المتحرك'), value: _marqueeEnabled, onChanged: (v) { setState(() => _marqueeEnabled = v); _saveDisplayControl(_marqueeEnabledKey, v); }),
+          TextField(
+            key: const ValueKey('marquee-text-field'),
+            enabled: _marqueeEnabled,
+            decoration: const InputDecoration(labelText: 'نص الشريط المتحرك'),
+            controller: TextEditingController(text: _marqueeText)..selection = TextSelection.collapsed(offset: _marqueeText.length),
+            onChanged: (v) { _marqueeText = v; _saveDisplayControl(_marqueeTextKey, v); },
+          ),
+        ],
+      )),
+      _sectionCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('شكل الشريط العلوي', style: Theme.of(context).textTheme.titleMedium),
           DropdownButtonFormField<StoreTopBarStyle>(
             key: const ValueKey('top-bar-style-selector'),
             value: _storeSettings.topBarStyle,
-            decoration: const InputDecoration(labelText: 'شكل الشريط'),
-            items: StoreTopBarStyle.values.map((style) => DropdownMenuItem(
-              value: style,
-              child: Text(switch (style) {
-                StoreTopBarStyle.glass => 'زجاجي شفاف',
-                StoreTopBarStyle.metallicGold => 'ميتاليك ذهبي',
-                StoreTopBarStyle.metallicSilver => 'ميتاليك فضي',
-                StoreTopBarStyle.metallicBlack => 'أسود',
-                StoreTopBarStyle.storeTheme => 'لون السمة',
-              }),
-            )).toList(),
-            onChanged: (value) {
-              if (value != null) _saveStoreSettings(topBarStyle: value);
-            },
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(t.get('showStoreName')),
-            value: _storeSettings.showStoreName,
-            onChanged: (value) => _saveStoreSettings(showStoreName: value),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('إظهار الساعة والتاريخ الميلادي'),
-            value: _storeSettings.showClock,
-            onChanged: (value) => _saveStoreSettings(showClock: value),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(t.get('weatherShow')),
-            value: _storeSettings.showWeather,
-            onChanged: (value) {
-              _saveStoreSettings(showWeather: value);
-              if (value != _weatherEnabled) _setWeatherEnabled(value);
-            },
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('إظهار الصلاة والتاريخ الهجري'),
-            value: _storeSettings.showPrayerTimes,
-            onChanged: (value) => _saveStoreSettings(showPrayerTimes: value),
+            decoration: const InputDecoration(labelText: 'الشكل'),
+            items: StoreTopBarStyle.values.map((style) => DropdownMenuItem(value: style, child: Text(switch (style) {
+              StoreTopBarStyle.glass => 'شفاف زجاجي',
+              StoreTopBarStyle.metallicGold => 'ذهبي',
+              StoreTopBarStyle.metallicSilver => 'فضي',
+              StoreTopBarStyle.metallicBlack => 'أسود',
+              StoreTopBarStyle.storeTheme => 'لون السمة',
+            }))).toList(),
+            onChanged: (v) { if (v != null) _saveStoreSettings(topBarStyle: v); },
           ),
         ],
       )),
