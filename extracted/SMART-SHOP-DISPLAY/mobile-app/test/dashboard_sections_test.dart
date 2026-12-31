@@ -51,20 +51,29 @@ void main() {
     await tester.tap(find.byType(NavigationDestination).at(3));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('store-type-settings-entry')), findsNothing);
-    expect(find.byKey(const ValueKey('top-bar-style-selector')), findsOneWidget);
+    final settingsScroll = find.descendant(
+      of: find.byKey(const PageStorageKey('settings-section')),
+      matching: find.byType(Scrollable),
+    ).first;
+    final topBarSelector = find.byKey(const ValueKey('top-bar-style-selector'));
+    await tester.scrollUntilVisible(topBarSelector, 300, scrollable: settingsScroll);
+    await tester.pumpAndSettle();
+    expect(topBarSelector, findsOneWidget);
 
     await tester.tap(find.byType(NavigationDestination).at(1));
     await tester.pumpAndSettle();
     expect(find.text('تشغيل العرض'), findsOneWidget);
   });
 
-  testWidgets('home exposes exactly three actions and routes content into three tabs', (tester) async {
+  testWidgets('home exposes exactly four actions including marquee and routes content into three tabs', (tester) async {
     await tester.pumpWidget(buildDashboard());
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('home-card-products')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-card-content')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-card-style')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-card-marquee')), findsOneWidget);
+    expect(find.text('نص يتحرك أسفل شاشة العرض'), findsOneWidget);
     expect(find.text('تشغيل العرض'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('home-card-content')));
@@ -176,8 +185,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('display-template-selector')), findsNothing);
     expect(find.byKey(const ValueKey('store-type-settings-entry')), findsNothing);
-    expect(find.byKey(const ValueKey('top-bar-style-selector')), findsOneWidget);
-    expect(find.byKey(const ValueKey('marquee-text-field')), findsOneWidget);
+    final settingsScroll = find.descendant(
+      of: find.byKey(const PageStorageKey('settings-section')),
+      matching: find.byType(Scrollable),
+    ).first;
+    final marqueeField = find.byKey(const ValueKey('marquee-text-field'));
+    await tester.scrollUntilVisible(marqueeField, 300, scrollable: settingsScroll);
+    await tester.pumpAndSettle();
+    expect(marqueeField, findsOneWidget);
+    final topBarSelector = find.byKey(const ValueKey('top-bar-style-selector'));
+    await tester.scrollUntilVisible(topBarSelector, 300, scrollable: settingsScroll);
+    await tester.pumpAndSettle();
+    expect(topBarSelector, findsOneWidget);
     expect(find.byKey(const ValueKey('home-card-marquee')), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -189,8 +208,15 @@ void main() {
     await tester.tap(find.byType(NavigationDestination).at(3));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('top-bar-style-selector')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('top-bar-style-selector')));
+    final settingsScroll = find.descendant(
+      of: find.byKey(const PageStorageKey('settings-section')),
+      matching: find.byType(Scrollable),
+    ).first;
+    final topBarSelector = find.byKey(const ValueKey('top-bar-style-selector'));
+    await tester.scrollUntilVisible(topBarSelector, 300, scrollable: settingsScroll);
+    await tester.pumpAndSettle();
+    expect(topBarSelector, findsOneWidget);
+    await tester.tap(topBarSelector);
     await tester.pumpAndSettle();
     expect(find.text('شفاف زجاجي'), findsWidgets);
     expect(find.text('ذهبي'), findsWidgets);
