@@ -57,51 +57,23 @@ void main() {
     expect(find.text('تشغيل العرض'), findsOneWidget);
   });
 
-  testWidgets('all four dashboard cards open their own independent sections', (tester) async {
+  testWidgets('home exposes exactly four actions and routes content into three tabs', (tester) async {
     await tester.pumpWidget(buildDashboard());
     await tester.pumpAndSettle();
 
-    final home_card_products = find.byKey(const ValueKey('home-card-products'));
-    await tester.ensureVisible(home_card_products);
-    await tester.pumpAndSettle();
-    await tester.tap(home_card_products);
-    await tester.pumpAndSettle();
-    expect(find.text('لا توجد منتجات بعد. أضف أول منتج للبدء.'), findsOneWidget);
-    expect(find.text('محتوى العرض'), findsNothing);
-    await tester.tap(find.byIcon(Icons.arrow_back));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-card-products')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-card-content')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-card-style')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-card-marquee')), findsOneWidget);
+    expect(find.text('تشغيل العرض'), findsNothing);
 
-    final home_card_templates = find.byKey(const ValueKey('home-card-templates'));
-    await tester.ensureVisible(home_card_templates);
+    await tester.tap(find.byKey(const ValueKey('home-card-content')));
     await tester.pumpAndSettle();
-    await tester.tap(home_card_templates);
-    await tester.pumpAndSettle();
-    expect(find.text('قوالب العرض'), findsWidgets);
-    expect(find.text('تغيير القالب من الإعدادات'), findsOneWidget);
-    expect(find.text('محتوى العرض'), findsNothing);
-    await tester.tap(find.byIcon(Icons.arrow_back));
-    await tester.pumpAndSettle();
-
-    final home_card_media = find.byKey(const ValueKey('home-card-media'));
-    await tester.ensureVisible(home_card_media);
-    await tester.pumpAndSettle();
-    await tester.tap(home_card_media);
-    await tester.pumpAndSettle();
-    expect(find.text('الفيديوهات والوسائط'), findsWidgets);
-    expect(find.text('لا توجد وسائط بعد. أضف الصور من المعرض للبدء.'), findsOneWidget);
-    expect(find.text('محتوى العرض'), findsNothing);
-    await tester.tap(find.byIcon(Icons.arrow_back));
-    await tester.pumpAndSettle();
-
-    final home_card_playlists = find.byKey(const ValueKey('home-card-playlists'));
-    await tester.ensureVisible(home_card_playlists);
-    await tester.pumpAndSettle();
-    await tester.tap(home_card_playlists);
-    await tester.pumpAndSettle();
-    expect(find.text('قوائم العرض'), findsWidgets);
-    expect(find.text('لا توجد قوائم بعد. أنشئ قائمة جديدة للبدء.'), findsOneWidget);
-    expect(find.text('محتوى العرض'), findsNothing);
+    expect(find.text('المنتجات'), findsOneWidget);
+    expect(find.text('الفيديوهات والوسائط'), findsOneWidget);
+    expect(find.text('قوائم العرض'), findsOneWidget);
   });
+
 
   testWidgets('display section contains no duplicate product or media management entry points',
       (tester) async {
@@ -122,14 +94,14 @@ void main() {
     await tester.pumpWidget(buildDashboard());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.byType(NavigationDestination).at(2));
     await tester.pumpAndSettle();
     final field = find.byType(TextField).first;
     await tester.enterText(field, 'متجر الاختبار');
 
     await tester.tap(find.byType(NavigationDestination).at(0));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.byType(NavigationDestination).at(2));
     await tester.pumpAndSettle();
 
     expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text,
@@ -205,8 +177,7 @@ void main() {
     expect(find.text('درهم'), findsNothing);
   });
 
-  testWidgets('home still exposes active display and display-content actions',
-      (tester) async {
+  testWidgets('display is the only section that starts playback', (tester) async {
     SharedPreferences.setMockInitialValues({
       'smart_shop_display_products_v1':
           '[{"name":"عنصر العرض","price":149,"currency":"MAD","imagePaths":[]}]',
@@ -214,11 +185,10 @@ void main() {
     await tester.pumpWidget(buildDashboard());
     await tester.pumpAndSettle();
 
-    expect(find.text('تشغيل العرض'), findsOneWidget);
-    expect(find.text('قوائم العرض'), findsOneWidget);
-
-    await tester.tap(find.text('تشغيل العرض'));
+    expect(find.text('تشغيل العرض'), findsNothing);
+    await tester.tap(find.byType(NavigationDestination).at(1));
     await tester.pumpAndSettle();
+    expect(find.text('تشغيل العرض'), findsOneWidget);
     expect(find.text('عنصر العرض'), findsOneWidget);
   });
 
