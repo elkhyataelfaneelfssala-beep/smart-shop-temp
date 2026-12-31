@@ -715,6 +715,32 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     );
   }
 
+  Widget _withConfiguredTransition(Widget child, String key) => AnimatedSwitcher(
+        duration: const Duration(milliseconds: 450),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) {
+          final effect = widget.storeSettings.transitionEffect;
+          if (effect == 'slide') {
+            final begin = widget.storeSettings.displayDirection == 'vertical'
+                ? const Offset(0, 0.08)
+                : const Offset(0.08, 0);
+            return SlideTransition(
+              position: Tween<Offset>(begin: begin, end: Offset.zero).animate(animation),
+              child: FadeTransition(opacity: animation, child: child),
+            );
+          }
+          if (effect == 'scale') {
+            return ScaleTransition(
+              scale: Tween<double>(begin: 0.96, end: 1).animate(animation),
+              child: FadeTransition(opacity: animation, child: child),
+            );
+          }
+          return FadeTransition(opacity: animation, child: child);
+        },
+        child: KeyedSubtree(key: ValueKey(key), child: child),
+      );
+
   @override
   void dispose() {
     _itemGeneration++;
@@ -774,7 +800,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     if (builder != null) {
       return _scaffoldWithExitControls(
         SizedBox.expand(
-          child: builder(item, () => _finishCurrentItem(_itemGeneration)),
+          child: _withConfiguredTransition(builder(item, () => _finishCurrentItem(_itemGeneration)), item.assetId),
         ),
       );
     }
@@ -782,15 +808,18 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     final template = widget.storeSettings.displayTemplate;
     if (item.mediaType == PlaybackMediaType.image) {
       return _scaffoldWithExitControls(SizedBox.expand(
-        child: StoreDisplayImage(imagePath: _fileFor(item).path, template: template,
-          imageKey: ValueKey(_fileFor(item).path)),
+        child: _withConfiguredTransition(
+          StoreDisplayImage(imagePath: _fileFor(item).path, template: template,
+            imageKey: ValueKey(_fileFor(item).path)),
+          item.assetId,
+        ),
       ));
     }
     final videoController = _videoController;
     final isReady = videoController != null && videoController.value.isInitialized &&
         !videoController.value.hasError;
     return _scaffoldWithExitControls(SizedBox.expand(
-      child: isReady
+      child: _withConfiguredTransition(isReady
           ? LayoutBuilder(builder: (context, constraints) {
               final ratio = videoController.value.aspectRatio;
               final videoWidth = constraints.maxHeight * ratio;
@@ -810,7 +839,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           : const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
               colors: [Color(0xFF30343B), Color(0xFF08090B)],
               begin: Alignment.topLeft, end: Alignment.bottomRight,
-            ))),
+            ))), item.assetId),
     ));
 
   }
