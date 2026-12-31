@@ -16,6 +16,8 @@ import 'core/display/active_playlist_playback_loader.dart';
 import 'core/display/playback_plan.dart';
 import 'core/display/playback_screen.dart';
 import 'core/display/product_info_overlay.dart';
+import 'core/display/product_info_bar.dart';
+import 'core/display/normalized_product_info_layout.dart';
 import 'core/display/store_display_settings.dart';
 import 'core/display/legacy_display_preferences_migration.dart';
 import 'core/display/store_logo_storage.dart';
@@ -2226,53 +2228,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     child: Padding(padding: const EdgeInsets.all(16), child: child),
   );
 
-  Color _previewBarColor(String value) => switch (value) {
-    'red' => Colors.red, 'yellow' => Colors.yellow, 'green' => Colors.green,
-    'black' => Colors.black, 'white' => Colors.white, _ => Colors.white,
-  };
-
-  Widget _previewProductBar(ProductInfoBarSettings settings, String text,
-      {required bool isPrice, required bool compact}) {
-    if (!settings.visible) return const SizedBox.shrink();
-    final background = switch (settings.background) {
-      ProductInfoBackground.none => null,
-      ProductInfoBackground.translucent => Colors.black.withValues(alpha: settings.opacity),
-      ProductInfoBackground.red => Colors.red.withValues(alpha: settings.opacity),
-      ProductInfoBackground.yellow => Colors.yellow.withValues(alpha: settings.opacity),
-      ProductInfoBackground.green => Colors.green.withValues(alpha: settings.opacity),
-      ProductInfoBackground.black => Colors.black.withValues(alpha: settings.opacity),
-      ProductInfoBackground.white => Colors.white.withValues(alpha: settings.opacity),
-    };
-    final foreground = settings.textColor == 'auto'
-        ? (settings.background == ProductInfoBackground.yellow || settings.background == ProductInfoBackground.white ? Colors.black : Colors.white)
-        : _previewBarColor(settings.textColor);
-    final radius = switch (settings.shape) {
-      ProductInfoBarShape.rounded => BorderRadius.circular(22),
-      ProductInfoBarShape.softCorners => BorderRadius.circular(8),
-      ProductInfoBarShape.square || ProductInfoBarShape.fullWidth => BorderRadius.zero,
-      ProductInfoBarShape.discountStar => BorderRadius.circular(12),
-    };
-    final bar = DecoratedBox(
-      decoration: BoxDecoration(
-        color: background, borderRadius: radius,
-        border: settings.showBorder ? Border.all(color: _previewBarColor(settings.borderColor), width: 1.5) : null,
-        boxShadow: settings.shadowEnabled || background == null
-            ? const [BoxShadow(color: Colors.black54, blurRadius: 4, offset: Offset(1, 1))] : null,
-      ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: (compact ? 8 : 14) * settings.scale,
-          vertical: (compact ? 5 : 8) * settings.scale),
-        child: Text(text, textAlign: TextAlign.center, maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: foreground, fontSize: (compact ? 14 : 22) * settings.scale,
-            fontWeight: settings.bold ? FontWeight.w900 : FontWeight.w700,
-            shadows: background == null ? const [Shadow(color: Colors.black87, blurRadius: 4)] : null)),
-      ),
-    );
-    return settings.shape == ProductInfoBarShape.fullWidth
-        ? SizedBox(width: double.infinity, child: Center(child: bar)) : bar;
-  }
-
   Future<void> _openProductBarLayoutEditor() async {
     if (products.isEmpty) return;
     var name = _storeSettings.productNameBar;
@@ -2295,11 +2250,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           }
           Widget bar(String key, ProductInfoBarSettings settings, String label, double width, double height) {
             final isSelected = selected == key;
-            return Align(
-              alignment: Alignment(
-                settings.positionX.clamp(0.0, 1.0) * 2 - 1,
-                settings.positionY.clamp(0.0, 1.0) * 2 - 1,
-              ),
+            return NormalizedProductInfoPositioned(
+              positionX: settings.positionX,
+              positionY: settings.positionY,
               child: GestureDetector(
                 key: ValueKey(key == 'name' ? 'editor-name-bar' : 'editor-price-bar'),
                 behavior: HitTestBehavior.translucent,
@@ -2328,11 +2281,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(2),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 280),
-                      child: _previewProductBar(
-                        settings, label, isPrice: key == 'price', compact: false,
+                    child: ProductInfoBar(
+                      settings: settings,
+                      text: label,
+                      surfaceWidth: (width - 4)
+                          .clamp(0.0, double.infinity)
+                          .toDouble(),
+                      referenceSurfaceWidth:
+                          ProductInfoOverlay.referenceSurfaceWidthOf(
+                        context,
+                        displayDirection: _storeSettings.displayDirection,
                       ),
+                      isPrice: key == 'price',
                     ),
                   ),
                 ),
