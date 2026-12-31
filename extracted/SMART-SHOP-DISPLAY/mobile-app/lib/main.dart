@@ -1572,6 +1572,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     StoreDisplayTemplate? displayTemplate,
     ProductInfoBackground? productInfoBackground,
     ProductInfoPosition? productInfoPosition,
+    int? itemDurationSeconds,
+    String? displayDirection,
   }) async {
     final updated = _storeSettings.copyWith(
       storeName: storeName,
@@ -2682,8 +2684,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Text('${t.get('playlistActive')}: $activeName'),
                 Text('${t.get('itemsCount')}: $activeCount'),
-                Text('${t.get('itemDuration')}: ${_itemDurationSeconds}s'),
-                Text('${t.get('displayDirection')}: $_displayDirection'),
+                Text('${t.get('itemDuration')}: ${_storeSettings.itemDurationSeconds}s'),
+                Text('${t.get('displayDirection')}: ${_storeSettings.displayDirection}'),
               ],
             ),
           ),
@@ -3104,6 +3106,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
           SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('إظهار الساعة والتاريخ الميلادي'), value: _storeSettings.showClock, onChanged: (v) => _saveStoreSettings(showClock: v)),
           SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(t.get('weatherShow')), value: _storeSettings.showWeather, onChanged: (v) { _saveStoreSettings(showWeather: v); if (v != _weatherEnabled) _setWeatherEnabled(v); }),
           SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('إظهار الصلاة والتاريخ الهجري'), value: _storeSettings.showPrayerTimes, onChanged: (v) => _saveStoreSettings(showPrayerTimes: v)),
+        ],
+      )),
+      _sectionCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('توقيت العرض واتجاهه', style: Theme.of(context).textTheme.titleMedium),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(t.get('itemDuration')),
+            subtitle: Slider(
+              value: _storeSettings.itemDurationSeconds.toDouble(),
+              min: 3, max: 60, divisions: 57,
+              label: '${_storeSettings.itemDurationSeconds}s',
+              onChanged: (value) {
+                final next = _storeSettings.copyWith(itemDurationSeconds: value.round());
+                setState(() => _storeSettings = next);
+                _saveStoreSettings(itemDurationSeconds: next.itemDurationSeconds);
+              },
+            ),
+          ),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'horizontal', label: Text('أفقي'), icon: Icon(Icons.swap_horiz)),
+              ButtonSegment(value: 'vertical', label: Text('عمودي'), icon: Icon(Icons.swap_vert)),
+            ],
+            selected: {_storeSettings.displayDirection},
+            onSelectionChanged: (values) {
+              final next = _storeSettings.copyWith(displayDirection: values.first);
+              setState(() => _storeSettings = next);
+              _saveStoreSettings(displayDirection: values.first);
+            },
+          ),
         ],
       )),
       _sectionCard(Column(
