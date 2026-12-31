@@ -2336,8 +2336,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ],
             ),
             body: SafeArea(
-              child: Column(
-                children: [
+              child: LayoutBuilder(
+                builder: (context, bodyConstraints) => Column(
+                  children: [
                   Expanded(
                     child: LayoutBuilder(
                       builder: (context, constraints) => Stack(
@@ -2361,15 +2362,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     ),
                   ),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: bodyConstraints.maxHeight * 0.42,
+                    ),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
                     color: const Color(0xFF17191D),
                     child: Material(
                       color: const Color(0xFF17191D),
-                      child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
                         Wrap(
                           alignment: WrapAlignment.center,
                           spacing: 8,
@@ -2489,11 +2495,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: Colors.white70, fontSize: 12),
                         ),
-                      ],
-                    ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                ],
+                  ),
+                  ],
+                ),
               ),
             ),
           );
