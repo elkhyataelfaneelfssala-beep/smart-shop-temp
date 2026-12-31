@@ -58,14 +58,13 @@ void main() {
     expect(find.text('تشغيل العرض'), findsOneWidget);
   });
 
-  testWidgets('home exposes exactly four actions and routes content into three tabs', (tester) async {
+  testWidgets('home exposes exactly three actions and routes content into three tabs', (tester) async {
     await tester.pumpWidget(buildDashboard());
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('home-card-products')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-card-content')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-card-style')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-card-marquee')), findsOneWidget);
     expect(find.text('تشغيل العرض'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('home-card-content')));
