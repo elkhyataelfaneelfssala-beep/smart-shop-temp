@@ -53,7 +53,7 @@ void main() {
     expect(find.byKey(const ValueKey('store-type-settings-entry')), findsNothing);
     expect(find.byKey(const ValueKey('top-bar-style-selector')), findsOneWidget);
 
-    await tester.tap(find.text('العرض'));
+    await tester.tap(find.byType(NavigationDestination).at(1));
     await tester.pumpAndSettle();
     expect(find.text('تشغيل العرض'), findsOneWidget);
   });
@@ -141,10 +141,10 @@ void main() {
     expect(image, findsOneWidget);
     expect(tester.widget<Image>(image).fit, BoxFit.cover);
 
-    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.byType(NavigationDestination).at(1));
     await tester.pumpAndSettle();
     final settingsScroll = find.descendant(
-      of: find.byKey(const PageStorageKey('settings-section')),
+      of: find.byKey(const PageStorageKey('display-section')),
       matching: find.byType(Scrollable),
     ).first;
     final selector = find.byKey(const ValueKey('display-template-selector'));
@@ -170,7 +170,7 @@ void main() {
     await tester.tap(find.byType(NavigationDestination).at(2));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
-    expect(find.text('اختيار شعار المحل'), findsOneWidget);
+    expect(find.text('اختيار الشعار من المعرض'), findsOneWidget);
     expect(find.text('نوع النشاط'), findsOneWidget);
 
     await tester.tap(find.byType(NavigationDestination).at(3));
