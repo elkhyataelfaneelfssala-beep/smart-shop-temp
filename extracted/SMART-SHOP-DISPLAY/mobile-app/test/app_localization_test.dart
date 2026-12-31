@@ -20,10 +20,12 @@ Future<void> _scrollUntilVisible(
   if (isProduct) {
     await tester.tap(find.byType(NavigationDestination).first);
     await tester.pumpAndSettle();
-    final productsCard = find.byKey(const ValueKey('home-card-products'));
+    final productsCard = find.byKey(const ValueKey('home-card-content'));
     await tester.ensureVisible(productsCard);
     await tester.pumpAndSettle();
     await tester.tap(productsCard);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Tab).first);
     await tester.pumpAndSettle();
   }
   final productsSection = find.byKey(PageStorageKey(
