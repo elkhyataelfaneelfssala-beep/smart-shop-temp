@@ -239,6 +239,18 @@ class AppTranslations {
       'cropAndSave': 'قص وحفظ',
       'logoOperationFailed': 'تعذر قراءة الشعار أو حفظه. حاول مرة أخرى.',
       'prayerIsha': 'العشاء',
+    
+      'manageContent': 'إدارة المحتوى',
+      'marqueeSettings': 'إعدادات الشريط المتحرك',
+      'customizeAppearance': 'تخصيص المظهر',
+      'playlistActive': 'قائمة العرض النشطة',
+      'itemsCount': 'عدد العناصر',
+      'displayDirection': 'اتجاه العرض',
+      'itemDuration': 'مدة عرض العنصر',
+      'vertical': 'عمودي',
+      'horizontal': 'أفقي',
+      'previewActivePlaylistEmpty': 'قائمة العرض النشطة فارغة. أضف إليها منتجات أو وسائط لعرضها.',
+      'priceBeforeInvalid': 'الثمن قبل التخفيض يجب أن يكون أكبر من الثمن الحالي.',
     },
     'fr': {
       'storeCategoryFood': 'Alimentation et produits alimentaires',
@@ -454,6 +466,18 @@ class AppTranslations {
       'cropAndSave': 'Recadrer et enregistrer',
       'logoOperationFailed': 'Impossible de lire ou d’enregistrer le logo. Réessayez.',
       'prayerIsha': 'Icha',
+    
+      'manageContent': 'Gestion du contenu',
+      'marqueeSettings': 'Paramètres du bandeau défilant',
+      'customizeAppearance': 'Personnaliser l’apparence',
+      'playlistActive': 'Liste de lecture active',
+      'itemsCount': 'Nombre d’éléments',
+      'displayDirection': 'Sens de défilement',
+      'itemDuration': 'Durée d’affichage de l’élément',
+      'vertical': 'Vertical',
+      'horizontal': 'Horizontal',
+      'previewActivePlaylistEmpty': 'La liste active est vide. Ajoutez des produits ou des médias pour les afficher.',
+      'priceBeforeInvalid': 'Le prix avant remise doit être supérieur au prix actuel.',
     },
     'en': {
       'storeCategoryFood': 'Food and groceries',
@@ -669,6 +693,18 @@ class AppTranslations {
       'cropAndSave': 'Crop and save',
       'logoOperationFailed': 'Unable to read or save the logo. Please try again.',
       'prayerIsha': 'Isha',
+    
+      'manageContent': 'Content management',
+      'marqueeSettings': 'Marquee settings',
+      'customizeAppearance': 'Customize appearance',
+      'playlistActive': 'Active playlist',
+      'itemsCount': 'Item count',
+      'displayDirection': 'Display direction',
+      'itemDuration': 'Item display duration',
+      'vertical': 'Vertical',
+      'horizontal': 'Horizontal',
+      'previewActivePlaylistEmpty': 'The active playlist is empty. Add products or media to display them.',
+      'priceBeforeInvalid': 'The previous price must be greater than the current price.',
     },
   };
 
@@ -693,8 +729,7 @@ class AppTranslations {
 
   /// True only when the requested key has a real translation in this locale.
   bool hasTranslation(String key) =>
-      _values[locale.languageCode]?[key] != null ||
-      _values['ar']?[key] != null;
+      _values[locale.languageCode]?[key]?.trim().isNotEmpty == true;
 
   static AppTranslations of(BuildContext context) =>
       AppTranslations(Localizations.localeOf(context));
