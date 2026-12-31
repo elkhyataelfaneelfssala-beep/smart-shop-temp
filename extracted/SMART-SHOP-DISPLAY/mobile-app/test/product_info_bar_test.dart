@@ -322,7 +322,7 @@ void main() {
     );
 
     testWidgets(
-      'name truncates with ellipsis while price scales down',
+      'name supports two-line wrapping while price scales down',
       (tester) async {
         const longText =
             'An extremely long product name and price description';
@@ -341,8 +341,8 @@ void main() {
           find.text(longText),
         );
 
-        expect(nameText.maxLines, 1);
-        expect(nameText.softWrap, false);
+        expect(nameText.maxLines, 2);
+        expect(nameText.softWrap, true);
         expect(nameText.overflow, TextOverflow.ellipsis);
         expect(find.byType(FittedBox), findsNothing);
 
@@ -371,6 +371,40 @@ void main() {
         );
 
         expect(fittedBox.fit, BoxFit.scaleDown);
+      },
+    );
+
+    testWidgets(
+      'long name wraps to two lines and increases bar height',
+      (tester) async {
+        const shortName = 'Apple';
+        const longName = 'Fresh apples from the local market today';
+
+        Future<double> renderNameAndGetHeight(String name) async {
+          await tester.pumpWidget(
+            _host(
+              _bar(
+                text: name,
+                surfaceWidth: 120,
+                referenceSurfaceWidth: 400,
+              ),
+              width: 120,
+            ),
+          );
+
+          return tester.getSize(_barDecoratedBox(tester)).height;
+        }
+
+        final shortHeight = await renderNameAndGetHeight(shortName);
+        final longHeight = await renderNameAndGetHeight(longName);
+
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(longName),
+        );
+
+        expect(paragraph.computeLineMetrics(), hasLength(2));
+        expect(longHeight, greaterThan(shortHeight));
+        expect(tester.takeException(), isNull);
       },
     );
 
