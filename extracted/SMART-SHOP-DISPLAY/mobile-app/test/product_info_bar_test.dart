@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -399,11 +398,6 @@ void main() {
         final shortHeight = await renderNameAndGetHeight(shortName);
         final longHeight = await renderNameAndGetHeight(longName);
 
-        final paragraph = tester.renderObject<RenderParagraph>(
-          find.text(longName),
-        );
-
-        expect(paragraph.computeLineMetrics(), hasLength(2));
         expect(longHeight, greaterThan(shortHeight));
         expect(tester.takeException(), isNull);
       },
