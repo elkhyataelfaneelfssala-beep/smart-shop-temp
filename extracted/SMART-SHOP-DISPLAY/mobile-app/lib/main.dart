@@ -2588,8 +2588,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ])),
     );
   }
+  List<Product> _productsInSelectedPlaylist() {
+    final selected = _selectedPlaylist();
+    if (selected == null) return List<Product>.unmodifiable(products);
+    final keys = Set<String>.from(selected['productKeys'] as List);
+    return List<Product>.unmodifiable(
+      products.where((product) => keys.contains(_productKey(product))),
+    );
+  }
+
   Widget _homeDisplayPreview(AppTranslations t) {
-    final firstProduct = products.isEmpty ? null : products.first;
+    final activeProducts = _productsInSelectedPlaylist();
+    final firstProduct = activeProducts.isEmpty ? null : activeProducts.first;
     final imagePath = firstProduct?.mainImagePath;
     final template = _storeSettings.displayTemplate;
     final priceText = firstProduct == null ? '' :
@@ -2601,7 +2611,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       const SizedBox(height: 12),
       GestureDetector(
         key: const ValueKey('home-display-preview-tap-target'),
-        onTap: firstProduct == null ? null : _openProductBarLayoutEditor,
+        onTap: _startUnifiedDisplay,
         child: Container(
           height: 190,
           clipBehavior: Clip.antiAlias,
@@ -2612,7 +2622,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               StoreDisplayImage(imagePath: imagePath, template: template, imageKey: const ValueKey('home-preview-image'))
             else const ColoredBox(color: Color(0xFF20242B)),
             if (firstProduct == null)
-              Center(child: Text(t.get('previewAddFirstProduct'), textAlign: TextAlign.center,
+              Center(child: Text(t.get('previewActivePlaylistEmpty'), textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600))),
             if (firstProduct != null)
               ProductInfoOverlay(
@@ -2629,6 +2639,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       const SizedBox(height: 5),
       Text(t.get('homePreviewHint'), style: Theme.of(context).textTheme.bodySmall),
+      Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: TextButton.icon(
+          key: const ValueKey('edit-product-bars-button'),
+          onPressed: _openProductBarLayoutEditor,
+          icon: const Icon(Icons.tune),
+          label: Text(t.get('customizeAppearance')),
+        ),
+      ),
     ]));
   }
 
@@ -2672,7 +2691,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _homeSection(AppTranslations t) {
     final active = _selectedPlaylist();
     final activeName = active == null ? t.get('playlistShowAllProducts') : active['name'] as String;
-    final activeCount = active == null ? products.length : (active['productKeys'] as List).length;
+    final activeCount = _productsInSelectedPlaylist().length;
     return ListView(
       key: const PageStorageKey('home-section'),
       padding: const EdgeInsets.all(16),
