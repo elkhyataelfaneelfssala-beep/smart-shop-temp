@@ -26,6 +26,26 @@ void main() {
         ),
       );
 
+  Future<void> openProductBarEditor(WidgetTester tester) async {
+    final styleCard = find.byKey(const ValueKey('home-card-style'));
+    final homeSection = find.byKey(
+      const PageStorageKey<String>('home-section'),
+    );
+    final homeList = find.descendant(
+      of: homeSection,
+      matching: find.byType(Scrollable),
+    ).first;
+
+    await tester.scrollUntilVisible(
+      styleCard,
+      300,
+      scrollable: homeList,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(styleCard);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('shows four named navigation sections and switches between them',
       (tester) async {
     await tester.pumpWidget(buildDashboard());
@@ -279,8 +299,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'Dashboard overflow at $size');
 
-      await tester.tap(find.byKey(const ValueKey('home-display-preview-tap-target')));
-      await tester.pumpAndSettle();
+      await openProductBarEditor(tester);
       expect(find.text('تحرير موضع وحجم الشريطين'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Editor overflow at $size');
 
@@ -305,8 +324,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('الرئيسية'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('home-display-preview-tap-target')));
-    await tester.pumpAndSettle();
+    await openProductBarEditor(tester);
     expect(find.text('تحرير موضع وحجم الشريطين'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
