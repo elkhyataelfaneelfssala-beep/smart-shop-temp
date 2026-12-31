@@ -1058,6 +1058,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<Map<String, dynamic>> _productPlaylists = [];
   String? _selectedProductPlaylistId;
   List<MediaAssetDescriptor> _mediaAssets = [];
+  final Map<String, String> _resolvedMediaPaths = <String, String>{};
   Set<String> _selectedMediaAssetIds = {};
   bool _isLoadingMediaLibrary = false;
 
@@ -1201,11 +1202,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
     try {
       final identity = await _identityProvider.loadIdentity();
       final assets = await bootstrap.service.listAssets(identity.ownerId);
+      final resolvedPaths = <String, String>{};
+      for (final asset in assets) {
+        if (!asset.mimeType.startsWith('image/') && !asset.mimeType.startsWith('video/')) continue;
+        try {
+          final resolved = await bootstrap.service.resolveAsset(identity.ownerId, asset.assetId);
+          resolvedPaths[asset.assetId] = resolved.filePath;
+        } catch (_) {
+          // Keep the asset visible with an explicit unavailable preview state.
+        }
+      }
       final preferences = await SharedPreferences.getInstance();
-      final selected = preferences.getStringList(selectedMediaStorageKey) ?? const <String>[];
+      final selected = LegacyDisplayPreferencesMigration.readStringList(preferences, selectedMediaStorageKey);
       if (!mounted) return;
       setState(() {
         _mediaAssets = assets;
+        _resolvedMediaPaths
+          ..clear()
+          ..addAll(resolvedPaths);
         _selectedMediaAssetIds = selected.where((id) => assets.any((asset) => asset.assetId == id)).toSet();
       });
     } catch (_) {
@@ -2783,6 +2797,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 leading: Checkbox(
                   value: _selectedMediaAssetIds.contains(asset.assetId),
                   onChanged: visual ? (value) => _toggleMediaSelection(asset.assetId, value == true) : null,
+                ),
+                leading: SizedBox(
+                  width: 64,
+                  height: 64,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: _resolvedMediaPaths[asset.assetId] == null
+                        ? ColoredBox(
+                            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                            child: Icon(
+                              asset.mimeType.startsWith('video/') ? Icons.videocam_outlined : Icons.broken_image_outlined,
+                            ),
+                          )
+                        : asset.mimeType.startsWith('image/')
+                            ? Image.file(
+                                File(_resolvedMediaPaths[asset.assetId]!),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined),
+                              )
+                            : Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest),
+                                  const Icon(Icons.play_circle_outline, size: 32),
+                                  PositionedDirectional(
+                                    bottom: 2,
+                                    end: 4,
+                                    child: Text(
+                                      asset.durationMs == null ? '—' : '${(asset.durationMs! / 1000).toStringAsFixed(1)}s',
+                                      style: Theme.of(context).textTheme.labelSmall,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                  ),
                 ),
                 title: Text(asset.mimeType.startsWith('video/') ? t.get('mediaVideo') : t.get('mediaImage')),
                 subtitle: Text('${(asset.byteSize / (1024 * 1024)).toStringAsFixed(1)} MB'),
