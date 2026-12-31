@@ -2716,6 +2716,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     children: [
       Material(
         color: Theme.of(context).colorScheme.surface,
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: const ValueKey('content-back-to-display'),
+            onPressed: () => setState(() => _showContentManagement = false),
+            icon: const Icon(Icons.arrow_back),
+            label: const Text('العودة إلى العرض'),
+          ),
+        ),
+      ),
+      Material(
+        color: Theme.of(context).colorScheme.surface,
         child: TabBar(
           isScrollable: true,
           onTap: (index) => setState(() => _contentTabIndex = index),
