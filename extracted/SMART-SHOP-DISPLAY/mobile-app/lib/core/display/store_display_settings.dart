@@ -1,4 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import 'legacy_display_preferences_migration.dart';
 
 enum ProductInfoBackground {
   none('none'),
@@ -105,18 +106,18 @@ class ProductInfoBarSettings {
     required ProductInfoBackground defaultBackground,
     required double defaultX, required double defaultY,
   }) => ProductInfoBarSettings(
-    background: ProductInfoBackground.fromStorage(p.getString('${prefix}_background') ?? defaultBackground.storageValue),
-    shape: ProductInfoBarShape.fromStorage(p.getString('${prefix}_shape')),
-    visible: p.getBool('${prefix}_visible') ?? true,
-    opacity: (p.getDouble('${prefix}_opacity') ?? 0.65).clamp(0.2, 1.0).toDouble(),
-    textColor: p.getString('${prefix}_text_color') ?? 'auto',
-    showBorder: p.getBool('${prefix}_show_border') ?? false,
-    borderColor: p.getString('${prefix}_border_color') ?? 'white',
-    shadowEnabled: p.getBool('${prefix}_shadow') ?? true,
-    bold: p.getBool('${prefix}_bold') ?? false,
-    positionX: (p.getDouble('${prefix}_position_x') ?? defaultX).clamp(0.0, 1.0).toDouble(),
-    positionY: (p.getDouble('${prefix}_position_y') ?? defaultY).clamp(0.0, 1.0).toDouble(),
-    scale: (p.getDouble('${prefix}_scale') ?? 1.0).clamp(0.7, 1.6).toDouble(),
+    background: ProductInfoBackground.fromStorage(LegacyDisplayPreferencesMigration.readString(p, '${prefix}_background') ?? defaultBackground.storageValue),
+    shape: ProductInfoBarShape.fromStorage(LegacyDisplayPreferencesMigration.readString(p, '${prefix}_shape')),
+    visible: LegacyDisplayPreferencesMigration.readBool(p, '${prefix}_visible', fallback: true) ?? true,
+    opacity: (LegacyDisplayPreferencesMigration.readDouble(p, '${prefix}_opacity') ?? 0.65).clamp(0.2, 1.0).toDouble(),
+    textColor: LegacyDisplayPreferencesMigration.readString(p, '${prefix}_text_color') ?? 'auto',
+    showBorder: LegacyDisplayPreferencesMigration.readBool(p, '${prefix}_show_border', fallback: false) ?? false,
+    borderColor: LegacyDisplayPreferencesMigration.readString(p, '${prefix}_border_color') ?? 'white',
+    shadowEnabled: LegacyDisplayPreferencesMigration.readBool(p, '${prefix}_shadow', fallback: true) ?? true,
+    bold: LegacyDisplayPreferencesMigration.readBool(p, '${prefix}_bold', fallback: false) ?? false,
+    positionX: (LegacyDisplayPreferencesMigration.readDouble(p, '${prefix}_position_x') ?? defaultX).clamp(0.0, 1.0).toDouble(),
+    positionY: (LegacyDisplayPreferencesMigration.readDouble(p, '${prefix}_position_y') ?? defaultY).clamp(0.0, 1.0).toDouble(),
+    scale: (LegacyDisplayPreferencesMigration.readDouble(p, '${prefix}_scale') ?? 1.0).clamp(0.7, 1.6).toDouble(),
   );
 
   Future<bool> save(SharedPreferences p, String prefix) async {
@@ -263,26 +264,27 @@ class StoreDisplaySettings {
   static Future<StoreDisplaySettings> load(
     SharedPreferences preferences,
   ) async {
+    await LegacyDisplayPreferencesMigration.migrate(preferences);
     return StoreDisplaySettings(
-      storeName: preferences.getString(storeNameKey) ?? '',
-      showStoreName: preferences.getBool(showStoreNameKey) ?? true,
-      showClock: preferences.getBool(showClockKey) ?? true,
-      showPrayerTimes: preferences.getBool(showPrayerTimesKey) ?? false,
-      showWeather: preferences.getBool(showWeatherKey) ?? true,
-      showGregorianDate: preferences.getBool(showGregorianDateKey) ?? true,
-      showHijriDate: preferences.getBool(showHijriDateKey) ?? true,
-      topBarStyle: StoreTopBarStyle.fromStorage(preferences.getString(topBarStyleKey)),
-      storeLogoPath: preferences.getString(storeLogoPathKey),
-      showStoreLogo: preferences.getBool(showStoreLogoKey) ?? true,
-      storeType: _normalizeStoreType(preferences.getString(storeTypeKey)),
-      displayTemplate: StoreDisplayTemplate.fromStorage(preferences.getString(displayTemplateKey)),
+      storeName: LegacyDisplayPreferencesMigration.readString(preferences, storeNameKey) ?? '',
+      showStoreName: LegacyDisplayPreferencesMigration.readBool(preferences, showStoreNameKey, fallback: true) ?? true,
+      showClock: LegacyDisplayPreferencesMigration.readBool(preferences, showClockKey, fallback: true) ?? true,
+      showPrayerTimes: LegacyDisplayPreferencesMigration.readBool(preferences, showPrayerTimesKey, fallback: false) ?? false,
+      showWeather: LegacyDisplayPreferencesMigration.readBool(preferences, showWeatherKey, fallback: true) ?? true,
+      showGregorianDate: LegacyDisplayPreferencesMigration.readBool(preferences, showGregorianDateKey, fallback: true) ?? true,
+      showHijriDate: LegacyDisplayPreferencesMigration.readBool(preferences, showHijriDateKey, fallback: true) ?? true,
+      topBarStyle: StoreTopBarStyle.fromStorage(LegacyDisplayPreferencesMigration.readString(preferences, topBarStyleKey)),
+      storeLogoPath: LegacyDisplayPreferencesMigration.readString(preferences, storeLogoPathKey),
+      showStoreLogo: LegacyDisplayPreferencesMigration.readBool(preferences, showStoreLogoKey, fallback: true) ?? true,
+      storeType: _normalizeStoreType(LegacyDisplayPreferencesMigration.readString(preferences, storeTypeKey)),
+      displayTemplate: StoreDisplayTemplate.fromStorage(LegacyDisplayPreferencesMigration.readString(preferences, displayTemplateKey)),
       displayTemplateManuallySelected:
-          preferences.getBool(displayTemplateManualSelectionKey) ?? false,
+          LegacyDisplayPreferencesMigration.readBool(preferences, displayTemplateManualSelectionKey, fallback: false) ?? false,
       productInfoBackground: ProductInfoBackground.fromStorage(
-        preferences.getString(productInfoBackgroundKey),
+        LegacyDisplayPreferencesMigration.readString(preferences, productInfoBackgroundKey),
       ),
       productInfoPosition: ProductInfoPosition.fromStorage(
-        preferences.getString(productInfoPositionKey),
+        LegacyDisplayPreferencesMigration.readString(preferences, productInfoPositionKey),
       ),
       productNameBar: ProductInfoBarSettings.load(preferences, productNameBarPrefix, defaultBackground: ProductInfoBackground.translucent, defaultX: 0.5, defaultY: 0.88),
       productPriceBar: ProductInfoBarSettings.load(preferences, productPriceBarPrefix, defaultBackground: ProductInfoBackground.red, defaultX: 0.12, defaultY: 0.24),
@@ -395,7 +397,8 @@ class StoreDisplaySettings {
     SharedPreferences preferences,
     String storeType,
   ) async {
-    if (preferences.getBool(displayTemplateManualSelectionKey) ?? false) {
+    await LegacyDisplayPreferencesMigration.migrate(preferences);
+    if (LegacyDisplayPreferencesMigration.readBool(preferences, displayTemplateManualSelectionKey, fallback: false) ?? false) {
       return true;
     }
     final template = templateForStoreType(storeType);
