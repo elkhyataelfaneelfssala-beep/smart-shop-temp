@@ -36,7 +36,7 @@ void main() {
     expect(find.text('متجري'), findsOneWidget);
     expect(find.text('الإعدادات'), findsOneWidget);
     expect(find.byType(NavigationDestination), findsNWidgets(4));
-    expect(find.text('المنتجات'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-card-products')), findsOneWidget);
 
     await tester.tap(find.byType(NavigationDestination).at(1));
     await tester.pumpAndSettle();
@@ -50,7 +50,8 @@ void main() {
 
     await tester.tap(find.byType(NavigationDestination).at(3));
     await tester.pumpAndSettle();
-    expect(find.text('شعار المحل'), findsOneWidget);
+    expect(find.byKey(const ValueKey('store-type-settings-entry')), findsNothing);
+    expect(find.byKey(const ValueKey('top-bar-style-selector')), findsOneWidget);
 
     await tester.tap(find.text('العرض'));
     await tester.pumpAndSettle();
@@ -158,6 +159,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<Image>(image).fit, BoxFit.contain);
     expect(find.byType(ImageFiltered), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('My Store owns store identity and settings contain no template or identity controls', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(NavigationDestination).at(2));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('اختيار شعار المحل'), findsOneWidget);
+    expect(find.text('نوع النشاط'), findsOneWidget);
+
+    await tester.tap(find.byType(NavigationDestination).at(3));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('display-template-selector')), findsNothing);
+    expect(find.byKey(const ValueKey('store-type-settings-entry')), findsNothing);
+    expect(find.byKey(const ValueKey('top-bar-style-selector')), findsOneWidget);
+    expect(find.byKey(const ValueKey('marquee-text-field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-card-marquee')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('display settings persist duration, orientation and top bar styles', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(NavigationDestination).at(3));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('top-bar-style-selector')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('top-bar-style-selector')));
+    await tester.pumpAndSettle();
+    expect(find.text('شفاف زجاجي'), findsWidgets);
+    expect(find.text('ذهبي'), findsWidgets);
+    expect(find.text('فضي'), findsWidgets);
+    expect(find.text('أسود'), findsWidgets);
+    expect(find.text('لون السمة'), findsWidgets);
+    await tester.tap(find.text('ذهبي').last);
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
