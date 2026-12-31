@@ -306,7 +306,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
 
     final durationMs = item.durationMs ??
         widget.storeSettings.itemDurationSeconds * 1000;
-    if (durationMs != null && durationMs > 0) {
+    if (durationMs > 0) {
       _itemTimer = Timer(
         Duration(milliseconds: durationMs),
         () => _finishCurrentItem(generation),
