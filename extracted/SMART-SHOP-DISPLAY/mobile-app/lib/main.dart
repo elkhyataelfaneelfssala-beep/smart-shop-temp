@@ -2705,6 +2705,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             _homeActionCard(key: const ValueKey('home-card-products'), icon: Icons.add_box_outlined, title: t.get('addProduct'), subtitle: t.get('homeProducts'), onTap: addProduct),
             _homeActionCard(key: const ValueKey('home-card-content'), icon: Icons.video_library_outlined, title: t.get('manageContent'), subtitle: t.get('homeMedia'), onTap: () => setState(() { _selectedSection = 4; _contentTabIndex = 1; })),
             _homeActionCard(key: const ValueKey('home-card-style'), icon: Icons.dashboard_customize_outlined, title: t.get('customizeAppearance'), subtitle: t.get('displayPreview'), onTap: _openProductBarLayoutEditor),
+            _homeActionCard(key: const ValueKey('home-card-marquee'), icon: Icons.subtitles_outlined, title: t.get('marqueeSettings'), subtitle: t.get('homeMarquee'), onTap: () => setState(() => _selectedSection = 3)),
           ],
         ),
       ],
