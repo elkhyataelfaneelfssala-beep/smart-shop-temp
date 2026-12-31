@@ -15,7 +15,7 @@ void main() {
       productPriceBar: ProductInfoBarSettings(positionX: 0.75, positionY: 0.20, scale: 0.9),
     );
 
-    Future<Rect> render(Size size, String key) async {
+    Future<({Rect name, Rect price, Rect bounds})> render(Size size, String key) async {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: Center(
@@ -33,17 +33,32 @@ void main() {
         ),
       ));
       await tester.pump();
-      final target = find.byKey(const ValueKey('name-bar'));
-      expect(target, findsOneWidget, reason: key);
-      return tester.getRect(target);
+      final name = find.byKey(const ValueKey('name-bar'));
+      final price = find.byKey(const ValueKey('price-bar'));
+      final overlay = find.byKey(const ValueKey('shared-product-info-overlay'));
+      expect(name, findsOneWidget, reason: key);
+      expect(price, findsOneWidget, reason: key);
+      expect(overlay, findsOneWidget, reason: key);
+      final bounds = tester.getRect(overlay);
+      return (
+        name: tester.getRect(name).shift(-bounds.topLeft),
+        price: tester.getRect(price).shift(-bounds.topLeft),
+        bounds: bounds,
+      );
     }
 
     final preview = await render(const Size(320, 180), 'preview');
     final playback = await render(const Size(960, 540), 'playback');
-    expect(playback.center.dx / 3, closeTo(preview.center.dx, 1));
-    expect(playback.center.dy / 3, closeTo(preview.center.dy, 1));
-    expect(playback.width / 3, closeTo(preview.width, 0.01));
-    expect(playback.height / 3, closeTo(preview.height, 0.01));
+    expect(playback.name.center.dx / playback.bounds.width,
+        closeTo(preview.name.center.dx / preview.bounds.width, 0.01));
+    expect(playback.name.center.dy / playback.bounds.height,
+        closeTo(preview.name.center.dy / preview.bounds.height, 0.01));
+    expect(playback.price.center.dx / playback.bounds.width,
+        closeTo(preview.price.center.dx / preview.bounds.width, 0.01));
+    expect(playback.price.center.dy / playback.bounds.height,
+        closeTo(preview.price.center.dy / preview.bounds.height, 0.01));
+    expect(playback.name.size, preview.name.size);
+    expect(playback.price.size, preview.price.size);
     expect(tester.takeException(), isNull);
   });
 }
