@@ -23,16 +23,23 @@ Future<void> _scrollUntilVisible(
     await tester.tap(find.byType(NavigationDestination).first);
     await tester.pumpAndSettle();
     final productsCard = find.byKey(const ValueKey('home-card-content'));
-    await tester.ensureVisible(productsCard);
+    final homeList = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      productsCard,
+      scrollDelta,
+      scrollable: homeList,
+    );
     await tester.pumpAndSettle();
     await tester.tap(productsCard);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(Tab).first);
+    await tester.tap(find.widgetWithText(Tab, 'Produits'));
     await tester.pumpAndSettle();
   }
-  final productsSection = find.byKey(PageStorageKey(
-    isProduct ? 'products-library-section' : 'display-section',
-  ));
+  final productsSection = find.byKey(
+    PageStorageKey<String>(
+      isProduct ? 'products-library-section' : 'display-section',
+    ),
+  );
   final dashboardList = find.descendant(
     of: productsSection,
     matching: find.byType(Scrollable),
@@ -258,8 +265,51 @@ void main() {
     );
     final anyGet = RegExp(r"\.get\s*\(");
     final switchArmKey = RegExp(r"=>\s*'([^']+)'");
+    final nonTranslationGet = RegExp(r"\b(?:p|_transport)\.get\s*\(");
+    final dynamicSources = <String, RegExp>{
+      '_productBadgeKey': RegExp(r"\.get\s*\(\s*_productBadgeKey\s*\("),
+      'category.key': RegExp(r"\.get\s*\(\s*category\.key\b"),
+      'type.translationKey': RegExp(r"\.get\s*\(\s*type\.translationKey\b"),
+      'item.translationKey': RegExp(r"\.get\s*\(\s*item\.translationKey\b"),
+      'weekdays[index]': RegExp(r"\.get\s*\(\s*weekdays\s*\["),
+      'city.nameKey': RegExp(r"\.get\s*\(\s*city\.nameKey\b"),
+      'c.nameKey': RegExp(r"\.get\s*\(\s*c\.nameKey\b"),
+      'prayerKey(...)': RegExp(r"\.get\s*\(\s*prayerKey\s*\("),
+      'switch (template)': RegExp(r"\.get\s*\(\s*switch\s*\(\s*template\s*\)"),
+      'MoroccanCity.byId(...).nameKey': RegExp(r"\.get\s*\(\s*MoroccanCity\.byId\s*\("),
+      '_prayerTranslationKey(...)': RegExp(r"\.get\s*\(\s*_prayerTranslationKey\s*\("),
+    };
+    final expectedSourceCounts = <String, int>{
+      '_productBadgeKey': 4, 'category.key': 1, 'type.translationKey': 1,
+      'item.translationKey': 1, 'weekdays[index]': 1, 'city.nameKey': 3,
+      'c.nameKey': 1, 'prayerKey(...)': 1, 'switch (template)': 1,
+      'MoroccanCity.byId(...).nameKey': 1, '_prayerTranslationKey(...)': 1,
+    };
+    final actualSourceCounts = <String, int>{
+      for (final source in dynamicSources.keys) source: 0,
+    };
+    final dynamicKeys = <String>{
+      'badgeOffer', 'badgeNew', 'badgeSold', 'badgeNone',
+      'storeCategoryFood', 'storeCategoryClothing', 'storeCategoryHomeTech', 'storeCategoryOther',
+      'storeTypeGroceryNew', 'storeTypeButcher', 'storeTypeProduceNew', 'storeTypeFishmonger',
+      'storeTypeBakeryNew', 'storeTypeCafeNew', 'storeTypeRestaurantNew', 'storeTypeJuiceShop',
+      'storeTypeSpicesNatural', 'storeTypeMensClothing', 'storeTypeWomensClothing',
+      'storeTypeKidsClothing', 'storeTypeShoesBags', 'storeTypePerfumes', 'storeTypeJewelryWatches',
+      'storeTypeOptical', 'storeTypeBarberMen', 'storeTypeBeautySalonWomen', 'storeTypeTailoring',
+      'storeTypePhonesElectronics', 'storeTypePhoneRepair', 'storeTypeFurniture', 'storeTypeDecor',
+      'storeTypeHomeGoods', 'storeTypeElectricalPlumbing', 'storeTypeBooksStationery',
+      'storeTypeToys', 'storeTypeSports', 'storeTypePharmacy', 'storeTypeTravelTourism',
+      'storeTypeCarRental', 'storeTypeRealEstate', 'storeTypeOther',
+      'weekdayMonday', 'weekdayTuesday', 'weekdayWednesday', 'weekdayThursday',
+      'weekdayFriday', 'weekdaySaturday', 'weekdaySunday',
+      'weatherCityCasablanca', 'weatherCityRabat', 'weatherCityMarrakech', 'weatherCityAgadir',
+      'weatherCityTangier', 'weatherCityFes', 'weatherCityMeknes', 'weatherCityOujda',
+      'weatherCityKenitra', 'weatherCityTetouan', 'weatherCityLaayoune', 'weatherCityDakhla',
+      'prayerFajr', 'prayerSunrise', 'prayerDhuhr', 'prayerAsr', 'prayerMaghrib', 'prayerIsha',
+      'templateFullScreen', 'templateBlurredBackground', 'templateInfoBar',
+    };
     var recognizedCalls = 0;
-
+    var dynamicCallCount = 0;
     for (final entity in Directory('lib')
         .listSync(recursive: true, followLinks: false)
         .whereType<File>()
@@ -267,47 +317,46 @@ void main() {
       final source = entity.readAsStringSync();
       final literalMatches = literalGet.allMatches(source).toList();
       final switchMatches = switchGet.allMatches(source).toList();
+      final nonTranslationMatches = nonTranslationGet.allMatches(source).toList();
       recognizedCalls += literalMatches.length + switchMatches.length;
       usedKeys.addAll(literalMatches.map((match) => match.group(1)!));
       for (final match in switchMatches) {
-        usedKeys.addAll(
-          switchArmKey
-              .allMatches(match.group(1)!)
-              .map((key) => key.group(1)!),
-        );
+        usedKeys.addAll(switchArmKey.allMatches(match.group(1)!).map((key) => key.group(1)!));
       }
+      var fileDynamicCount = 0;
+      for (final entry in dynamicSources.entries) {
+        final count = entry.value.allMatches(source).length;
+        actualSourceCounts[entry.key] = actualSourceCounts[entry.key]! + count;
+        fileDynamicCount += count;
+      }
+      dynamicCallCount += fileDynamicCount;
       expect(
         anyGet.allMatches(source).length,
-        literalMatches.length + switchMatches.length,
-        reason:
-            'Every .get() call must use a literal key or switch: ${entity.path}',
+        literalMatches.length + switchMatches.length + nonTranslationMatches.length + fileDynamicCount,
+        reason: 'Unclassified .get() call in ' + entity.path,
       );
     }
-
+    for (final entry in expectedSourceCounts.entries) {
+      expect(actualSourceCounts[entry.key], entry.value,
+          reason: 'Unexpected dynamic call count for ' + entry.key);
+    }
+    expect(dynamicCallCount, 16, reason: 'Expected 16 known dynamic translation calls');
+    usedKeys.addAll(dynamicKeys);
+    expect(dynamicKeys.length, 69, reason: 'Expected 69 unique expanded dynamic keys');
     expect(usedKeys, isNotEmpty);
     expect(recognizedCalls, greaterThanOrEqualTo(usedKeys.length));
     for (final language in const ['ar', 'fr', 'en']) {
       final translations = AppTranslations(Locale(language));
-      final missing = usedKeys
-          .where((key) => !translations.hasTranslation(key))
-          .toList()
-        ..sort();
-      expect(
-        missing,
-        isEmpty,
-        reason:
-            'Missing real $language translations for UI keys: ${missing.join(', ')}',
-      );
+      final missing = usedKeys.where((key) => !translations.hasTranslation(key)).toList()..sort();
+      expect(missing, isEmpty,
+          reason: 'Missing real ' + language + ' translations: ' + missing.join(', '));
       final fallback = switch (language) {
         'ar' => 'ترجمة غير متاحة',
         'fr' => 'Traduction indisponible',
         _ => 'Translation unavailable',
       };
-      expect(
-        usedKeys.where((key) => translations.get(key) == fallback),
-        isEmpty,
-        reason: 'Fallback text must never be visible in $language',
-      );
+      expect(usedKeys.where((key) => translations.get(key) == fallback), isEmpty,
+          reason: 'Fallback text must never be visible in ' + language);
     }
   });
 
