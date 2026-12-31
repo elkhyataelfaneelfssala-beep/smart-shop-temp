@@ -336,6 +336,75 @@ void main() {
       expect(find.byKey(const ValueKey('legacy-price')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'positions legacy bars at intermediate normalized centers with inset',
+      (tester) async {
+        const settings = StoreDisplaySettings(
+          productNameBar: ProductInfoBarSettings(
+            positionX: 0.25,
+            positionY: 0.5,
+          ),
+          productPriceBar: ProductInfoBarSettings(
+            positionX: 0.75,
+            positionY: 0.5,
+          ),
+        );
+
+        const nameKey = ValueKey('legacy-intermediate-name');
+        const priceKey = ValueKey('legacy-intermediate-price');
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 400,
+                  height: 300,
+                  child: ProductInfoOverlay(
+                    settings: settings,
+                    inset: 10,
+                    nameBar: const SizedBox(
+                      key: nameKey,
+                      width: 100,
+                      height: 40,
+                    ),
+                    priceBar: const SizedBox(
+                      key: priceKey,
+                      width: 100,
+                      height: 40,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pump();
+
+        final overlayRect = tester.getRect(
+          find.byType(ProductInfoOverlay),
+        );
+        final nameRect = tester.getRect(find.byKey(nameKey));
+        final priceRect = tester.getRect(find.byKey(priceKey));
+
+        expect(overlayRect.size, const Size(400, 300));
+        expect(nameRect.size, const Size(100, 40));
+        expect(priceRect.size, const Size(100, 40));
+
+        expect(
+          nameRect.center,
+          overlayRect.topLeft + const Offset(105, 150),
+        );
+        expect(
+          priceRect.center,
+          overlayRect.topLeft + const Offset(295, 150),
+        );
+
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('ProductInfoOverlay preview and playback consistency', () {
