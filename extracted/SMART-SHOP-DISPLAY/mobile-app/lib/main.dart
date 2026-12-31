@@ -1394,6 +1394,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _weatherEnabled = true;
   bool _weatherLoading = false;
   int _contentTabIndex = 0;
+  bool _showContentManagement = false;
   bool _marqueeEnabled = false;
   String _marqueeText = '';
   late final TextEditingController _marqueeController = TextEditingController();
@@ -3203,7 +3204,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final locale = Localizations.localeOf(context);
     final sections = [
       _homeSection(t),
-      _displaySection(t),
+      _showContentManagement
+          ? _contentSection(t)
+          : _displaySection(t),
       _myStoreSection(t),
       _settingsSection(t, locale),
       DefaultTabController(length: 3, child: _contentSection(t)),
@@ -3215,11 +3218,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
         leading: null,
         title: Text(t.get('appTitle')),
       ),
-      body: IndexedStack(index: _selectedSection.clamp(0, sections.length - 1), children: sections),
+      body: sections[_selectedSection.clamp(0, sections.length - 1)],
       bottomNavigationBar: NavigationBar(
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         selectedIndex: _selectedSection.clamp(0, 3),
-        onDestinationSelected: (index) => setState(() => _selectedSection = index),
+        onDestinationSelected: (index) => setState(() { _selectedSection = index; _showContentManagement = false; }),
         destinations: List.generate(4, (index) => NavigationDestination(
           icon: Icon(icons[index]),
           selectedIcon: Icon([Icons.home, Icons.tv, Icons.storefront, Icons.settings][index]),
