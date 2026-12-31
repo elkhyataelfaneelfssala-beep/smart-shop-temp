@@ -70,7 +70,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('home-card-content')));
     await tester.pumpAndSettle();
-    expect(find.text('المنتجات'), findsOneWidget);
+    expect(find.text('منتجات'), findsOneWidget);
     expect(find.text('الفيديوهات والوسائط'), findsOneWidget);
     expect(find.text('قوائم العرض'), findsOneWidget);
   });
@@ -121,7 +121,7 @@ void main() {
     expect(find.text('Firebase'), findsNothing);
     expect(find.text('الشاشات'), findsNothing);
     expect(find.text('لا توجد شاشة مقترنة بعد'), findsNothing);
-    expect(find.text('معاينة شاشة العرض'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-display-preview-tap-target')), findsOneWidget);
     expect(find.text('متجر الاختبار'), findsWidgets);
     expect(find.text('منتج حقيقي'), findsOneWidget);
     expect(find.text('70 درهم'), findsOneWidget);
