@@ -304,7 +304,9 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       return;
     }
 
-    final durationMs = item.durationMs;
+    final durationMs = item.mediaType == PlaybackMediaType.video
+        ? item.durationMs
+        : widget.storeSettings.itemDurationSeconds * 1000;
     if (durationMs != null && durationMs > 0) {
       _itemTimer = Timer(
         Duration(milliseconds: durationMs),
@@ -754,7 +756,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
             final effect = widget.storeSettings.transitionEffect;
             if (effect == 'slide') {
               return SlideTransition(
-                position: Tween<Offset>(begin: const Offset(0.08, 0), end: Offset.zero).animate(animation),
+                position: Tween<Offset>(begin: widget.storeSettings.displayDirection == 'vertical' ? const Offset(0, 0.08) : const Offset(0.08, 0), end: Offset.zero).animate(animation),
                 child: FadeTransition(opacity: animation, child: child),
               );
             }
