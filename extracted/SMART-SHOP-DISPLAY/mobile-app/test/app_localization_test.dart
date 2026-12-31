@@ -275,14 +275,13 @@ void main() {
       'city.nameKey': RegExp(r"\.get\s*\(\s*city\.nameKey\b"),
       'c.nameKey': RegExp(r"\.get\s*\(\s*c\.nameKey\b"),
       'prayerKey(...)': RegExp(r"\.get\s*\(\s*prayerKey\s*\("),
-      'switch (template)': RegExp(r"\.get\s*\(\s*switch\s*\(\s*template\s*\)"),
       'MoroccanCity.byId(...).nameKey': RegExp(r"\.get\s*\(\s*MoroccanCity\.byId\s*\("),
       '_prayerTranslationKey(...)': RegExp(r"\.get\s*\(\s*_prayerTranslationKey\s*\("),
     };
     final expectedSourceCounts = <String, int>{
       '_productBadgeKey': 4, 'category.key': 1, 'type.translationKey': 1,
       'item.translationKey': 1, 'weekdays[index]': 1, 'city.nameKey': 3,
-      'c.nameKey': 1, 'prayerKey(...)': 1, 'switch (template)': 1,
+      'c.nameKey': 1, 'prayerKey(...)': 1,
       'MoroccanCity.byId(...).nameKey': 1, '_prayerTranslationKey(...)': 1,
     };
     final actualSourceCounts = <String, int>{
@@ -340,7 +339,7 @@ void main() {
       expect(actualSourceCounts[entry.key], entry.value,
           reason: 'Unexpected dynamic call count for ' + entry.key);
     }
-    expect(dynamicCallCount, 16, reason: 'Expected 16 known dynamic translation calls');
+    expect(dynamicCallCount, 15, reason: 'Expected 15 known dynamic translation calls');
     usedKeys.addAll(dynamicKeys);
     expect(dynamicKeys.length, 69, reason: 'Expected 69 unique expanded dynamic keys');
     expect(usedKeys, isNotEmpty);
