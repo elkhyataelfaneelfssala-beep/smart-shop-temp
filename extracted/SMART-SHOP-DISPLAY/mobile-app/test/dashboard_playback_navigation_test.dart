@@ -111,7 +111,7 @@ Future<void> _scrollUntilVisible(
   if (isProduct && sectionKey == 'display-section') {
     await tester.tap(find.byType(NavigationDestination).first);
     await tester.pumpAndSettle();
-    final productsCard = find.byKey(const ValueKey('home-card-products'));
+    final productsCard = find.byKey(const ValueKey('home-card-content'));
     await tester.ensureVisible(productsCard);
     await tester.pumpAndSettle();
     await tester.tap(productsCard);
@@ -138,11 +138,20 @@ Future<void> _scrollUntilVisible(
 Future<void> _openHomeCard(WidgetTester tester, String key) async {
   await tester.tap(find.byType(NavigationDestination).first);
   await tester.pumpAndSettle();
-  final card = find.byKey(ValueKey(key));
+  final card = find.byKey(const ValueKey('home-card-content'));
   await tester.ensureVisible(card);
   await tester.pumpAndSettle();
   await tester.tap(card);
   await tester.pumpAndSettle();
+  final tabIndex = key.contains('media')
+      ? 1
+      : key.contains('playlists')
+          ? 2
+          : 0;
+  if (tabIndex != 0) {
+    await tester.tap(find.byType(Tab).at(tabIndex));
+    await tester.pumpAndSettle();
+  }
 }
 
 Finder _editProductFields() => find.descendant(
