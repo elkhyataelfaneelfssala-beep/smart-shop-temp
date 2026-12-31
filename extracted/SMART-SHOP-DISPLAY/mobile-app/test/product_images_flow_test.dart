@@ -112,11 +112,20 @@ void main() {
     ));
     await tester.pumpAndSettle();
     final contentCard = find.byKey(const ValueKey('home-card-content'));
-    await tester.ensureVisible(contentCard);
+    final homeScrollable = find.descendant(
+      of: find.byKey(const PageStorageKey<String>('home-section')),
+      matching: find.byType(Scrollable),
+    ).first;
+
+    await tester.scrollUntilVisible(
+      contentCard,
+      300,
+      scrollable: homeScrollable,
+    );
     await tester.pumpAndSettle();
     await tester.tap(contentCard);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(Tab).first);
+    await tester.tap(find.text('Products'));
     await tester.pumpAndSettle();
     expect(find.text('Products'), findsOneWidget);
 
