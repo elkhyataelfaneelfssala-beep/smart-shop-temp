@@ -178,6 +178,7 @@ class StoreDisplaySettings {
     this.productPriceBar = const ProductInfoBarSettings(background: ProductInfoBackground.red, positionX: 0.12, positionY: 0.24),
     this.itemDurationSeconds = 10,
     this.displayDirection = 'horizontal',
+    this.transitionEffect = 'fade',
   });
 
   static const storeNameKey = 'smart_shop_display_store_name_v1';
@@ -203,6 +204,7 @@ class StoreDisplaySettings {
   static const productPriceBarPrefix = 'smart_shop_display_product_price_bar_v1';
   static const itemDurationKey = 'smart_shop_display_item_duration_seconds_v1';
   static const displayDirectionKey = 'smart_shop_display_direction_v1';
+  static const transitionEffectKey = 'smart_shop_display_transition_effect_v1';
 
   final String storeName;
   final bool showStoreName;
@@ -223,6 +225,7 @@ class StoreDisplaySettings {
   final ProductInfoBarSettings productPriceBar;
   final int itemDurationSeconds;
   final String displayDirection;
+  final String transitionEffect;
 
   StoreDisplaySettings copyWith({
     String? storeName,
@@ -246,6 +249,7 @@ class StoreDisplaySettings {
     ProductInfoBarSettings? productPriceBar,
     int? itemDurationSeconds,
     String? displayDirection,
+    String? transitionEffect,
   }) =>
       StoreDisplaySettings(
         storeName: storeName ?? this.storeName,
@@ -269,6 +273,7 @@ class StoreDisplaySettings {
         productPriceBar: productPriceBar ?? this.productPriceBar,
         itemDurationSeconds: itemDurationSeconds ?? this.itemDurationSeconds,
         displayDirection: displayDirection ?? this.displayDirection,
+        transitionEffect: transitionEffect ?? this.transitionEffect,
       );
 
   static Future<StoreDisplaySettings> load(
@@ -300,6 +305,7 @@ class StoreDisplaySettings {
       productPriceBar: ProductInfoBarSettings.load(preferences, productPriceBarPrefix, defaultBackground: ProductInfoBackground.red, defaultX: 0.12, defaultY: 0.24),
       itemDurationSeconds: (LegacyDisplayPreferencesMigration.readInt(preferences, itemDurationKey) ?? 10).clamp(3, 60),
       displayDirection: LegacyDisplayPreferencesMigration.readString(preferences, displayDirectionKey) == 'vertical' ? 'vertical' : 'horizontal',
+      transitionEffect: switch (LegacyDisplayPreferencesMigration.readString(preferences, transitionEffectKey)) { 'slide' => 'slide', 'scale' => 'scale', _ => 'fade' },
     );
   }
 
@@ -369,6 +375,7 @@ class StoreDisplaySettings {
     final productPriceBarSaved = await productPriceBar.save(preferences, productPriceBarPrefix);
     final itemDurationSaved = await preferences.setInt(itemDurationKey, itemDurationSeconds.clamp(3, 60));
     final directionSaved = await preferences.setString(displayDirectionKey, displayDirection == 'vertical' ? 'vertical' : 'horizontal');
+    final transitionSaved = await preferences.setString(transitionEffectKey, ['fade', 'slide', 'scale'].contains(transitionEffect) ? transitionEffect : 'fade');
     return nameSaved &&
         nameVisibilitySaved &&
         clockVisibilitySaved &&
@@ -386,7 +393,7 @@ class StoreDisplaySettings {
         productInfoBackgroundSaved &&
         productInfoPositionSaved &&
         productNameBarSaved &&
-        productPriceBarSaved && itemDurationSaved && directionSaved;
+        productPriceBarSaved && itemDurationSaved && directionSaved && transitionSaved;
   }
 
   /// Returns the approved automatic display template for a canonical store type.
