@@ -2703,7 +2703,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           childAspectRatio: 1.65,
           children: [
             _homeActionCard(key: const ValueKey('home-card-products'), icon: Icons.add_box_outlined, title: t.get('addProduct'), subtitle: t.get('homeProducts'), onTap: addProduct),
-            _homeActionCard(key: const ValueKey('home-card-content'), icon: Icons.video_library_outlined, title: t.get('manageContent'), subtitle: t.get('homeMedia'), onTap: () => setState(() { _selectedSection = 1; _showContentManagement = true; _contentTabIndex = 0; })),
+            _homeActionCard(key: const ValueKey('home-card-content'), icon: Icons.video_library_outlined, title: t.get('manageContent'), subtitle: t.get('homeMedia'), onTap: () => setState(() { _selectedSection = 4; _contentTabIndex = 0; })),
             _homeActionCard(key: const ValueKey('home-card-style'), icon: Icons.dashboard_customize_outlined, title: t.get('customizeAppearance'), subtitle: t.get('displayPreview'), onTap: _openProductBarLayoutEditor),
             _homeActionCard(key: const ValueKey('home-card-marquee'), icon: Icons.subtitles_outlined, title: t.get('marqueeSettings'), subtitle: t.get('homeMarquee'), onTap: () => setState(() => _selectedSection = 3)),
           ],
@@ -3217,14 +3217,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final sections = [
       _homeSection(t),
       _showContentManagement
-          ? DefaultTabController(
-              length: 3,
-              initialIndex: _contentTabIndex,
-              child: _contentSection(t),
-            )
+          ? _contentSection(t)
           : _displaySection(t),
       _myStoreSection(t),
       _settingsSection(t, locale),
+      DefaultTabController(
+        length: 3,
+        initialIndex: _contentTabIndex,
+        child: _contentSection(t),
+      ),
     ];
     final labels = [t.get('navHome'), t.get('navDisplay'), t.get('navStore'), t.get('navSettings')];
     final icons = [Icons.home_outlined, Icons.tv_outlined, Icons.storefront_outlined, Icons.settings_outlined];
