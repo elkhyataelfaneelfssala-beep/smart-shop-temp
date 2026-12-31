@@ -1,7 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -30,14 +28,18 @@ class StoreDisplayImage extends StatelessWidget {
   );
   @override
   Widget build(BuildContext context) {
-    if (template == StoreDisplayTemplate.blurredBackground) {
-      return Stack(fit: StackFit.expand, children: [
-        ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 22, sigmaY: 22), child: _image(BoxFit.cover)),
-        const ColoredBox(color: Color(0x66000000)),
-        Center(child: _image(BoxFit.contain, key: imageKey)),
-      ]);
-    }
-    return _image(BoxFit.cover, key: imageKey);
+    // Keep the complete product visible. Do not create oversized blurred
+    // letterbox bands: use a restrained neutral background and contain the
+    // original image at its natural aspect ratio.
+    final background = template == StoreDisplayTemplate.blurredBackground
+        ? const Color(0xFF101216)
+        : Colors.black;
+    return ColoredBox(
+      color: background,
+      child: Center(
+        child: _image(BoxFit.contain, key: imageKey),
+      ),
+    );
   }
 }
 
