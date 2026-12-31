@@ -462,13 +462,13 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_dashboard());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.text('متجري'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('إعدادات عرض المحل'),
       300,
       scrollable: find.descendant(
-        of: find.byKey(const PageStorageKey('settings-section')),
+        of: find.byKey(const PageStorageKey('my-store-section')),
         matching: find.byType(Scrollable),
       ).first,
     );
@@ -483,13 +483,13 @@ void main() {
     await tester.pump();
     await tester.pumpWidget(_dashboard());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.text('متجري'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('إعدادات عرض المحل'),
       300,
       scrollable: find.descendant(
-        of: find.byKey(const PageStorageKey('settings-section')),
+        of: find.byKey(const PageStorageKey('my-store-section')),
         matching: find.byType(Scrollable),
       ).first,
     );
@@ -503,11 +503,11 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_dashboard());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.text('متجري'));
     await tester.pumpAndSettle();
 
     final displayScrollable = find.descendant(
-      of: find.byKey(const PageStorageKey('settings-section')),
+      of: find.byKey(const PageStorageKey('my-store-section')),
       matching: find.byType(Scrollable),
     ).first;
     final nameSwitch = find.ancestor(
