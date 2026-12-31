@@ -662,6 +662,8 @@ void main() {
       ).deflate(10);
       final clampBar = find.byKey(const ValueKey('editor-name-bar'));
       final toZero = await tester.startGesture(tester.getCenter(clampBar));
+      await toZero.moveBy(const Offset(-32, -24));
+      await tester.pump();
       await toZero.moveBy(
         Offset(-clampSurface.width * 2, -clampSurface.height * 2),
       );
@@ -684,6 +686,8 @@ void main() {
       ).deflate(10);
       final oppositeBar = find.byKey(const ValueKey('editor-name-bar'));
       final toOne = await tester.startGesture(tester.getCenter(oppositeBar));
+      await toOne.moveBy(const Offset(32, 24));
+      await tester.pump();
       await toOne.moveBy(
         Offset(oppositeSurface.width * 2, oppositeSurface.height * 2),
       );
