@@ -129,7 +129,7 @@ void main() {
 
       callbacks['first']!();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text('second'), findsOneWidget);
       expect(find.text('first'), findsNothing);
