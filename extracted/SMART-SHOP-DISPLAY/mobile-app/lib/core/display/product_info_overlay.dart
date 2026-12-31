@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'normalized_product_info_layout.dart';
 import 'product_info_bar.dart';
 import 'store_display_settings.dart';
 
@@ -273,31 +274,14 @@ class _ProductInfoOverlayLayoutDelegate
       ),
     );
 
-    final desiredCenter = Offset(
-      size.width * x,
-      size.height * y,
+    final position = normalizedProductInfoTopLeft(
+      surfaceSize: size,
+      childSize: childSize,
+      positionX: x,
+      positionY: y,
     );
 
-    final maxLeft = (size.width - childSize.width)
-        .clamp(0.0, size.width)
-        .toDouble();
-
-    final maxTop = (size.height - childSize.height)
-        .clamp(0.0, size.height)
-        .toDouble();
-
-    final left = (desiredCenter.dx - childSize.width / 2)
-        .clamp(0.0, maxLeft)
-        .toDouble();
-
-    final top = (desiredCenter.dy - childSize.height / 2)
-        .clamp(0.0, maxTop)
-        .toDouble();
-
-    positionChild(
-      id,
-      Offset(left, top),
-    );
+    positionChild(id, position);
   }
 
   @override
