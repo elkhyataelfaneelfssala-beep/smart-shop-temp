@@ -304,9 +304,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       return;
     }
 
-    final durationMs = item.mediaType == PlaybackMediaType.video
-        ? item.durationMs
-        : widget.storeSettings.itemDurationSeconds * 1000;
+    final durationMs = item.durationMs ??
+        widget.storeSettings.itemDurationSeconds * 1000;
     if (durationMs != null && durationMs > 0) {
       _itemTimer = Timer(
         Duration(milliseconds: durationMs),
