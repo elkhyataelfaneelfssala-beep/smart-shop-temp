@@ -2794,44 +2794,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
             return Card(
               key: ValueKey('media-asset-${asset.assetId}'),
               child: ListTile(
-                leading: Checkbox(
-                  value: _selectedMediaAssetIds.contains(asset.assetId),
-                  onChanged: visual ? (value) => _toggleMediaSelection(asset.assetId, value == true) : null,
-                ),
-                leading: SizedBox(
-                  width: 64,
-                  height: 64,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: _resolvedMediaPaths[asset.assetId] == null
-                        ? ColoredBox(
-                            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                            child: Icon(
-                              asset.mimeType.startsWith('video/') ? Icons.videocam_outlined : Icons.broken_image_outlined,
-                            ),
-                          )
-                        : asset.mimeType.startsWith('image/')
-                            ? Image.file(
-                                File(_resolvedMediaPaths[asset.assetId]!),
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined),
+                leading: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 64,
+                      height: 64,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: _resolvedMediaPaths[asset.assetId] == null
+                            ? ColoredBox(
+                                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                child: Icon(asset.mimeType.startsWith('video/') ? Icons.videocam_outlined : Icons.broken_image_outlined),
                               )
-                            : Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest),
-                                  const Icon(Icons.play_circle_outline, size: 32),
-                                  PositionedDirectional(
-                                    bottom: 2,
-                                    end: 4,
-                                    child: Text(
-                                      asset.durationMs == null ? '—' : '${(asset.durationMs! / 1000).toStringAsFixed(1)}s',
-                                      style: Theme.of(context).textTheme.labelSmall,
-                                    ),
+                            : asset.mimeType.startsWith('image/')
+                                ? Image.file(
+                                    File(_resolvedMediaPaths[asset.assetId]!),
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined),
+                                  )
+                                : Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest),
+                                      const Icon(Icons.play_circle_outline, size: 32),
+                                      PositionedDirectional(
+                                        bottom: 2,
+                                        end: 4,
+                                        child: Text(
+                                          asset.durationMs == null ? '—' : '${(asset.durationMs! / 1000).toStringAsFixed(1)}s',
+                                          style: Theme.of(context).textTheme.labelSmall,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                  ),
+                      ),
+                    ),
+                    Checkbox(
+                      value: _selectedMediaAssetIds.contains(asset.assetId),
+                      onChanged: visual ? (value) => _toggleMediaSelection(asset.assetId, value == true) : null,
+                    ),
+                  ],
                 ),
                 title: Text(asset.mimeType.startsWith('video/') ? t.get('mediaVideo') : t.get('mediaImage')),
                 subtitle: Text('${(asset.byteSize / (1024 * 1024)).toStringAsFixed(1)} MB'),
