@@ -340,10 +340,10 @@ void main() {
           reason: 'Unexpected dynamic call count for ' + entry.key);
     }
     expect(dynamicCallCount, 15, reason: 'Expected 15 known dynamic translation calls');
-    usedKeys.addAll(dynamicKeys);
     expect(dynamicKeys.length, 69, reason: 'Expected 69 unique expanded dynamic keys');
     expect(usedKeys, isNotEmpty);
     expect(recognizedCalls, greaterThanOrEqualTo(usedKeys.length));
+    usedKeys.addAll(dynamicKeys);
     for (final language in const ['ar', 'fr', 'en']) {
       final translations = AppTranslations(Locale(language));
       final missing = usedKeys.where((key) => !translations.hasTranslation(key)).toList()..sort();
