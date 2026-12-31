@@ -278,7 +278,7 @@ void main() {
       }
       expect(
         anyGet.allMatches(source).length,
-        recognizedCalls,
+        literalMatches.length + switchMatches.length,
         reason:
             'Every .get() call must use a literal key or switch: ${entity.path}',
       );
