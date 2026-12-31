@@ -6,6 +6,10 @@ import '../lib/core/display/store_display_settings.dart';
 
 void main() {
   testWidgets('shared overlay preserves normalized bar positions and scale across preview and playback sizes', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     const settings = StoreDisplaySettings(
       productNameBar: ProductInfoBarSettings(positionX: 0.25, positionY: 0.80, scale: 1.2),
       productPriceBar: ProductInfoBarSettings(positionX: 0.75, positionY: 0.20, scale: 0.9),
