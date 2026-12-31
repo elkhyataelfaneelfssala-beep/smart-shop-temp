@@ -1396,6 +1396,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _contentTabIndex = 0;
   int _itemDurationSeconds = 10;
   String _displayDirection = 'horizontal';
+  String _transitionEffect = 'fade';
   bool _marqueeEnabled = false;
   String _marqueeText = '';
   late final TextEditingController _marqueeController = TextEditingController();
@@ -1427,6 +1428,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   static const String _itemDurationKey = 'smart_shop_display_item_duration_seconds_v1';
   static const String _displayDirectionKey = 'smart_shop_display_direction_v1';
   static const String _marqueeEnabledKey = 'smart_shop_display_marquee_enabled_v1';
+  static const String _transitionEffectKey = 'smart_shop_display_transition_effect_v1';
   static const String _marqueeTextKey = 'smart_shop_display_marquee_text_v1';
 
   Future<void> _loadDisplayControls() async {
@@ -1436,6 +1438,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _itemDurationSeconds = (LegacyDisplayPreferencesMigration.readInt(preferences, _itemDurationKey) ?? 10).clamp(3, 60);
       final direction = LegacyDisplayPreferencesMigration.readString(preferences, _displayDirectionKey);
       _displayDirection = direction == 'vertical' ? 'vertical' : 'horizontal';
+      final effect = LegacyDisplayPreferencesMigration.readString(preferences, _transitionEffectKey);
+      _transitionEffect = ['fade', 'slide', 'scale'].contains(effect) ? effect! : 'fade';
       _marqueeEnabled = LegacyDisplayPreferencesMigration.readBool(preferences, _marqueeEnabledKey, fallback: false);
       _marqueeText = LegacyDisplayPreferencesMigration.readString(preferences, _marqueeTextKey) ?? '';
       _marqueeController.text = _marqueeText;
@@ -1580,6 +1584,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ProductInfoPosition? productInfoPosition,
     int? itemDurationSeconds,
     String? displayDirection,
+    String? transitionEffect,
   }) async {
     final updated = _storeSettings.copyWith(
       storeName: storeName,
@@ -1599,6 +1604,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           displayTemplate == null ? null : true,
       itemDurationSeconds: itemDurationSeconds,
       displayDirection: displayDirection,
+      transitionEffect: transitionEffect,
     );
     try {
       final preferences = await SharedPreferences.getInstance();
@@ -3166,6 +3172,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
               final next = _storeSettings.copyWith(displayDirection: values.first);
               setState(() => _storeSettings = next);
               _saveStoreSettings(displayDirection: values.first);
+            },
+          ),
+        ],
+      )),
+      _sectionCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('تأثير الانتقال', style: Theme.of(context).textTheme.titleMedium),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'fade', label: Text('تلاشي')),
+              ButtonSegment(value: 'slide', label: Text('انزلاق')),
+              ButtonSegment(value: 'scale', label: Text('تكبير')),
+            ],
+            selected: {_storeSettings.transitionEffect},
+            onSelectionChanged: (values) {
+              final next = _storeSettings.copyWith(transitionEffect: values.first);
+              setState(() => _storeSettings = next);
+              _saveStoreSettings(transitionEffect: values.first);
             },
           ),
         ],
