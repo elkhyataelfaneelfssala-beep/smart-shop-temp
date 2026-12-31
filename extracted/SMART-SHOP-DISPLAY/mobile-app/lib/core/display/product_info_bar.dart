@@ -16,7 +16,7 @@ import 'store_display_settings.dart';
 /// This widget receives plain text and renders it itself.
 /// Callers must not pass a pre-styled Text widget.
 ///
-/// Name text stays on one line and uses an ellipsis when necessary.
+/// Name text wraps to at most two lines and uses an ellipsis when needed.
 /// Price text scales down proportionally when space is insufficient;
 /// it is never truncated with an ellipsis.
 class ProductInfoBar extends StatelessWidget {
@@ -185,8 +185,8 @@ class ProductInfoBar extends StatelessWidget {
     final textWidget = Text(
       text,
       textAlign: TextAlign.center,
-      maxLines: 1,
-      softWrap: false,
+      maxLines: isPrice ? 1 : 2,
+      softWrap: !isPrice,
       overflow: isPrice
           ? TextOverflow.visible
           : TextOverflow.ellipsis,
