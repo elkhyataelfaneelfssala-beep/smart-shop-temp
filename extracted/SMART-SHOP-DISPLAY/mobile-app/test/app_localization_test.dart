@@ -32,7 +32,7 @@ Future<void> _scrollUntilVisible(
     await tester.pumpAndSettle();
     await tester.tap(productsCard);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(Tab, 'Produits'));
+    await tester.tap(find.byType(Tab).first);
     await tester.pumpAndSettle();
   }
   final productsSection = find.byKey(
@@ -265,7 +265,7 @@ void main() {
     );
     final anyGet = RegExp(r"\.get\s*\(");
     final switchArmKey = RegExp(r"=>\s*'([^']+)'");
-    final nonTranslationGet = RegExp(r"\b(?:p|_transport)\.get\s*\(");
+    final nonTranslationGet = RegExp(r'(?:\bp|_transport)\s*\.get\s*\(');
     final dynamicSources = <String, RegExp>{
       '_productBadgeKey': RegExp(r"\.get\s*\(\s*_productBadgeKey\s*\("),
       'category.key': RegExp(r"\.get\s*\(\s*category\.key\b"),
