@@ -765,6 +765,7 @@ void main() {
       '0.75',
     );
     expect(preferences.getString('smart_shop_display_products_v1'), savedProducts);
+    expect(LegacyDisplayPreferencesMigration.readBool(preferences, StoreDisplaySettings.storeTypeSelectionCompletedKey, fallback: false), isTrue);
   });
 
   testWidgets('opens dashboard with legacy decimal boolean preferences without exception', (tester) async {

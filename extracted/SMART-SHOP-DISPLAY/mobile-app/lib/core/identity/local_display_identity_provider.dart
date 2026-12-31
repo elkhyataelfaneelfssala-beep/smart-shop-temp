@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../display/legacy_display_preferences_migration.dart';
 import 'display_identity.dart';
 
 class LocalDisplayIdentityProvider implements DisplayIdentityProvider {
@@ -29,8 +30,8 @@ class LocalDisplayIdentityProvider implements DisplayIdentityProvider {
   @override
   Future<DisplayIdentity> loadIdentity() async {
     final preferences = await _loadPreferences();
-    final storedOwnerId = preferences.getString(ownerIdKey);
-    final storedScreenId = preferences.getString(screenIdKey);
+    final storedOwnerId = LegacyDisplayPreferencesMigration.readString(preferences, ownerIdKey);
+    final storedScreenId = LegacyDisplayPreferencesMigration.readString(preferences, screenIdKey);
 
     final ownerId = _isValidOwnerId(storedOwnerId)
         ? storedOwnerId!

@@ -1075,7 +1075,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final preferences = await SharedPreferences.getInstance();
     final rawPlaylists = LegacyDisplayPreferencesMigration.readString(preferences, playlistsStorageKey);
     final rawSelected = LegacyDisplayPreferencesMigration.readString(preferences, selectedPlaylistStorageKey);
-    final rawMedia = preferences.getStringList(selectedMediaStorageKey) ?? const <String>[];
+    final rawMedia = LegacyDisplayPreferencesMigration.readStringList(preferences, selectedMediaStorageKey);
     final playlists = <Map<String, dynamic>>[];
     if (rawPlaylists != null) {
       final decoded = jsonDecode(rawPlaylists);

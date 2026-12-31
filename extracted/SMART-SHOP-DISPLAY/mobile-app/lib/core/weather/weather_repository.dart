@@ -1,4 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import '../display/legacy_display_preferences_migration.dart';
 import 'weather_api_client.dart';
 import 'weather_location_service.dart';
 import 'weather_models.dart';
@@ -14,11 +15,11 @@ class WeatherRepository {
   final WeatherApiClient _api;
   final WeatherLocationService _location;
 
-  bool get isEnabled => preferences.getBool(enabledKey) ?? true;
-  String? get selectedCityId => preferences.getString(cityKey);
+  bool get isEnabled => LegacyDisplayPreferencesMigration.readBool(preferences, enabledKey, fallback: true);
+  String? get selectedCityId => LegacyDisplayPreferencesMigration.readString(preferences, cityKey);
   MoroccanCity get selectedCity => MoroccanCity.byId(selectedCityId) ?? MoroccanCity.cities.first;
   WeatherSnapshot? get cached {
-    final raw = preferences.getString(cacheKey);
+    final raw = LegacyDisplayPreferencesMigration.readString(preferences, cacheKey);
     if (raw == null) return null;
     try { return WeatherSnapshot.decode(raw); } catch (_) { return null; }
   }

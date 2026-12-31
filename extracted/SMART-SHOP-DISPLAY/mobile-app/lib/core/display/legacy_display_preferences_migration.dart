@@ -15,6 +15,7 @@ class LegacyDisplayPreferencesMigration {
     'smart_shop_display_show_gregorian_date_v1',
     'smart_shop_display_show_hijri_date_v1',
     'smart_shop_display_show_store_logo_v1',
+    'smart_shop_display_weather_enabled_v1',
     'smart_shop_display_store_type_selection_completed_v1',
     'smart_shop_display_template_manual_selection_v1',
     'smart_shop_display_product_name_bar_v1_visible',
@@ -68,6 +69,12 @@ class LegacyDisplayPreferencesMigration {
     if (value is String) return value;
     if (value is num || value is bool) return value.toString();
     return null;
+  }
+
+  static List<String> readStringList(SharedPreferences p, String key) {
+    final value = p.get(key);
+    if (value is List) return value.whereType<String>().toList(growable: false);
+    return const <String>[];
   }
 
   static Future<void> migrate(SharedPreferences p) async {
