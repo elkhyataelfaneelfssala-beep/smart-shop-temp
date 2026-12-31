@@ -2615,8 +2615,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final template = _storeSettings.displayTemplate;
     final priceText = firstProduct == null ? '' :
       formatMoroccanPrice(firstProduct.price, Localizations.localeOf(context), unit: firstProduct.unit);
-    final nameBar = _storeSettings.productNameBar;
-    final priceBar = _storeSettings.productPriceBar;
     return _sectionCard(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(t.get('displayPreview'), style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 12),
@@ -2636,12 +2634,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Center(child: Text(t.get('previewActivePlaylistEmpty'), textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600))),
             if (firstProduct != null)
-              ProductInfoOverlay(
+              ProductInfoOverlay.fromText(
                 key: const ValueKey('shared-product-info-overlay'),
                 settings: _storeSettings,
                 inset: 4,
-                nameBar: _previewProductBar(nameBar, firstProduct.name, isPrice: false, compact: true),
-                priceBar: _previewProductBar(priceBar, priceText, isPrice: true, compact: true),
+                nameText: firstProduct.name,
+                priceText: priceText,
               ),
             Positioned(top: 5, left: 5, right: 5, child: _homeTopBarPreview(t)),
             PositionedDirectional(bottom: 5, start: 5, child: const Icon(Icons.open_in_full, color: Colors.white70, size: 17)),
