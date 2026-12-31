@@ -475,8 +475,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField).first, 'متجر النور');
-    await tester.tap(find.text('حفظ اسم المحل'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString(StoreDisplaySettings.storeNameKey), 'متجر النور');
     expect(find.text('متجر النور'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
