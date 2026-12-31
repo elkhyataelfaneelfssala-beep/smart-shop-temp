@@ -81,17 +81,17 @@ void main() {
     testWidgets('wraps from the last item back to the first', (tester) async {
       await tester.pumpWidget(
         _screen([
-          _item('first', durationMs: 100),
-          _item('last', durationMs: 100),
+          _item('first', durationMs: 1000),
+          _item('last', durationMs: 1000),
         ]),
       );
 
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 1000));
       await tester.pump();
       await tester.pumpAndSettle();
       expect(find.text('last'), findsOneWidget);
 
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 1000));
       await tester.pump();
       await tester.pumpAndSettle();
       expect(find.text('first'), findsOneWidget);
