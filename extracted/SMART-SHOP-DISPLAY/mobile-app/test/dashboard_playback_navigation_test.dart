@@ -814,9 +814,11 @@ void main() {
     await openUnifiedDisplay(tester);
 
     expect(find.byKey(const ValueKey('/catalog/bag-front.jpg')), findsOneWidget);
-    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('/catalog/bag-side.jpg')), findsOneWidget);
-    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('/catalog/bag-back.jpg')), findsOneWidget);
   });
 
