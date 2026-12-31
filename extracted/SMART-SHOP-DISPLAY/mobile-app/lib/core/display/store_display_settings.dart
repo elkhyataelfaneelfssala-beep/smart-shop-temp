@@ -176,6 +176,8 @@ class StoreDisplaySettings {
     this.productInfoPosition = ProductInfoPosition.togetherBottom,
     this.productNameBar = const ProductInfoBarSettings(background: ProductInfoBackground.translucent, positionX: 0.5, positionY: 0.88),
     this.productPriceBar = const ProductInfoBarSettings(background: ProductInfoBackground.red, positionX: 0.12, positionY: 0.24),
+    this.itemDurationSeconds = 10,
+    this.displayDirection = 'horizontal',
   });
 
   static const storeNameKey = 'smart_shop_display_store_name_v1';
@@ -199,6 +201,8 @@ class StoreDisplaySettings {
       'smart_shop_display_product_info_position_v1';
   static const productNameBarPrefix = 'smart_shop_display_product_name_bar_v1';
   static const productPriceBarPrefix = 'smart_shop_display_product_price_bar_v1';
+  static const itemDurationKey = 'smart_shop_display_item_duration_seconds_v1';
+  static const displayDirectionKey = 'smart_shop_display_direction_v1';
 
   final String storeName;
   final bool showStoreName;
@@ -217,6 +221,8 @@ class StoreDisplaySettings {
   final ProductInfoPosition productInfoPosition;
   final ProductInfoBarSettings productNameBar;
   final ProductInfoBarSettings productPriceBar;
+  final int itemDurationSeconds;
+  final String displayDirection;
 
   StoreDisplaySettings copyWith({
     String? storeName,
@@ -238,6 +244,8 @@ class StoreDisplaySettings {
     ProductInfoPosition? productInfoPosition,
     ProductInfoBarSettings? productNameBar,
     ProductInfoBarSettings? productPriceBar,
+    int? itemDurationSeconds,
+    String? displayDirection,
   }) =>
       StoreDisplaySettings(
         storeName: storeName ?? this.storeName,
@@ -259,6 +267,8 @@ class StoreDisplaySettings {
         productInfoPosition: productInfoPosition ?? this.productInfoPosition,
         productNameBar: productNameBar ?? this.productNameBar,
         productPriceBar: productPriceBar ?? this.productPriceBar,
+        itemDurationSeconds: itemDurationSeconds ?? this.itemDurationSeconds,
+        displayDirection: displayDirection ?? this.displayDirection,
       );
 
   static Future<StoreDisplaySettings> load(
@@ -288,6 +298,8 @@ class StoreDisplaySettings {
       ),
       productNameBar: ProductInfoBarSettings.load(preferences, productNameBarPrefix, defaultBackground: ProductInfoBackground.translucent, defaultX: 0.5, defaultY: 0.88),
       productPriceBar: ProductInfoBarSettings.load(preferences, productPriceBarPrefix, defaultBackground: ProductInfoBackground.red, defaultX: 0.12, defaultY: 0.24),
+      itemDurationSeconds: (LegacyDisplayPreferencesMigration.readInt(preferences, itemDurationKey) ?? 10).clamp(3, 60),
+      displayDirection: LegacyDisplayPreferencesMigration.readString(preferences, displayDirectionKey) == 'vertical' ? 'vertical' : 'horizontal',
     );
   }
 
@@ -355,6 +367,8 @@ class StoreDisplaySettings {
     );
     final productNameBarSaved = await productNameBar.save(preferences, productNameBarPrefix);
     final productPriceBarSaved = await productPriceBar.save(preferences, productPriceBarPrefix);
+    final itemDurationSaved = await preferences.setInt(itemDurationKey, itemDurationSeconds.clamp(3, 60));
+    final directionSaved = await preferences.setString(displayDirectionKey, displayDirection == 'vertical' ? 'vertical' : 'horizontal');
     return nameSaved &&
         nameVisibilitySaved &&
         clockVisibilitySaved &&
@@ -372,7 +386,7 @@ class StoreDisplaySettings {
         productInfoBackgroundSaved &&
         productInfoPositionSaved &&
         productNameBarSaved &&
-        productPriceBarSaved;
+        productPriceBarSaved && itemDurationSaved && directionSaved;
   }
 
   /// Returns the approved automatic display template for a canonical store type.
