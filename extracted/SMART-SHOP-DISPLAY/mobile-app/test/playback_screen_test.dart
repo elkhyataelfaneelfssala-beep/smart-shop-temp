@@ -72,6 +72,7 @@ void main() {
       expect(find.text('first'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(find.text('second'), findsOneWidget);
       expect(find.text('first'), findsNothing);
@@ -87,10 +88,12 @@ void main() {
 
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('last'), findsOneWidget);
 
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('first'), findsOneWidget);
     });
 
@@ -109,6 +112,7 @@ void main() {
 
       callbacks['untimed']!();
       await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(find.text('next'), findsOneWidget);
     });
