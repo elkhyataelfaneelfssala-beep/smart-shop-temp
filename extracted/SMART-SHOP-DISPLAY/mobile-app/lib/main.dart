@@ -15,6 +15,7 @@ import 'package:video_player/video_player.dart';
 import 'core/display/active_playlist_playback_loader.dart';
 import 'core/display/playback_plan.dart';
 import 'core/display/playback_screen.dart';
+import 'core/display/product_info_overlay.dart';
 import 'core/display/store_display_settings.dart';
 import 'core/display/legacy_display_preferences_migration.dart';
 import 'core/display/store_logo_storage.dart';
@@ -2615,16 +2616,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Center(child: Text(t.get('previewAddFirstProduct'), textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600))),
             if (firstProduct != null)
-              LayoutBuilder(builder: (context, constraints) => Stack(fit: StackFit.expand, children: [
-                if (nameBar.visible)
-                  Align(alignment: Alignment(nameBar.positionX * 2 - 1, nameBar.positionY * 2 - 1),
-                    child: ConstrainedBox(constraints: BoxConstraints(maxWidth: constraints.maxWidth - 8),
-                      child: _previewProductBar(nameBar, firstProduct.name, isPrice: false, compact: true))),
-                if (priceBar.visible)
-                  Align(alignment: Alignment(priceBar.positionX * 2 - 1, priceBar.positionY * 2 - 1),
-                    child: ConstrainedBox(constraints: BoxConstraints(maxWidth: constraints.maxWidth - 8),
-                      child: _previewProductBar(priceBar, priceText, isPrice: true, compact: true))),
-              ])),
+              ProductInfoOverlay(
+                key: const ValueKey('shared-product-info-overlay'),
+                settings: _storeSettings,
+                inset: 4,
+                nameBar: _previewProductBar(nameBar, firstProduct.name, isPrice: false, compact: true),
+                priceBar: _previewProductBar(priceBar, priceText, isPrice: true, compact: true),
+              ),
             Positioned(top: 5, left: 5, right: 5, child: _homeTopBarPreview(t)),
             PositionedDirectional(bottom: 5, start: 5, child: const Icon(Icons.open_in_full, color: Colors.white70, size: 17)),
           ]),
