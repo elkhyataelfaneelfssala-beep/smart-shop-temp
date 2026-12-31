@@ -16,6 +16,7 @@ import 'core/display/active_playlist_playback_loader.dart';
 import 'core/display/playback_plan.dart';
 import 'core/display/playback_screen.dart';
 import 'core/display/store_display_settings.dart';
+import 'core/display/legacy_display_preferences_migration.dart';
 import 'core/display/store_logo_storage.dart';
 import 'core/prayer/moroccan_prayer_times.dart';
 import 'core/identity/display_identity.dart';
@@ -739,11 +740,16 @@ class _SmartShopDisplayAppState extends State<SmartShopDisplayApp> {
   Future<void> _restoreStoreTypeSelection() async {
     try {
       final preferences = await SharedPreferences.getInstance();
-      final selected = preferences.getString(StoreDisplaySettings.storeTypeKey);
-      final completed = preferences.getBool(
-            StoreDisplaySettings.storeTypeSelectionCompletedKey,
-          ) ??
-          (selected != null && selected != 'other');
+      await LegacyDisplayPreferencesMigration.migrate(preferences);
+      final selected = LegacyDisplayPreferencesMigration.readString(
+        preferences,
+        StoreDisplaySettings.storeTypeKey,
+      );
+      final completed = LegacyDisplayPreferencesMigration.readBool(
+        preferences,
+        StoreDisplaySettings.storeTypeSelectionCompletedKey,
+        fallback: selected != null && selected != 'other',
+      );
       if (!mounted) return;
       setState(() {
         _needsStoreTypeSelection = !completed;
@@ -789,7 +795,7 @@ class _SmartShopDisplayAppState extends State<SmartShopDisplayApp> {
   Future<void> _restoreLocale() async {
     try {
       final preferences = await SharedPreferences.getInstance();
-      final saved = preferences.getString(localeStorageKey);
+      final saved = LegacyDisplayPreferencesMigration.readString(preferences, localeStorageKey);
       if (!mounted || saved == null) return;
       if (!const {'ar', 'fr', 'en'}.contains(saved)) {
         await preferences.remove(localeStorageKey);
@@ -1067,8 +1073,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _loadDailyCollections() async {
     final preferences = await SharedPreferences.getInstance();
-    final rawPlaylists = preferences.getString(playlistsStorageKey);
-    final rawSelected = preferences.getString(selectedPlaylistStorageKey);
+    final rawPlaylists = LegacyDisplayPreferencesMigration.readString(preferences, playlistsStorageKey);
+    final rawSelected = LegacyDisplayPreferencesMigration.readString(preferences, selectedPlaylistStorageKey);
     final rawMedia = preferences.getStringList(selectedMediaStorageKey) ?? const <String>[];
     final playlists = <Map<String, dynamic>>[];
     if (rawPlaylists != null) {
@@ -1709,7 +1715,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _loadSavedProducts() async {
     try {
       final preferences = await SharedPreferences.getInstance();
-      final saved = preferences.getString(productsStorageKey);
+      final saved = LegacyDisplayPreferencesMigration.readString(preferences, productsStorageKey);
       if (saved == null) return;
       final decoded = jsonDecode(saved);
       if (decoded is! List) throw const FormatException('Invalid products');
