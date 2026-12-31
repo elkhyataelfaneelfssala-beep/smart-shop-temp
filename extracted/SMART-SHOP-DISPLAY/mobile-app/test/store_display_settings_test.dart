@@ -7,6 +7,7 @@ import '../lib/core/display/active_playlist_playback_loader.dart';
 import '../lib/core/display/playback_plan.dart';
 import '../lib/core/display/playback_screen.dart';
 import '../lib/core/display/store_display_settings.dart';
+import '../lib/core/display/legacy_display_preferences_migration.dart';
 import '../lib/core/localization/app_translations.dart';
 import '../lib/main.dart';
 
@@ -739,6 +740,46 @@ void main() {
       '[{"name":"منتج محفوظ","price":70,"currency":"MAD","imagePaths":["old.jpg"]}]');
   });
 
+
+
+  test('migrates decimal legacy booleans without deleting saved display data', () async {
+    const savedProducts = '[{"name":"منتج محفوظ","price":73,"currency":"MAD","imagePaths":[]} ]';
+    SharedPreferences.setMockInitialValues({
+      StoreDisplaySettings.storeTypeKey: 'other',
+      StoreDisplaySettings.storeTypeSelectionCompletedKey: 0.75,
+      StoreDisplaySettings.showClockKey: 0.0,
+      StoreDisplaySettings.showPrayerTimesKey: 1.0,
+      '${StoreDisplaySettings.productNameBarPrefix}_visible': 0.65,
+      'smart_shop_display_products_v1': savedProducts,
+    });
+    final preferences = await SharedPreferences.getInstance();
+    final restored = await StoreDisplaySettings.load(preferences);
+
+    expect(restored.showClock, isFalse);
+    expect(restored.showPrayerTimes, isTrue);
+    expect(restored.productNameBar.visible, isTrue);
+    expect(preferences.getBool(StoreDisplaySettings.storeTypeSelectionCompletedKey), isTrue);
+    expect(preferences.getInt(LegacyDisplayPreferencesMigration.versionKey), 1);
+    expect(
+      preferences.getString('${LegacyDisplayPreferencesMigration.backupPrefix}${StoreDisplaySettings.storeTypeSelectionCompletedKey}'),
+      '0.75',
+    );
+    expect(preferences.getString('smart_shop_display_products_v1'), savedProducts);
+  });
+
+  testWidgets('opens dashboard with legacy decimal boolean preferences without exception', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      StoreDisplaySettings.storeTypeKey: 'other',
+      StoreDisplaySettings.storeTypeSelectionCompletedKey: 0.75,
+      StoreDisplaySettings.showClockKey: 1.0,
+      'smart_shop_display_products_v1': '[{"name":"منتج قديم","price":73,"currency":"MAD","imagePaths":[]} ]',
+    });
+    await tester.pumpWidget(const SmartShopDisplayApp());
+    await tester.pumpAndSettle();
+    expect(find.byType(DashboardScreen), findsOneWidget);
+    expect(find.text('منتج قديم'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   test('persists every top bar style and independent visibility preference', () async {
     final preferences = await SharedPreferences.getInstance();
