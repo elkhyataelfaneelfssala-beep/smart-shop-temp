@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -40,6 +41,45 @@ void main() {
     expect(path, startsWith('${temporaryDirectory.path}${Platform.pathSeparator}store_logo'));
     expect(await saved.readAsBytes(), bytes);
     expect(path, endsWith('.png'));
+  });
+
+  test('saved and re-read logo preserves dimensions and pixel colors', () async {
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    final paint = ui.Paint();
+    paint.color = const ui.Color(0xFF204080);
+    canvas.drawRect(const ui.Rect.fromLTWH(0, 0, 1, 1), paint);
+    paint.color = const ui.Color(0xFFE05030);
+    canvas.drawRect(const ui.Rect.fromLTWH(1, 0, 1, 1), paint);
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(2, 1);
+    final encoded = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    picture.dispose();
+    final source = encoded!.buffer.asUint8List(
+      encoded.offsetInBytes,
+      encoded.lengthInBytes,
+    );
+
+    final path = await storage.saveCroppedLogo(source);
+    final reread = await storage.readLogo(path);
+    final codec = await ui.instantiateImageCodec(reread);
+    final frame = await codec.getNextFrame();
+    final pixels = (await frame.image.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    ))!;
+    expect(frame.image.width, 2);
+    expect(frame.image.height, 1);
+    expect(pixels.getUint8(0), 0x20);
+    expect(pixels.getUint8(1), 0x40);
+    expect(pixels.getUint8(2), 0x80);
+    expect(pixels.getUint8(3), 0xFF);
+    expect(pixels.getUint8(4), 0xE0);
+    expect(pixels.getUint8(5), 0x50);
+    expect(pixels.getUint8(6), 0x30);
+    expect(pixels.getUint8(7), 0xFF);
+    frame.image.dispose();
+    codec.dispose();
   });
 
   test('deletes only a logo stored in its private directory', () async {
