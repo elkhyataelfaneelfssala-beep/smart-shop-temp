@@ -72,6 +72,8 @@ class PlaybackScreen extends StatefulWidget {
     this.prayerCity,
     this.now = DateTime.now,
     this.catalogItems = const <CatalogDisplayItem>[],
+    this.marqueeEnabled = false,
+    this.marqueeText = '',
   });
 
   final Iterable<PlaybackPlanItem> items;
@@ -88,6 +90,8 @@ class PlaybackScreen extends StatefulWidget {
   final MoroccanCity? prayerCity;
   final DateTime Function() now;
   final List<CatalogDisplayItem> catalogItems;
+  final bool marqueeEnabled;
+  final String marqueeText;
 
   @override
   State<PlaybackScreen> createState() => _PlaybackScreenState();
@@ -122,7 +126,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           position: index,
           mediaType: PlaybackMediaType.image,
           filePath: widget.catalogItems[index].imagePath ?? '',
-          durationMs: 4000,
+          durationMs: widget.storeSettings.itemDurationSeconds * 1000,
         ),
     ];
     _playbackController = PlaybackController([
@@ -656,6 +660,31 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           children: [
             content,
             _storeOverlay(),
+            if (widget.marqueeEnabled && widget.marqueeText.trim().isNotEmpty)
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 12,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.68),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      child: Text(
+                        widget.marqueeText,
+                        key: const ValueKey('playback-marquee'),
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             if (_showExitButton)
               Positioned(
                 top: 0,
@@ -715,8 +744,27 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
 
     final catalogProduct = _catalogItemsByAssetId[item.assetId];
     if (catalogProduct != null) {
+      final content = SizedBox.expand(child: _catalogProductContent(catalogProduct));
       return _scaffoldWithExitControls(
-        SizedBox.expand(child: _catalogProductContent(catalogProduct)),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 450),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) {
+            final effect = widget.storeSettings.transitionEffect;
+            if (effect == 'slide') {
+              return SlideTransition(
+                position: Tween<Offset>(begin: const Offset(0.08, 0), end: Offset.zero).animate(animation),
+                child: FadeTransition(opacity: animation, child: child),
+              );
+            }
+            if (effect == 'scale') {
+              return ScaleTransition(scale: Tween<double>(begin: 0.96, end: 1).animate(animation), child: FadeTransition(opacity: animation, child: child));
+            }
+            return FadeTransition(opacity: animation, child: child);
+          },
+          child: KeyedSubtree(key: ValueKey(item.assetId), child: content),
+        ),
       );
     }
 
