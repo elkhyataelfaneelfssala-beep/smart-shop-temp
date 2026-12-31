@@ -676,8 +676,25 @@ class AppTranslations {
     final language = _values[locale.languageCode] == null
         ? 'ar'
         : locale.languageCode;
-    return _values[language]![key] ?? _values['ar']![key] ?? key;
+    final translated = _values[language]![key] ?? _values['ar']![key];
+    if (translated != null) return translated;
+    // Never leak an internal localization identifier into a visible widget.
+    return switch (language) {
+      'fr' => 'Traduction indisponible',
+      'en' => 'Translation unavailable',
+      _ => 'ترجمة غير متاحة',
+    };
   }
+
+  /// Translation identifiers used by the dashboard-wide localization audit.
+  static Set<String> get knownKeys => {
+    for (final values in _values.values) ...values.keys,
+  };
+
+  /// True only when the requested key has a real translation in this locale.
+  bool hasTranslation(String key) =>
+      _values[locale.languageCode]?[key] != null ||
+      _values['ar']?[key] != null;
 
   static AppTranslations of(BuildContext context) =>
       AppTranslations(Localizations.localeOf(context));
