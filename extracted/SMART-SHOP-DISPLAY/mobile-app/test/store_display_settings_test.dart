@@ -322,11 +322,11 @@ void main() {
 
       await tester.pumpWidget(_dashboard());
       await tester.pumpAndSettle();
-      await tester.tap(find.text('الإعدادات'));
+      await tester.tap(find.text('متجري'));
       await tester.pumpAndSettle();
 
       final settingsScroll = find.descendant(
-        of: find.byKey(const PageStorageKey('settings-section')),
+        of: find.byKey(const PageStorageKey('my-store-section')),
         matching: find.byType(Scrollable),
       ).first;
       await tester.scrollUntilVisible(
