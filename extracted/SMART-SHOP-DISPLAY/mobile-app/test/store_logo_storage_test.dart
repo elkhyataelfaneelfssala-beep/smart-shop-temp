@@ -6,6 +6,39 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/core/display/store_logo_storage.dart';
 
+Future<Uint8List> _createValidPng() async {
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(recorder);
+  final paint = ui.Paint();
+
+  paint.color = const ui.Color(0xFF204080);
+  canvas.drawRect(const ui.Rect.fromLTWH(0, 0, 1, 1), paint);
+
+  paint.color = const ui.Color(0xFFE05030);
+  canvas.drawRect(const ui.Rect.fromLTWH(1, 0, 1, 1), paint);
+
+  final picture = recorder.endRecording();
+  try {
+    final image = await picture.toImage(2, 1);
+    try {
+      final encoded = await image.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
+      if (encoded == null || encoded.lengthInBytes == 0) {
+        throw StateError('Failed to generate a valid PNG fixture');
+      }
+      return encoded.buffer.asUint8List(
+        encoded.offsetInBytes,
+        encoded.lengthInBytes,
+      );
+    } finally {
+      image.dispose();
+    }
+  } finally {
+    picture.dispose();
+  }
+}
+
 void main() {
   late Directory temporaryDirectory;
   late StoreLogoStorage storage;
@@ -24,23 +57,34 @@ void main() {
   });
 
   test('saves cropped bytes in private documents subdirectory', () async {
-    final bytes = Uint8List.fromList([
-      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-      0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
-      0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-      0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
-      0x89, 0x00, 0x00, 0x00, 0x0b, 0x49, 0x44, 0x41,
-      0x54, 0x78, 0x9c, 0x63, 0x60, 0x00, 0x02, 0x00,
-      0x00, 0x05, 0x00, 0x01, 0xa5, 0xf6, 0x45, 0x40,
-      0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44,
-      0xae, 0x42, 0x60, 0x82,
-    ]);
+    final bytes = await _createValidPng();
     final path = await storage.saveCroppedLogo(bytes);
     final saved = File(path);
+    final privateDirectory = Directory(
+      '${temporaryDirectory.path}${Platform.pathSeparator}store_logo',
+    );
 
-    expect(path, startsWith('${temporaryDirectory.path}${Platform.pathSeparator}store_logo'));
-    expect(await saved.readAsBytes(), bytes);
+    expect(
+      saved.parent.absolute.path,
+      privateDirectory.absolute.path,
+    );
     expect(path, endsWith('.png'));
+    expect(await saved.exists(), isTrue);
+
+    final codec = await ui.instantiateImageCodec(
+      await saved.readAsBytes(),
+    );
+    try {
+      final frame = await codec.getNextFrame();
+      try {
+        expect(frame.image.width, 2);
+        expect(frame.image.height, 1);
+      } finally {
+        frame.image.dispose();
+      }
+    } finally {
+      codec.dispose();
+    }
   });
 
   test('saved and re-read logo preserves dimensions and pixel colors', () async {
@@ -83,25 +127,33 @@ void main() {
   });
 
   test('deletes only a logo stored in its private directory', () async {
-    final path = await storage.saveCroppedLogo(Uint8List.fromList([
-      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-      0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
-      0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-      0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
-      0x89, 0x00, 0x00, 0x00, 0x0b, 0x49, 0x44, 0x41,
-      0x54, 0x78, 0x9c, 0x63, 0x60, 0x00, 0x02, 0x00,
-      0x00, 0x05, 0x00, 0x01, 0xa5, 0xf6, 0x45, 0x40,
-      0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44,
-      0xae, 0x42, 0x60, 0x82,
-    ]));
+    final path = await storage.saveCroppedLogo(
+      await _createValidPng(),
+    );
+    final saved = File(path);
+
+    expect(await saved.exists(), isTrue);
+    expect(
+      saved.parent.absolute.path,
+      Directory(
+        '${temporaryDirectory.path}${Platform.pathSeparator}store_logo',
+      ).absolute.path,
+    );
+
     await storage.deleteLogo(path);
-    expect(await File(path).exists(), isFalse);
+    expect(await saved.exists(), isFalse);
   });
 
   test('does not delete a file outside the logo directory', () async {
-    final outside = File('${temporaryDirectory.path}${Platform.pathSeparator}keep.png');
+    final outside = File(
+      '${temporaryDirectory.path}${Platform.pathSeparator}keep.png',
+    );
     await outside.writeAsBytes([1]);
-    await expectLater(storage.deleteLogo(outside.path), throwsFormatException);
+
+    await expectLater(
+      storage.deleteLogo(outside.path),
+      throwsFormatException,
+    );
     expect(await outside.exists(), isTrue);
   });
 
