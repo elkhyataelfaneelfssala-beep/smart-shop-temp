@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -18,30 +19,70 @@ class StoreDisplayImage extends StatelessWidget {
   final String imagePath;
   final StoreDisplayTemplate template;
   final Key? imageKey;
+
   Widget _image(BoxFit fit, {Key? key}) => Image.file(
-    File(imagePath), key: key, fit: fit, width: double.infinity, height: double.infinity,
+    File(imagePath),
+    key: key,
+    fit: fit,
+    width: double.infinity,
+    height: double.infinity,
     gaplessPlayback: true,
     errorBuilder: (_, __, ___) => const ColoredBox(
       color: Color(0xFF20242B),
-      child: Center(child: Icon(Icons.broken_image_outlined, color: Colors.white70, size: 72)),
+      child: Center(
+        child: Icon(
+          Icons.broken_image_outlined,
+          color: Colors.white70,
+          size: 72,
+        ),
+      ),
     ),
   );
+
   @override
   Widget build(BuildContext context) {
-    // Keep the complete product visible. Do not create oversized blurred
-    // letterbox bands: use a restrained neutral background and contain the
-    // original image at its natural aspect ratio.
-    final background = template == StoreDisplayTemplate.blurredBackground
-        ? const Color(0xFF101216)
-        : Colors.black;
-    return ColoredBox(
-      color: background,
-      child: Center(
-        child: _image(BoxFit.contain, key: imageKey),
-      ),
-    );
+    switch (template) {
+      case StoreDisplayTemplate.fullScreen:
+        return ColoredBox(
+          color: Colors.black,
+          child: _image(BoxFit.cover, key: imageKey),
+        );
+
+      case StoreDisplayTemplate.blurredBackground:
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(
+                  sigmaX: 22,
+                  sigmaY: 22,
+                ),
+                child: _image(BoxFit.cover),
+              ),
+            ),
+            const Positioned.fill(
+              child: ColoredBox(
+                color: Color(0x55000000),
+              ),
+            ),
+            Center(
+              child: _image(BoxFit.contain, key: imageKey),
+            ),
+          ],
+        );
+
+      case StoreDisplayTemplate.infoBar:
+        return ColoredBox(
+          color: Colors.black,
+          child: Center(
+            child: _image(BoxFit.contain, key: imageKey),
+          ),
+        );
+    }
   }
 }
+
 
 
 /// A product slide included in the unified store display sequence.
