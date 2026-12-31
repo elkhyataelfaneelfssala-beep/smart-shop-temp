@@ -2962,29 +2962,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
     padding: const EdgeInsets.all(16),
     children: [
       _sectionCard(Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(_storeSettings.storeName.trim().isEmpty ? t.get('storeDisplaySettings') : _storeSettings.storeName,
-            style: Theme.of(context).textTheme.titleLarge),
+          Text(t.get('storeDisplaySettings'), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 12),
-          Row(children: [
-            _logoPreview(size: 64),
-            const SizedBox(width: 12),
-            Expanded(child: Text(
-              StoreTypeCatalog.all.any((item) => item.value == _storeSettings.storeType)
-                  ? t.get(StoreTypeCatalog.all.firstWhere((item) => item.value == _storeSettings.storeType).translationKey)
-                  : t.get('storeTypeSelectionTitle'),
-            )),
-          ]),
+          Center(child: _logoPreview(size: 112)),
+          OutlinedButton.icon(onPressed: _pickStoreLogo, icon: const Icon(Icons.photo_library_outlined), label: Text(t.get('chooseStoreLogo'))),
+          if (_storeSettings.storeLogoPath != null)
+            TextButton.icon(onPressed: _removeStoreLogo, icon: const Icon(Icons.delete_outline), label: Text(t.get('removeStoreLogo'))),
+          TextField(
+            controller: _storeNameController,
+            decoration: InputDecoration(labelText: t.get('storeName'), hintText: t.get('storeNameHint')),
+            textInputAction: TextInputAction.done,
+            onChanged: (value) => _saveStoreSettings(storeName: value.trim()),
+          ),
           const SizedBox(height: 12),
-          Text('${products.length} · ${_activePlaylistItems.length}'),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton.icon(
-              onPressed: () => setState(() => _selectedSection = 3),
-              icon: const Icon(Icons.settings_outlined),
-              label: Text(t.get('navSettings')),
-            ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(t.get('storeType')),
+            subtitle: Text(StoreTypeCatalog.all.where((item) => item.value == _storeSettings.storeType).map((item) => t.get(item.translationKey)).firstOrNull ?? t.get('storeTypeSelectionTitle')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _openStoreTypeSelection,
+          ),
+          DropdownButtonFormField<MoroccanCity>(
+            value: _weatherRepository?.selectedCity ?? MoroccanCity.cities.first,
+            decoration: InputDecoration(labelText: t.get('weatherCity')),
+            items: MoroccanCity.cities.map((city) => DropdownMenuItem(value: city, child: Text(t.get(city.nameKey)))).toList(),
+            onChanged: (city) { if (city != null) _refreshWeather(city); },
           ),
         ],
       )),
@@ -2995,121 +2999,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     key: const PageStorageKey('settings-section'),
     padding: const EdgeInsets.all(16),
     children: [
-      _sectionCard(Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(t.get('language'), style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, children: [
-            _languageChoice(const Locale('ar'), 'العربية', locale),
-            _languageChoice(const Locale('fr'), 'Français', locale),
-            _languageChoice(const Locale('en'), 'English', locale),
-          ]),
-        ],
-      )),
-      _sectionCard(Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(t.get('storeDisplaySettings'), style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
-Builder(
-            builder: (context) {
-              final selected = StoreTypeCatalog.all.where(
-                (type) => type.value == _storeSettings.storeType,
-              );
-              final selectedType = selected.isEmpty ? null : selected.first;
-              return Card(
-                key: const ValueKey('store-type-settings-entry'),
-                margin: EdgeInsets.zero,
-                child: ListTile(
-                  title: Text(t.get('storeType')),
-                  subtitle: Text(
-                    selectedType == null
-                        ? t.get('storeTypeSelectionTitle')
-                        : t.get(selectedType.translationKey),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _openStoreTypeSelection,
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _storeNameController,
-            decoration: InputDecoration(labelText: t.get('storeName'), hintText: t.get('storeNameHint')),
-            textInputAction: TextInputAction.done,
-            onSubmitted: (value) => _saveStoreSettings(storeName: value.trim()),
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: FilledButton(
-              onPressed: () => _saveStoreSettings(storeName: _storeNameController.text.trim()),
-              child: Text(t.get('saveStoreName')),
-            ),
-          ),
-        ],
-      )),
-      _sectionCard(Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(t.get('storeLogo'), style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
-          Row(children: [
-            if (_storeSettings.storeLogoPath != null && _storeSettings.storeLogoPath!.isNotEmpty) _logoPreview(size: 84),
-            const SizedBox(width: 12),
-            Expanded(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _pickStoreLogo,
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: Text(t.get('chooseStoreLogo')),
-                ),
-                if (_storeSettings.storeLogoPath != null)
-                  TextButton.icon(
-                    onPressed: _removeStoreLogo,
-                    icon: const Icon(Icons.delete_outline),
-                    label: Text(t.get('removeStoreLogo')),
-                  ),
-              ],
-            )),
-          ]),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(t.get('showStoreLogo')),
-            value: _storeSettings.showStoreLogo,
-            onChanged: (value) => _saveStoreSettings(showStoreLogo: value),
-          ),
-        ],
-      )),
-      _sectionCard(Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(t.get('displayTemplate'), style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<StoreDisplayTemplate>(
-            key: const ValueKey('display-template-selector'),
-            value: _storeSettings.displayTemplate,
-            decoration: InputDecoration(labelText: t.get('displayTemplate')),
-            items: StoreDisplayTemplate.values.map((template) => DropdownMenuItem(
-              value: template,
-              child: Text(t.get(switch (template) {
-                StoreDisplayTemplate.fullScreen => 'templateFullScreen',
-                StoreDisplayTemplate.blurredBackground => 'templateBlurredBackground',
-                StoreDisplayTemplate.infoBar => 'templateInfoBar',
-              })),
-            )).toList(),
-            onChanged: (value) {
-              if (value != null) _saveStoreSettings(displayTemplate: value);
-            },
-          ),
-        ],
-      )),
       _sectionCard(Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -3160,28 +3049,6 @@ Builder(
             value: _storeSettings.showPrayerTimes,
             onChanged: (value) => _saveStoreSettings(showPrayerTimes: value),
           ),
-        ],
-      )),
-      _sectionCard(Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(t.get('weatherCity'), style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<MoroccanCity>(
-            value: _weatherRepository?.selectedCity ?? MoroccanCity.cities.first,
-            decoration: InputDecoration(labelText: t.get('weatherSelect')),
-            items: MoroccanCity.cities.map((city) => DropdownMenuItem(
-              value: city, child: Text(t.get(city.nameKey)),
-            )).toList(),
-            onChanged: (city) { if (city != null) _refreshWeather(city); },
-          ),
-          Builder(builder: (context) {
-            final city = _weatherRepository?.selectedCity ?? MoroccanCity.cities.first;
-            final next = MoroccanPrayerTimes.nextPrayer(city, _now);
-            final name = switch (next.prayer) { MoroccanPrayer.fajr => 'prayerFajr', MoroccanPrayer.sunrise => 'prayerSunrise', MoroccanPrayer.dhuhr => 'prayerDhuhr', MoroccanPrayer.asr => 'prayerAsr', MoroccanPrayer.maghrib => 'prayerMaghrib', MoroccanPrayer.isha => 'prayerIsha' };
-            return Padding(padding: const EdgeInsets.only(top: 12), child: Text('${t.get(city.nameKey)} · ${t.get(name)} · ${next.formattedTime}'));
-          }),
-
         ],
       )),
     ],
