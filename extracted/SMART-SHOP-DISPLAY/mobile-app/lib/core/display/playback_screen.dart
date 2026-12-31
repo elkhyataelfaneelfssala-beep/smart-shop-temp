@@ -519,7 +519,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           borderRadius: BorderRadius.circular(13),
         ),
     };
-    final darkText = style == StoreTopBarStyle.metallicSilver;
+    final darkText = style == StoreTopBarStyle.metallicSilver || style == StoreTopBarStyle.metallicGold;
     final foreground = darkText ? Colors.black : Colors.white;
     final muted = darkText ? const Color(0xFF292929) : Colors.white70;
     final identityBackground = switch (style) {
@@ -573,11 +573,16 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
               ),
             if (showName)
               Flexible(
-                child: Text(settings.storeName.trim(),
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(color: identityForeground, fontSize: 12,
-                    height: 1.0, fontWeight: FontWeight.w800)),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(settings.storeName.trim(),
+                    maxLines: 1,
+                    softWrap: false,
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(color: identityForeground, fontSize: 12,
+                      height: 1.0, fontWeight: FontWeight.w800)),
+                ),
               ),
           ],
         ),
@@ -593,7 +598,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         child: IgnorePointer(
           child: Container(
             key: const ValueKey('playback-top-bar'),
-            constraints: const BoxConstraints(minHeight: 48),
+            constraints: const BoxConstraints(minHeight: 42),
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
             decoration: decoration,
             child: Directionality(
