@@ -88,12 +88,12 @@ void main() {
 
       await tester.pump(const Duration(milliseconds: 1000));
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 450));
       expect(find.text('last'), findsOneWidget);
 
-      await tester.pump(const Duration(milliseconds: 1000));
+      await tester.pump(const Duration(milliseconds: 550));
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 450));
       expect(find.text('first'), findsOneWidget);
     });
 
