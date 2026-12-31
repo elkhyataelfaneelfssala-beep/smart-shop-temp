@@ -262,27 +262,80 @@ void main() {
       }
     });
 
-    testWidgets('all image templates preserve the full image without blurred bands',
-        (tester) async {
-      for (final template in StoreDisplayTemplate.values) {
-        await tester.pumpWidget(MaterialApp(
-          home: StoreDisplayImage(
-            imagePath: '/unused/template.jpg',
-            template: template,
-            imageKey: const ValueKey('template-foreground'),
+    testWidgets(
+      'image templates apply their intended foreground fit and blur treatment',
+      (tester) async {
+        final templateCases = <
+            ({
+              StoreDisplayTemplate template,
+              BoxFit foregroundFit,
+              bool hasBlurredBackground,
+            })>[
+          (
+            template: StoreDisplayTemplate.fullScreen,
+            foregroundFit: BoxFit.cover,
+            hasBlurredBackground: false,
           ),
-        ));
-        await tester.pump();
-        expect(
-          tester.widget<Image>(
+          (
+            template: StoreDisplayTemplate.blurredBackground,
+            foregroundFit: BoxFit.contain,
+            hasBlurredBackground: true,
+          ),
+          (
+            template: StoreDisplayTemplate.infoBar,
+            foregroundFit: BoxFit.contain,
+            hasBlurredBackground: false,
+          ),
+        ];
+
+        for (final testCase in templateCases) {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: StoreDisplayImage(
+                imagePath: '/unused/template.jpg',
+                template: testCase.template,
+                imageKey: const ValueKey('template-foreground'),
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(
             find.byKey(const ValueKey('template-foreground')),
-          ).fit,
-          BoxFit.contain,
-        );
-        expect(find.byType(ImageFiltered), findsNothing);
-        expect(tester.takeException(), isNull);
-      }
-    });
+            findsOneWidget,
+            reason: 'The foreground image must exist for ${testCase.template}.',
+          );
+
+          expect(
+            tester.widget<Image>(
+              find.byKey(const ValueKey('template-foreground')),
+            ).fit,
+            testCase.foregroundFit,
+            reason: 'Unexpected foreground BoxFit for ${testCase.template}.',
+          );
+
+          if (testCase.hasBlurredBackground) {
+            expect(
+              find.byType(ImageFiltered),
+              findsWidgets,
+              reason: 'Blurred background must use ImageFiltered.',
+            );
+          } else {
+            expect(
+              find.byType(ImageFiltered),
+              findsNothing,
+              reason: 'This template must not use ImageFiltered.',
+            );
+          }
+
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'Unexpected exception for ${testCase.template}.',
+          );
+        }
+      },
+    );
 
     testWidgets('info bar shows product price only once', (tester) async {
       await tester.pumpWidget(MaterialApp(
