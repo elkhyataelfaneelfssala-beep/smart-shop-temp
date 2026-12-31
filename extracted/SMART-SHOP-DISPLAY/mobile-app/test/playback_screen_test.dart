@@ -262,31 +262,26 @@ void main() {
       }
     });
 
-    testWidgets('full-screen template uses cover and blurred template keeps image contained',
+    testWidgets('all image templates preserve the full image without blurred bands',
         (tester) async {
-      await tester.pumpWidget(const MaterialApp(
-        home: StoreDisplayImage(
-          imagePath: '/unused/template.jpg',
-          template: StoreDisplayTemplate.fullScreen,
-        ),
-      ));
-      await tester.pump();
-      expect(tester.widget<Image>(find.byType(Image).first).fit, BoxFit.cover);
-
-      await tester.pumpWidget(const MaterialApp(
-        home: StoreDisplayImage(
-          imagePath: '/unused/template.jpg',
-          template: StoreDisplayTemplate.blurredBackground,
-          imageKey: ValueKey('blurred-foreground'),
-        ),
-      ));
-      await tester.pump();
-      expect(find.byType(ImageFiltered), findsOneWidget);
-      expect(
-        tester.widget<Image>(find.byKey(const ValueKey('blurred-foreground'))).fit,
-        BoxFit.contain,
-      );
-      expect(tester.takeException(), isNull);
+      for (final template in StoreDisplayTemplate.values) {
+        await tester.pumpWidget(MaterialApp(
+          home: StoreDisplayImage(
+            imagePath: '/unused/template.jpg',
+            template: template,
+            imageKey: const ValueKey('template-foreground'),
+          ),
+        ));
+        await tester.pump();
+        expect(
+          tester.widget<Image>(
+            find.byKey(const ValueKey('template-foreground')),
+          ).fit,
+          BoxFit.contain,
+        );
+        expect(find.byType(ImageFiltered), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
     });
 
     testWidgets('info bar shows product price only once', (tester) async {
@@ -452,6 +447,37 @@ void main() {
         lessThan(100),
         reason: 'The next prayer belongs in the top bar, not the bottom area.',
       );
+    });
+
+    testWidgets('Gregorian and Hijri dates keep day-month-year order in Arabic',
+        (tester) async {
+      final now = DateTime(2026, 12, 31, 12);
+      await tester.pumpWidget(MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: PlaybackScreen(
+          items: [_item('date-order', durationMs: null)],
+          baseDirectory: '/unused',
+          storeSettings: const StoreDisplaySettings(
+            showStoreName: false,
+            showClock: true,
+            showPrayerTimes: true,
+            showGregorianDate: true,
+            showHijriDate: true,
+          ),
+          prayerCity: MoroccanCity.byId('casablanca'),
+          now: () => now,
+          itemBuilder: (item, onFinished) =>
+              const ColoredBox(color: Colors.black),
+        ),
+      ));
+      await tester.pump();
+
+      expect(find.text('الخميس'), findsOneWidget);
+      expect(find.text('31 دجنبر 2026'), findsOneWidget);
+      expect(find.text('21 رجب 1448'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets(
