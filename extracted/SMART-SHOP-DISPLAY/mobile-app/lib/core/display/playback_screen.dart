@@ -220,27 +220,39 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     required double baseFontSize,
     required bool compact,
     required bool isPrice,
+    required double surfaceFactor,
   }) {
     if (!settings.visible) return const SizedBox.shrink();
+    final effectiveScale =
+        settings.scale.clamp(0.7, 1.6).toDouble() * surfaceFactor;
     final background = _barBackgroundColor(settings);
     final textColor = _barTextColor(settings);
     final radius = switch (settings.shape) {
-      ProductInfoBarShape.rounded => BorderRadius.circular(24),
-      ProductInfoBarShape.softCorners => BorderRadius.circular(8),
+      ProductInfoBarShape.rounded => BorderRadius.circular(24 * surfaceFactor),
+      ProductInfoBarShape.softCorners => BorderRadius.circular(8 * surfaceFactor),
       ProductInfoBarShape.square || ProductInfoBarShape.fullWidth => BorderRadius.zero,
-      ProductInfoBarShape.discountStar => BorderRadius.circular(12),
+      ProductInfoBarShape.discountStar => BorderRadius.circular(12 * surfaceFactor),
     };
-    final horizontal = (compact ? 10.0 : 16.0) * settings.scale;
-    final vertical = (compact ? 6.0 : 9.0) * settings.scale;
+    final horizontal = (compact ? 10.0 : 16.0) * effectiveScale;
+    final vertical = (compact ? 6.0 : 9.0) * effectiveScale;
     final decorated = DecoratedBox(
       decoration: BoxDecoration(
         color: background,
         borderRadius: radius,
         border: settings.showBorder
-            ? Border.all(color: _namedBarColor(settings.borderColor), width: 1.5)
+            ? Border.all(
+                color: _namedBarColor(settings.borderColor),
+                width: 1.5 * surfaceFactor,
+              )
             : null,
         boxShadow: settings.shadowEnabled || settings.background == ProductInfoBackground.none
-            ? const [BoxShadow(color: Colors.black54, blurRadius: 4, offset: Offset(1, 1))]
+            ? [
+                BoxShadow(
+                  color: Colors.black54,
+                  blurRadius: 4 * surfaceFactor,
+                  offset: Offset(surfaceFactor, surfaceFactor),
+                ),
+              ]
             : null,
       ),
       child: Padding(
@@ -248,14 +260,17 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         child: DefaultTextStyle.merge(
           style: TextStyle(
             color: textColor,
-            fontSize: baseFontSize * settings.scale,
+            fontSize: baseFontSize * effectiveScale,
             fontWeight: settings.bold ? FontWeight.w800 : FontWeight.w600,
             shadows: settings.background == ProductInfoBackground.none
                 ? const [Shadow(color: Colors.black87, blurRadius: 3)]
                 : null,
           ),
           child: IconTheme.merge(
-            data: IconThemeData(color: textColor, size: baseFontSize * settings.scale),
+            data: IconThemeData(
+              color: textColor,
+              size: baseFontSize * effectiveScale,
+            ),
             child: child,
           ),
         ),
@@ -265,51 +280,97 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         ? SizedBox(width: double.infinity, child: Center(child: decorated))
         : settings.shape == ProductInfoBarShape.discountStar && isPrice
             ? Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.star, color: Colors.amber, size: baseFontSize * settings.scale),
-                const SizedBox(width: 4), decorated,
+                Icon(
+                  Icons.star,
+                  color: Colors.amber,
+                  size: baseFontSize * effectiveScale,
+                ),
+                SizedBox(width: 4 * surfaceFactor),
+                decorated,
               ])
             : decorated;
     return shaped;
   }
 
-  Widget _catalogProductInfo(CatalogDisplayItem product, {required bool compact}) {
-    final nameSettings = widget.storeSettings.productNameBar;
-    final priceSettings = widget.storeSettings.productPriceBar;
-    final name = _productInfoBar(
-      settings: nameSettings,
-      baseFontSize: compact ? 18 : 30,
-      compact: compact,
-      isPrice: false,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (product.badgeText != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 3),
-            child: Text(product.badgeText!, textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFFFFD36A), fontWeight: FontWeight.bold)),
-          ),
-        Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center),
-      ]),
-    );
-    final price = _productInfoBar(
-      settings: priceSettings,
-      baseFontSize: compact ? 17 : 27,
-      compact: compact,
-      isPrice: true,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(product.priceText, textAlign: TextAlign.center),
-        if (product.originalPriceText != null)
-          Text(product.originalPriceText!, textAlign: TextAlign.center,
-            style: TextStyle(fontSize: (compact ? 13 : 20) * priceSettings.scale,
-              decoration: TextDecoration.lineThrough)),
-      ]),
-    );
-    return ProductInfoOverlay(
-      key: const ValueKey('shared-product-info-overlay'),
-      settings: widget.storeSettings,
-      nameBar: name,
-      priceBar: price,
-      inset: 10,
+  Widget _catalogProductInfo(
+    CatalogDisplayItem product, {
+    required bool compact,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final surfaceWidth = constraints.maxWidth.isFinite
+            ? (constraints.maxWidth - 20).clamp(0.0, double.infinity).toDouble()
+            : 0.0;
+        final referenceSurfaceWidth = ProductInfoOverlay.referenceSurfaceWidthOf(
+          context,
+          displayDirection: widget.storeSettings.displayDirection,
+        );
+        final surfaceFactor = referenceSurfaceWidth > 0
+            ? surfaceWidth / referenceSurfaceWidth
+            : 0.0;
+        if (!surfaceFactor.isFinite || surfaceFactor <= 0) {
+          return const SizedBox.shrink();
+        }
+
+        final nameSettings = widget.storeSettings.productNameBar;
+        final priceSettings = widget.storeSettings.productPriceBar;
+        final name = _productInfoBar(
+          settings: nameSettings,
+          baseFontSize: compact ? 18 : 30,
+          compact: compact,
+          isPrice: false,
+          surfaceFactor: surfaceFactor,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (product.badgeText != null)
+              Padding(
+                padding: EdgeInsets.only(bottom: 3 * surfaceFactor),
+                child: Text(
+                  product.badgeText!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: const Color(0xFFFFD36A),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14 * surfaceFactor,
+                  ),
+                ),
+              ),
+            Text(
+              product.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+            ),
+          ]),
+        );
+        final price = _productInfoBar(
+          settings: priceSettings,
+          baseFontSize: compact ? 17 : 27,
+          compact: compact,
+          isPrice: true,
+          surfaceFactor: surfaceFactor,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(product.priceText, textAlign: TextAlign.center),
+            if (product.originalPriceText != null)
+              Text(
+                product.originalPriceText!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: (compact ? 13 : 20) *
+                      priceSettings.scale.clamp(0.7, 1.6).toDouble() *
+                      surfaceFactor,
+                  decoration: TextDecoration.lineThrough,
+                ),
+              ),
+          ]),
+        );
+        return ProductInfoOverlay(
+          key: const ValueKey('shared-product-info-overlay'),
+          settings: widget.storeSettings,
+          nameBar: name,
+          priceBar: price,
+          inset: 10,
+        );
+      },
     );
   }
 

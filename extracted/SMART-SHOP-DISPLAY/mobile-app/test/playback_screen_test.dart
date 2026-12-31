@@ -693,5 +693,39 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets(
+      'scales playback product name font to the horizontal surface',
+      (tester) async {
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(MaterialApp(
+          home: PlaybackScreen(
+            items: const <PlaybackPlanItem>[],
+            baseDirectory: '/unused',
+            catalogItems: const [
+              CatalogDisplayItem(
+                name: 'Scaled product',
+                priceText: '90 MAD',
+                imagePath: null,
+              ),
+            ],
+            storeSettings: const StoreDisplaySettings(
+              displayDirection: 'horizontal',
+              productNameBar: ProductInfoBarSettings(scale: 1.6),
+            ),
+          ),
+        ));
+        await tester.pump();
+
+        final productName = find.text('Scaled product');
+        expect(productName, findsOneWidget);
+        final paragraph = tester.renderObject<RenderParagraph>(productName);
+        expect(paragraph.text.style?.fontSize, closeTo(22.8, 0.01));
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }
