@@ -252,8 +252,12 @@ void main() {
   test('every UI get() key has a real Arabic French and English translation',
       () {
     final usedKeys = <String>{};
-    final getCall = RegExp(r".get\\s*\\(\\s*(?:'([^']+)'|switch\\s*\\([^)]*\\)\\s*\\{([\\s\\S]*?)\\})");
-    final anyGetCall = RegExp(r".get\\s*\\(");
+    final literalGet = RegExp(r"\.get\s*\(\s*'([^']+)'\s*\)");
+    final switchGet = RegExp(
+      r"\.get\s*\(\s*switch\s*\([^)]*\)\s*\{([\s\S]*?)\}\s*\)",
+    );
+    final anyGet = RegExp(r"\.get\s*\(");
+    final switchArmKey = RegExp(r"=>\s*'([^']+)'");
     var recognizedCalls = 0;
 
     for (final entity in Directory('lib')
@@ -261,23 +265,20 @@ void main() {
         .whereType<File>()
         .where((file) => file.path.endsWith('.dart'))) {
       final source = entity.readAsStringSync();
-      final matches = getCall.allMatches(source).toList();
-      recognizedCalls += matches.length;
-      for (final match in matches) {
-        final literal = match.group(1);
-        if (literal != null) {
-          usedKeys.add(literal);
-        } else {
-          usedKeys.addAll(
-            RegExp(r"""'([^']+)'""")
-                .allMatches(match.group(2)!)
-                .map((key) => key.group(1)!),
-          );
-        }
+      final literalMatches = literalGet.allMatches(source).toList();
+      final switchMatches = switchGet.allMatches(source).toList();
+      recognizedCalls += literalMatches.length + switchMatches.length;
+      usedKeys.addAll(literalMatches.map((match) => match.group(1)!));
+      for (final match in switchMatches) {
+        usedKeys.addAll(
+          switchArmKey
+              .allMatches(match.group(1)!)
+              .map((key) => key.group(1)!),
+        );
       }
       expect(
-        anyGetCall.allMatches(source).length,
-        matches.length,
+        anyGet.allMatches(source).length,
+        recognizedCalls,
         reason:
             'Every .get() call must use a literal key or switch: ${entity.path}',
       );
