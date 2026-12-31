@@ -76,7 +76,10 @@ void main() {
     expect(find.text('نص يتحرك أسفل شاشة العرض'), findsOneWidget);
     expect(find.text('تشغيل العرض'), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('home-card-content')));
+    final manageContentCard = find.byKey(const ValueKey('home-card-content'));
+    await tester.ensureVisible(manageContentCard);
+    await tester.pumpAndSettle();
+    await tester.tap(manageContentCard);
     await tester.pumpAndSettle();
     expect(find.text('المنتجات'), findsOneWidget);
     expect(find.text('الفيديوهات والوسائط'), findsOneWidget);
