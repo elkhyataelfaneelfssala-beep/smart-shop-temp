@@ -2730,7 +2730,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         color: Theme.of(context).colorScheme.surface,
         child: TabBar(
           isScrollable: true,
-          onTap: (index) => setState(() => _contentTabIndex = index),
+          onTap: (index) {
+            setState(() => _contentTabIndex = index);
+            if (index == 1) unawaited(_loadMediaLibrary());
+          },
           tabs: [
             Tab(text: t.get('navProducts')),
             Tab(text: t.get('mediaLibraryTitle')),
