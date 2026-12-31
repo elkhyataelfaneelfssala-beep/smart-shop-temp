@@ -78,7 +78,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('home-card-content')));
     await tester.pumpAndSettle();
-    expect(find.text('منتجات'), findsOneWidget);
+    expect(find.text('المنتجات'), findsOneWidget);
     expect(find.text('الفيديوهات والوسائط'), findsOneWidget);
     expect(find.text('قوائم العرض'), findsOneWidget);
   });
