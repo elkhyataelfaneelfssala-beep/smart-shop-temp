@@ -1386,6 +1386,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late final TextEditingController _storeNameController =
       TextEditingController();
   Timer? _clockTimer;
+  Timer? _storeNameSaveDebounce;
   DateTime _now = DateTime.now();
   WeatherRepository? _weatherRepository;
   WeatherSnapshot? _weatherSnapshot;
@@ -1402,6 +1403,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void dispose() {
     _weatherRepository?.dispose();
     _clockTimer?.cancel();
+    _storeNameSaveDebounce?.cancel();
     _storeNameController.dispose();
     _marqueeController.dispose();
     super.dispose();
@@ -1594,6 +1596,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       productInfoPosition: productInfoPosition,
       displayTemplateManuallySelected:
           displayTemplate == null ? null : true,
+      itemDurationSeconds: itemDurationSeconds,
+      displayDirection: displayDirection,
     );
     try {
       final preferences = await SharedPreferences.getInstance();
@@ -2832,13 +2836,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
             return Card(
               key: ValueKey('media-asset-${asset.assetId}'),
               child: ListTile(
-                leading: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: 64,
-                      height: 64,
-                      child: ClipRRect(
+                leading: SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         child: _resolvedMediaPaths[asset.assetId] == null
                             ? ColoredBox(
@@ -2855,10 +2859,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     fit: StackFit.expand,
                                     children: [
                                       ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest),
-                                      const Icon(Icons.play_circle_outline, size: 32),
+                                      const Icon(Icons.play_circle_outline, size: 28),
                                       PositionedDirectional(
                                         bottom: 2,
-                                        end: 4,
+                                        end: 2,
                                         child: Text(
                                           asset.durationMs == null ? '—' : '${(asset.durationMs! / 1000).toStringAsFixed(1)}s',
                                           style: Theme.of(context).textTheme.labelSmall,
@@ -2867,12 +2871,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     ],
                                   ),
                       ),
-                    ),
-                    Checkbox(
-                      value: _selectedMediaAssetIds.contains(asset.assetId),
-                      onChanged: visual ? (value) => _toggleMediaSelection(asset.assetId, value == true) : null,
-                    ),
-                  ],
+                      PositionedDirectional(
+                        top: -8,
+                        start: -8,
+                        child: Checkbox(
+                          value: _selectedMediaAssetIds.contains(asset.assetId),
+                          onChanged: visual ? (value) => _toggleMediaSelection(asset.assetId, value == true) : null,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 title: Text(asset.mimeType.startsWith('video/') ? t.get('mediaVideo') : t.get('mediaImage')),
                 subtitle: Text('${(asset.byteSize / (1024 * 1024)).toStringAsFixed(1)} MB'),
@@ -3080,7 +3088,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
             controller: _storeNameController,
             decoration: InputDecoration(labelText: t.get('storeName'), hintText: t.get('storeNameHint')),
             textInputAction: TextInputAction.done,
-            onChanged: (value) => _saveStoreSettings(storeName: value.trim()),
+            onChanged: (value) {
+              _storeNameSaveDebounce?.cancel();
+              _storeNameSaveDebounce = Timer(const Duration(milliseconds: 450), () {
+                if (mounted) unawaited(_saveStoreSettings(storeName: value.trim()));
+              });
+            },
           ),
           const SizedBox(height: 12),
           ListTile(
