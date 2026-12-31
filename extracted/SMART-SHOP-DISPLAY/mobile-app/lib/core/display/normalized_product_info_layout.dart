@@ -92,10 +92,14 @@ class _NormalizedProductInfoLayoutDelegate
   final double positionY;
 
   @override
-  BoxConstraints getConstraintsForChild(Size size) {
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     return BoxConstraints(
-      maxWidth: size.width,
-      maxHeight: size.height,
+      maxWidth: constraints.maxWidth.isFinite
+          ? constraints.maxWidth
+          : double.infinity,
+      maxHeight: constraints.maxHeight.isFinite
+          ? constraints.maxHeight
+          : double.infinity,
     );
   }
 
