@@ -577,10 +577,22 @@ void main() {
 
       await tester.tap(find.text('حفظ'));
       await tester.pumpAndSettle();
+      final homeSection = find.byKey(
+        const PageStorageKey<String>('home-section'),
+      );
+      final homeList = find.descendant(
+        of: homeSection,
+        matching: find.byType(Scrollable),
+      ).first;
       final homePreview = find.byKey(
         const ValueKey('home-display-preview-tap-target'),
       );
-      await tester.ensureVisible(homePreview);
+      await tester.scrollUntilVisible(
+        homePreview,
+        -300,
+        scrollable: homeList,
+      );
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
       final previewOverlayFinder = find.byKey(
         const ValueKey('shared-product-info-overlay'),
@@ -656,35 +668,34 @@ void main() {
       await tester.pump();
       await toZero.up();
       await tester.pumpAndSettle();
-      var clampedCenter = tester.getRect(clampBar).center;
-      expect(
-        (clampedCenter.dx - clampSurface.left) / clampSurface.width,
-        closeTo(0.0, 0.002),
-      );
-      expect(
-        (clampedCenter.dy - clampSurface.top) / clampSurface.height,
-        closeTo(0.0, 0.002),
-      );
+      var clampedRect = tester.getRect(clampBar);
+      expect((clampedRect.left - clampSurface.left).abs(), lessThanOrEqualTo(0.5));
+      expect((clampedRect.top - clampSurface.top).abs(), lessThanOrEqualTo(0.5));
+      await tester.tap(find.text('حفظ'));
+      await tester.pumpAndSettle();
+      var finalSaved = await StoreDisplaySettings.load(preferences);
+      expect(finalSaved.productNameBar.positionX, 0.0);
+      expect(finalSaved.productNameBar.positionY, 0.0);
 
-      final toOne = await tester.startGesture(tester.getCenter(clampBar));
+      await _openProductBarEditor(tester);
+      await tester.pumpAndSettle();
+      final oppositeSurface = tester.getRect(
+        find.byKey(const ValueKey('editor-background-image')),
+      ).deflate(10);
+      final oppositeBar = find.byKey(const ValueKey('editor-name-bar'));
+      final toOne = await tester.startGesture(tester.getCenter(oppositeBar));
       await toOne.moveBy(
-        Offset(clampSurface.width * 2, clampSurface.height * 2),
+        Offset(oppositeSurface.width * 2, oppositeSurface.height * 2),
       );
       await tester.pump();
       await toOne.up();
       await tester.pumpAndSettle();
-      clampedCenter = tester.getRect(clampBar).center;
-      expect(
-        (clampedCenter.dx - clampSurface.left) / clampSurface.width,
-        closeTo(1.0, 0.002),
-      );
-      expect(
-        (clampedCenter.dy - clampSurface.top) / clampSurface.height,
-        closeTo(1.0, 0.002),
-      );
+      clampedRect = tester.getRect(oppositeBar);
+      expect((clampedRect.right - oppositeSurface.right).abs(), lessThanOrEqualTo(0.5));
+      expect((clampedRect.bottom - oppositeSurface.bottom).abs(), lessThanOrEqualTo(0.5));
       await tester.tap(find.text('حفظ'));
       await tester.pumpAndSettle();
-      final finalSaved = await StoreDisplaySettings.load(preferences);
+      finalSaved = await StoreDisplaySettings.load(preferences);
       expect(finalSaved.productNameBar.positionX, 1.0);
       expect(finalSaved.productNameBar.positionY, 1.0);
       expect(tester.takeException(), isNull);
@@ -734,8 +745,9 @@ void main() {
         await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
         await tester.pumpAndSettle();
       }
-      expect(normalizedX(), closeTo(0.0, 0.002));
-      expect(normalizedY(), closeTo(0.0, 0.002));
+      final lowerFrame = tester.getRect(frame);
+      expect((lowerFrame.left - surface.left).abs(), lessThanOrEqualTo(0.5));
+      expect((lowerFrame.top - surface.top).abs(), lessThanOrEqualTo(0.5));
       await tester.tap(find.text('حفظ'));
       await tester.pumpAndSettle();
       var saved = await StoreDisplaySettings.load(preferences);
@@ -756,14 +768,8 @@ void main() {
       final upperFrame = tester.getRect(
         find.byKey(const ValueKey('editor-name-selection-frame')),
       );
-      expect(
-        (upperFrame.center.dx - upperSurface.left) / upperSurface.width,
-        closeTo(1.0, 0.002),
-      );
-      expect(
-        (upperFrame.center.dy - upperSurface.top) / upperSurface.height,
-        closeTo(1.0, 0.002),
-      );
+      expect((upperFrame.right - upperSurface.right).abs(), lessThanOrEqualTo(0.5));
+      expect((upperFrame.bottom - upperSurface.bottom).abs(), lessThanOrEqualTo(0.5));
       await tester.tap(find.text('حفظ'));
       await tester.pumpAndSettle();
       saved = await StoreDisplaySettings.load(preferences);
