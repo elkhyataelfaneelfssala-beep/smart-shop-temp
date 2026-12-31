@@ -2262,9 +2262,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   if (width <= 0 || height <= 0) return;
                   final dx = details.delta.dx / width;
                   final dy = details.delta.dy / height;
-                  final next = settings.copyWith(
-                    positionX: (settings.positionX + dx).clamp(0.04, 0.96),
-                    positionY: (settings.positionY + dy).clamp(0.04, 0.96),
+                  final latest = key == 'name' ? name : price;
+                  final next = latest.copyWith(
+                    positionX: (latest.positionX + dx)
+                        .clamp(0.0, 1.0)
+                        .toDouble(),
+                    positionY: (latest.positionY + dy)
+                        .clamp(0.0, 1.0)
+                        .toDouble(),
                   );
                   refresh(() {
                     if (key == 'name') { name = next; } else { price = next; }
@@ -2409,34 +2414,51 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             IconButton(
                               tooltip: t.get('moveUp'),
                               visualDensity: VisualDensity.compact,
-                              onPressed: () => update(currentSettings.copyWith(positionY: currentSettings.positionY - 0.02)),
+                              onPressed: () => update(current().copyWith(
+                                positionY: (current().positionY - 0.05)
+                                    .clamp(0.0, 1.0)
+                                    .toDouble(),
+                              )),
                               icon: const Icon(Icons.keyboard_arrow_up, color: Colors.white),
                             ),
                             IconButton(
                               tooltip: t.get('moveDown'),
                               visualDensity: VisualDensity.compact,
-                              onPressed: () => update(currentSettings.copyWith(positionY: currentSettings.positionY + 0.02)),
+                              onPressed: () => update(current().copyWith(
+                                positionY: (current().positionY + 0.05)
+                                    .clamp(0.0, 1.0)
+                                    .toDouble(),
+                              )),
                               icon: const Icon(Icons.keyboard_arrow_down, color: Colors.white),
                             ),
                             IconButton(
                               tooltip: t.get('moveLeft'),
                               visualDensity: VisualDensity.compact,
-                              onPressed: () => update(currentSettings.copyWith(positionX: currentSettings.positionX - 0.02)),
+                              onPressed: () => update(current().copyWith(
+                                positionX: (current().positionX - 0.05)
+                                    .clamp(0.0, 1.0)
+                                    .toDouble(),
+                              )),
                               icon: const Icon(Icons.keyboard_arrow_left, color: Colors.white),
                             ),
                             IconButton(
                               tooltip: t.get('moveRight'),
                               visualDensity: VisualDensity.compact,
-                              onPressed: () => update(currentSettings.copyWith(positionX: currentSettings.positionX + 0.02)),
+                              onPressed: () => update(current().copyWith(
+                                positionX: (current().positionX + 0.05)
+                                    .clamp(0.0, 1.0)
+                                    .toDouble(),
+                              )),
                               icon: const Icon(Icons.keyboard_arrow_right, color: Colors.white),
                             ),
                             IconButton(
                               tooltip: t.get('resetPosition'),
                               visualDensity: VisualDensity.compact,
                               onPressed: () => update(
-                                selected == 'name'
-                                  ? const ProductInfoBarSettings(positionX: 0.5, positionY: 0.88)
-                                  : const ProductInfoBarSettings(positionX: 0.12, positionY: 0.12),
+                                current().copyWith(
+                                  positionX: selected == 'name' ? 0.5 : 0.12,
+                                  positionY: selected == 'name' ? 0.88 : 0.12,
+                                ),
                               ),
                               icon: const Icon(Icons.restart_alt, color: Colors.white),
                             ),
