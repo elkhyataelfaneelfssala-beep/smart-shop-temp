@@ -373,7 +373,7 @@ void main() {
       if (direction == 'horizontal') {
         expect(previewSize.aspectRatio, closeTo(844 / 390, 0.01));
       } else {
-        expect(previewSize.height, lessThanOrEqualTo(420));
+        expect(previewSize.height, lessThanOrEqualTo(240));
         expect(previewSize.aspectRatio, closeTo(390 / 844, 0.01));
       }
       expect(tester.takeException(), isNull);

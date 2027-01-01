@@ -2708,7 +2708,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         alignment: Alignment.center,
         heightFactor: 1,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 420),
+          constraints: const BoxConstraints(maxHeight: 240),
           child: AspectRatio(
             aspectRatio: displaySurfaceAspectRatio(
               MediaQuery.sizeOf(context).width,
