@@ -351,6 +351,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('product bar editor shows active forbidden zones', (tester) async {
+    const products = '[{"name":"منتج الاختبار","price":70,"currency":"MAD","imagePaths":[]}]';
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1': products,
+    });
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+    await openProductBarEditor(tester);
+
+    expect(find.byKey(const ValueKey('editor-top-forbidden-zone')), findsOneWidget);
+    expect(find.byKey(const ValueKey('editor-footer-forbidden-zone')), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1': products,
+      'smart_shop_display_marquee_enabled_v1': true,
+      'smart_shop_display_marquee_text_v1': 'عرض خاص اليوم',
+    });
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+    await openProductBarEditor(tester);
+
+    expect(find.byKey(const ValueKey('editor-top-forbidden-zone')), findsOneWidget);
+    expect(find.byKey(const ValueKey('editor-footer-forbidden-zone')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('home preview follows device ratio and caps vertical height',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);

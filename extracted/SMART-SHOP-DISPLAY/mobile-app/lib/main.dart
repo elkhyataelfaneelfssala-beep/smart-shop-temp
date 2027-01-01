@@ -2451,6 +2451,98 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ),
                             ),
                           ),
+                          if (_storeSettings.showStoreName ||
+                              _storeSettings.showStoreLogo ||
+                              _storeSettings.showClock ||
+                              _storeSettings.showWeather ||
+                              _storeSettings.showPrayerTimes)
+                            Positioned(
+                              key: const ValueKey(
+                                'editor-top-forbidden-zone',
+                              ),
+                              top: 0,
+                              left: 8 * (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                              right: 8 * (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                              height: 42 * (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                              child: IgnorePointer(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.35),
+                                    border: Border.all(
+                                      color: Colors.red,
+                                      width: (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (_marqueeEnabled &&
+                              _marqueeText.trim().isNotEmpty)
+                            Positioned(
+                              key: const ValueKey(
+                                'editor-footer-forbidden-zone',
+                              ),
+                              bottom: 12 * (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                              left: 12 * (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                              right: 12 * (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                              height: 32 * (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                              child: IgnorePointer(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.35),
+                                    border: Border.all(
+                                      color: Colors.red,
+                                      width: (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                         ),
