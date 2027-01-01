@@ -1,9 +1,18 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'legacy_display_preferences_migration.dart';
 
-/// Returns the reference aspect ratio for the configured display surface.
-double displaySurfaceAspectRatio(String? displayDirection) =>
-    displayDirection == 'vertical' ? 9 / 16 : 16 / 9;
+/// Returns the device aspect ratio for the configured display direction.
+double displaySurfaceAspectRatio(
+  double screenWidth,
+  double screenHeight,
+  String? displayDirection,
+) {
+  final longerSide = screenWidth > screenHeight ? screenWidth : screenHeight;
+  final shorterSide = screenWidth > screenHeight ? screenHeight : screenWidth;
+  return displayDirection == 'vertical'
+      ? shorterSide / longerSide
+      : longerSide / shorterSide;
+}
 
 enum ProductInfoBackground {
   none('none'),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 import 'playback_controller.dart';
@@ -163,6 +164,17 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(SystemChrome.setPreferredOrientations(
+      widget.storeSettings.displayDirection == 'vertical'
+          ? const [
+              DeviceOrientation.portraitUp,
+              DeviceOrientation.portraitDown,
+            ]
+          : const [
+              DeviceOrientation.landscapeLeft,
+              DeviceOrientation.landscapeRight,
+            ],
+    ));
     _now = widget.now();
     _catalogItemsByAssetId = {
       for (var index = 0; index < widget.catalogItems.length; index++)
@@ -213,22 +225,18 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   Widget _catalogProductContent(CatalogDisplayItem product) {
     final template = product.template ?? widget.storeSettings.displayTemplate;
     final imagePath = product.imagePath;
-    return Center(
-      child: AspectRatio(
-        key: const ValueKey('playback-display-surface'),
-        aspectRatio: displaySurfaceAspectRatio(
-          widget.storeSettings.displayDirection,
-        ),
-        child: Stack(fit: StackFit.expand, children: [
-          if (imagePath == null || imagePath.isEmpty)
-            const ColoredBox(color: Color(0xFF20242B),
-              child: Center(child: Icon(Icons.inventory_2_outlined, color: Colors.white70, size: 120)))
-          else
-            StoreDisplayImage(imagePath: imagePath, template: template,
-              imageKey: ValueKey(imagePath)),
-          _catalogProductInfo(product),
-        ]),
-      ),
+    return Stack(
+      key: const ValueKey('playback-display-surface'),
+      fit: StackFit.expand,
+      children: [
+        if (imagePath == null || imagePath.isEmpty)
+          const ColoredBox(color: Color(0xFF20242B),
+            child: Center(child: Icon(Icons.inventory_2_outlined, color: Colors.white70, size: 120)))
+        else
+          StoreDisplayImage(imagePath: imagePath, template: template,
+            imageKey: ValueKey(imagePath)),
+        _catalogProductInfo(product),
+      ],
     );
   }
 
@@ -698,6 +706,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     _clockTimer?.cancel();
     _clockTimer = null;
     _disposeVideoController();
+    unawaited(SystemChrome.setPreferredOrientations(const <DeviceOrientation>[]));
     super.dispose();
   }
 

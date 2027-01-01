@@ -784,6 +784,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  test('display surface aspect ratio follows the device dimensions', () {
+    expect(
+      displaySurfaceAspectRatio(390, 844, 'horizontal'),
+      closeTo(844 / 390, 0.000001),
+    );
+    expect(
+      displaySurfaceAspectRatio(390, 844, 'vertical'),
+      closeTo(390 / 844, 0.000001),
+    );
+  });
+
   test('persists item duration and horizontal or vertical display direction', () async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();

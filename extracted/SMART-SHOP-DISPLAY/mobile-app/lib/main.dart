@@ -2402,6 +2402,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: AspectRatio(
                         key: const ValueKey('editor-display-surface'),
                         aspectRatio: displaySurfaceAspectRatio(
+                          MediaQuery.sizeOf(context).width,
+                          MediaQuery.sizeOf(context).height,
                           _storeSettings.displayDirection,
                         ),
                         child: LayoutBuilder(
@@ -2702,15 +2704,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _sectionCard(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(t.get('displayPreview'), style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 12),
-      GestureDetector(
-        key: const ValueKey('home-display-preview-tap-target'),
-        onTap: _startUnifiedDisplay,
-        child: Container(
-          height: 190,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant)),
-          child: Stack(fit: StackFit.expand, children: [
+      Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 420),
+          child: AspectRatio(
+            aspectRatio: displaySurfaceAspectRatio(
+              MediaQuery.sizeOf(context).width,
+              MediaQuery.sizeOf(context).height,
+              _storeSettings.displayDirection,
+            ),
+            child: GestureDetector(
+              key: const ValueKey('home-display-preview-tap-target'),
+              onTap: _startUnifiedDisplay,
+              child: Container(
+                width: double.infinity,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant)),
+                child: Stack(fit: StackFit.expand, children: [
             if (imagePath != null)
               StoreDisplayImage(imagePath: imagePath, template: template, imageKey: const ValueKey('home-preview-image'))
             else const ColoredBox(color: Color(0xFF20242B)),
@@ -2727,7 +2738,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             Positioned(top: 5, left: 5, right: 5, child: _homeTopBarPreview(t)),
             PositionedDirectional(bottom: 5, start: 5, child: const Icon(Icons.open_in_full, color: Colors.white70, size: 17)),
-          ]),
+                ]),
+              ),
+            ),
+          ),
         ),
       ),
       const SizedBox(height: 5),

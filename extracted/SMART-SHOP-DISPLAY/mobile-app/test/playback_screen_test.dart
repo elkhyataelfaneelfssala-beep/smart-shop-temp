@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -728,9 +729,9 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
-    testWidgets('catalog playback uses the horizontal 16:9 display surface',
+    testWidgets('catalog playback surface fills the complete screen',
         (tester) async {
-      tester.view.physicalSize = const Size(800, 600);
+      tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -755,8 +756,61 @@ void main() {
 
       final surface = find.byKey(const ValueKey('playback-display-surface'));
       expect(surface, findsOneWidget);
-      expect(tester.getSize(surface).aspectRatio, closeTo(16 / 9, 0.01));
+      expect(tester.getSize(surface), const Size(390, 844));
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('playback requests configured orientations and restores defaults',
+        (tester) async {
+      final orientationCalls = <List<String>>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'SystemChrome.setPreferredOrientations') {
+          orientationCalls.add(List<String>.from(call.arguments as List));
+        }
+        return null;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      Future<void> verifyDirection(
+        String direction,
+        List<String> expectedOrientations,
+      ) async {
+        orientationCalls.clear();
+        await tester.pumpWidget(MaterialApp(
+          home: PlaybackScreen(
+            items: const <PlaybackPlanItem>[],
+            baseDirectory: '/unused',
+            catalogItems: const [
+              CatalogDisplayItem(
+                name: 'Orientation product',
+                priceText: '90 MAD',
+                imagePath: null,
+              ),
+            ],
+            storeSettings: StoreDisplaySettings(displayDirection: direction),
+          ),
+        ));
+        await tester.pump();
+
+        expect(orientationCalls, [expectedOrientations]);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        expect(orientationCalls, [expectedOrientations, <String>[]]);
+      }
+
+      await verifyDirection(
+        'horizontal',
+        const ['landscapeLeft', 'landscapeRight'],
+      );
+      await verifyDirection(
+        'vertical',
+        const ['portraitUp', 'portraitDown'],
+      );
     });
   });
 }

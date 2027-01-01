@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../lib/core/display/store_display_settings.dart';
 
 import '../lib/core/display/active_playlist_playback_loader.dart';
 import '../lib/core/localization/app_translations.dart';
@@ -330,9 +331,9 @@ void main() {
   });
 
 
-  testWidgets('product bar editor uses the horizontal 16:9 display surface',
+  testWidgets('product bar editor uses the device aspect ratio',
       (tester) async {
-    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -346,7 +347,36 @@ void main() {
 
     final surface = find.byKey(const ValueKey('editor-display-surface'));
     expect(surface, findsOneWidget);
-    expect(tester.getSize(surface).aspectRatio, closeTo(16 / 9, 0.01));
+    expect(tester.getSize(surface).aspectRatio, closeTo(844 / 390, 0.01));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('home preview follows device ratio and caps vertical height',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final direction in ['horizontal', 'vertical']) {
+      SharedPreferences.setMockInitialValues({
+        StoreDisplaySettings.displayDirectionKey: direction,
+      });
+      await tester.pumpWidget(buildDashboard());
+      await tester.pumpAndSettle();
+
+      final preview = find.byKey(
+        const ValueKey('home-display-preview-tap-target'),
+      );
+      expect(preview, findsOneWidget);
+      final previewSize = tester.getSize(preview);
+      if (direction == 'horizontal') {
+        expect(previewSize.aspectRatio, closeTo(844 / 390, 0.01));
+      } else {
+        expect(previewSize.height, lessThanOrEqualTo(420));
+        expect(previewSize.aspectRatio, closeTo(390 / 844, 0.01));
+      }
+      expect(tester.takeException(), isNull);
+    }
   });
 }
