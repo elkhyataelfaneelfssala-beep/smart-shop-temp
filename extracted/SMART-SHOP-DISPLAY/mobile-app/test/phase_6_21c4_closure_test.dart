@@ -719,13 +719,13 @@ void main() {
       expect((clampedRect.top - clampSurface.top).abs(), lessThanOrEqualTo(0.5));
       await tester.tap(find.text('حفظ'));
       await tester.pumpAndSettle();
-      var savedProducts = jsonDecode(
+      var postClampSavedProducts = jsonDecode(
         preferences.getString('smart_shop_display_products_v1')!,
       ) as List<dynamic>;
-      var savedImageSettings = (savedProducts.single as Map)['imageDisplaySettings'] as List<dynamic>;
-      var savedNameBar = (savedImageSettings[0] as Map)['nameBar'] as Map;
-      expect(savedNameBar['positionX'] as num, 0.0);
-      expect(savedNameBar['positionY'] as num, 0.0);
+      var postClampSavedImageSettings = (postClampSavedProducts.single as Map)['imageDisplaySettings'] as List<dynamic>;
+      var postClampSavedNameBar = (postClampSavedImageSettings[0] as Map)['nameBar'] as Map;
+      expect(postClampSavedNameBar['positionX'] as num, 0.0);
+      expect(postClampSavedNameBar['positionY'] as num, 0.0);
 
       await _openProductBarEditor(tester);
       await tester.pumpAndSettle();
@@ -747,13 +747,13 @@ void main() {
       expect((clampedRect.bottom - oppositeSurface.bottom).abs(), lessThanOrEqualTo(0.5));
       await tester.tap(find.text('حفظ'));
       await tester.pumpAndSettle();
-      savedProducts = jsonDecode(
+      postClampSavedProducts = jsonDecode(
         preferences.getString('smart_shop_display_products_v1')!,
       ) as List<dynamic>;
-      savedImageSettings = (savedProducts.single as Map)['imageDisplaySettings'] as List<dynamic>;
-      savedNameBar = (savedImageSettings[0] as Map)['nameBar'] as Map;
-      expect(savedNameBar['positionX'] as num, 1.0);
-      expect(savedNameBar['positionY'] as num, 1.0);
+      postClampSavedImageSettings = (postClampSavedProducts.single as Map)['imageDisplaySettings'] as List<dynamic>;
+      postClampSavedNameBar = (postClampSavedImageSettings[0] as Map)['nameBar'] as Map;
+      expect(postClampSavedNameBar['positionX'] as num, 1.0);
+      expect(postClampSavedNameBar['positionY'] as num, 1.0);
       expect(tester.takeException(), isNull);
     },
   );
