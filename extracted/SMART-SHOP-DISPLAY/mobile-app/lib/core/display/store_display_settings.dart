@@ -106,6 +106,65 @@ class ProductInfoBarSettings {
     scale: scale == null ? this.scale : scale.clamp(0.7, 1.6).toDouble(),
   );
 
+  Map<String, Object?> toJson() => {
+    'background': background.storageValue,
+    'shape': shape.storageValue,
+    'visible': visible,
+    'opacity': opacity,
+    'textColor': textColor,
+    'showBorder': showBorder,
+    'borderColor': borderColor,
+    'shadowEnabled': shadowEnabled,
+    'bold': bold,
+    'positionX': positionX,
+    'positionY': positionY,
+    'scale': scale,
+  };
+
+  factory ProductInfoBarSettings.fromJson(Map<String, dynamic> json) {
+    final background = json['background'];
+    final shape = json['shape'];
+    final opacity = json['opacity'];
+    final positionX = json['positionX'];
+    final positionY = json['positionY'];
+    final scale = json['scale'];
+
+    return ProductInfoBarSettings(
+      background: ProductInfoBackground.fromStorage(
+        background is String ? background : null,
+      ),
+      shape: ProductInfoBarShape.fromStorage(
+        shape is String ? shape : null,
+      ),
+      visible: json['visible'] is bool ? json['visible'] as bool : true,
+      opacity: opacity is num
+          ? opacity.toDouble().clamp(0.2, 1.0).toDouble()
+          : 0.65,
+      textColor: json['textColor'] is String
+          ? json['textColor'] as String
+          : 'auto',
+      showBorder: json['showBorder'] is bool
+          ? json['showBorder'] as bool
+          : false,
+      borderColor: json['borderColor'] is String
+          ? json['borderColor'] as String
+          : 'white',
+      shadowEnabled: json['shadowEnabled'] is bool
+          ? json['shadowEnabled'] as bool
+          : true,
+      bold: json['bold'] is bool ? json['bold'] as bool : false,
+      positionX: positionX is num
+          ? positionX.toDouble().clamp(0.0, 1.0).toDouble()
+          : 0.5,
+      positionY: positionY is num
+          ? positionY.toDouble().clamp(0.0, 1.0).toDouble()
+          : 0.5,
+      scale: scale is num
+          ? scale.toDouble().clamp(0.7, 1.6).toDouble()
+          : 1.0,
+    );
+  }
+
   static ProductInfoBarSettings load(SharedPreferences p, String prefix, {
     required ProductInfoBackground defaultBackground,
     required double defaultX, required double defaultY,
@@ -140,6 +199,49 @@ class ProductInfoBarSettings {
       p.setDouble('${prefix}_scale', scale.clamp(0.7, 1.6).toDouble()),
     ]);
     return results.every((v) => v);
+  }
+}
+
+
+/// Optional per-image overrides. Null values inherit the store-wide setting.
+class ProductImageDisplaySettings {
+  const ProductImageDisplaySettings({
+    this.nameBar,
+    this.priceBar,
+    this.template,
+  });
+
+  final ProductInfoBarSettings? nameBar;
+  final ProductInfoBarSettings? priceBar;
+  final StoreDisplayTemplate? template;
+
+  Map<String, Object?> toJson() => {
+    'nameBar': nameBar?.toJson(),
+    'priceBar': priceBar?.toJson(),
+    'template': template?.storageValue,
+  };
+
+  factory ProductImageDisplaySettings.fromJson(Map<String, dynamic> json) {
+    final rawNameBar = json['nameBar'];
+    final rawPriceBar = json['priceBar'];
+    final rawTemplate = json['template'];
+    final knownTemplates = StoreDisplayTemplate.values.where(
+      (value) => value.storageValue == rawTemplate,
+    );
+
+    return ProductImageDisplaySettings(
+      nameBar: rawNameBar is Map
+          ? ProductInfoBarSettings.fromJson(
+              Map<String, dynamic>.from(rawNameBar),
+            )
+          : null,
+      priceBar: rawPriceBar is Map
+          ? ProductInfoBarSettings.fromJson(
+              Map<String, dynamic>.from(rawPriceBar),
+            )
+          : null,
+      template: knownTemplates.isEmpty ? null : knownTemplates.first,
+    );
   }
 }
 

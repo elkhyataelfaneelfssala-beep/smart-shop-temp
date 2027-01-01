@@ -47,6 +47,7 @@ void main() {
 
 class Product {
   Product({
+    String? id,
     required this.name,
     required this.price,
     required this.currency,
@@ -55,13 +56,19 @@ class Product {
     this.description,
     this.badge,
     List<String> imagePaths = const [],
-  }) : imagePaths = List.unmodifiable(imagePaths) {
+    List<ProductImageDisplaySettings?> imageDisplaySettings = const [],
+  }) : id = id ?? _newProductId(),
+       imagePaths = List.unmodifiable(imagePaths),
+       imageDisplaySettings = List.unmodifiable(
+         _normalizeImageDisplaySettings(imagePaths, imageDisplaySettings),
+       ) {
     if (imagePaths.length > 4 ||
         imagePaths.any((path) => path.trim().isEmpty)) {
       throw ArgumentError('A product can contain at most four valid images.');
     }
   }
 
+  final String id;
   final String name;
   final double price;
   final String currency;
@@ -70,6 +77,21 @@ class Product {
   final String? description;
   final String? badge;
   final List<String> imagePaths;
+  final List<ProductImageDisplaySettings?> imageDisplaySettings;
+
+  static String _newProductId() => sha256
+      .convert(utf8.encode(
+        '${DateTime.now().microsecondsSinceEpoch}-${identityHashCode(Object())}',
+      ))
+      .toString();
+
+  static List<ProductImageDisplaySettings?> _normalizeImageDisplaySettings(
+    List<String> imagePaths,
+    List<ProductImageDisplaySettings?> settings,
+  ) => [
+    for (var index = 0; index < imagePaths.length; index++)
+      index < settings.length ? settings[index] : null,
+  ];
 
   String? get mainImagePath => imagePaths.isEmpty ? null : imagePaths.first;
 
@@ -82,7 +104,9 @@ class Product {
     String? description,
     String? badge,
     List<String>? imagePaths,
+    List<ProductImageDisplaySettings?>? imageDisplaySettings,
   }) => Product(
+    id: id,
     name: name ?? this.name,
     price: price ?? this.price,
     currency: currency ?? this.currency,
@@ -91,9 +115,11 @@ class Product {
     description: description ?? this.description,
     badge: badge ?? this.badge,
     imagePaths: imagePaths ?? this.imagePaths,
+    imageDisplaySettings: imageDisplaySettings ?? this.imageDisplaySettings,
   );
 
   Map<String, Object?> toJson() => {
+    'id': id,
     'name': name,
     'price': price,
     'currency': currency,
@@ -102,6 +128,9 @@ class Product {
     'description': description,
     'badge': badge,
     'imagePaths': imagePaths,
+    'imageDisplaySettings': [
+      for (final settings in imageDisplaySettings) settings?.toJson(),
+    ],
   };
 
   factory Product.fromJson(Map<String, dynamic> json) {
@@ -114,7 +143,13 @@ class Product {
     final description = json['description'];
     final badge = json['badge'];
     final rawImages = json['imagePaths'] ?? const <dynamic>[];
+    final rawImageSettings =
+        json['imageDisplaySettings'] is List
+            ? json['imageDisplaySettings'] as List
+            : const <dynamic>[];
+    final savedId = json['id'];
     if (name is! String || price is! num || currency is! String ||
+        (savedId != null && (savedId is! String || savedId.isEmpty)) ||
         (legacyPromoPrice != null && legacyPromoPrice is! num) ||
         (oldPrice != null && oldPrice is! num) ||
         (unit != null && unit is! String) ||
@@ -128,6 +163,7 @@ class Product {
     final migratedOldPrice = (oldPrice as num?)?.toDouble() ??
         (legacyPromoPrice == null ? null : price.toDouble());
     return Product(
+      id: savedId as String?,
       name: name,
       price: migratedPrice,
       currency: currency,
@@ -136,6 +172,14 @@ class Product {
       description: description as String?,
       badge: badge as String?,
       imagePaths: rawImages.cast<String>(),
+      imageDisplaySettings: rawImageSettings.map((value) {
+        if (value is Map) {
+          return ProductImageDisplaySettings.fromJson(
+            Map<String, dynamic>.from(value),
+          );
+        }
+        return null;
+      }).toList(),
     );
   }
 }
@@ -502,6 +546,13 @@ class _EditProductDialogState extends State<_EditProductDialog> {
         description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
         badge: _badge,
         imagePaths: _imagePaths,
+        id: widget.product.id,
+        imageDisplaySettings: _imagePaths.map((path) {
+          final oldIndex = widget.product.imagePaths.indexOf(path);
+          return oldIndex < 0
+              ? null
+              : widget.product.imageDisplaySettings[oldIndex];
+        }).toList(),
       ),
     );
   }
@@ -1986,13 +2037,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
               imagePath: null,
             )
           else
-            for (final imagePath in product.imagePaths)
+            for (var imageIndex = 0;
+                imageIndex < product.imagePaths.length;
+                imageIndex++)
               CatalogDisplayItem(
                 name: product.name,
                 priceText: formatMoroccanPrice(product.price, Localizations.localeOf(context), unit: product.unit),
                 originalPriceText: product.oldPrice == null ? null : formatMoroccanPrice(product.oldPrice!, Localizations.localeOf(context)),
                 badgeText: product.badge == null ? null : AppTranslations.of(context).get(_productBadgeKey(product.badge!)),
-                imagePath: imagePath,
+                imagePath: product.imagePaths[imageIndex],
+                nameBar: product.imageDisplaySettings[imageIndex]?.nameBar,
+                priceBar: product.imageDisplaySettings[imageIndex]?.priceBar,
+                template: product.imageDisplaySettings[imageIndex]?.template,
               ),
       ];
       var playlistItems = const <PlaybackPlanItem>[];

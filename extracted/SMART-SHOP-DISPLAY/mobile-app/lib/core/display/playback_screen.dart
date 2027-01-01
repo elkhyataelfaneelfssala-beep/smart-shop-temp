@@ -93,6 +93,9 @@ class CatalogDisplayItem {
     required this.imagePath,
     this.originalPriceText,
     this.badgeText,
+    this.nameBar,
+    this.priceBar,
+    this.template,
   });
 
   final String name;
@@ -100,6 +103,9 @@ class CatalogDisplayItem {
   final String? imagePath;
   final String? originalPriceText;
   final String? badgeText;
+  final ProductInfoBarSettings? nameBar;
+  final ProductInfoBarSettings? priceBar;
+  final StoreDisplayTemplate? template;
 }
 
 /// Renders a cyclic, full-screen image/video playback plan.
@@ -312,8 +318,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           return const SizedBox.shrink();
         }
 
-        final nameSettings = widget.storeSettings.productNameBar;
-        final priceSettings = widget.storeSettings.productPriceBar;
+        final nameSettings = product.nameBar ?? widget.storeSettings.productNameBar;
+        final priceSettings = product.priceBar ?? widget.storeSettings.productPriceBar;
         final name = _productInfoBar(
           settings: nameSettings,
           baseFontSize: compact ? 18 : 30,
@@ -365,7 +371,10 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         );
         return ProductInfoOverlay(
           key: const ValueKey('shared-product-info-overlay'),
-          settings: widget.storeSettings,
+          settings: widget.storeSettings.copyWith(
+            productNameBar: nameSettings,
+            productPriceBar: priceSettings,
+          ),
           nameBar: name,
           priceBar: price,
           inset: 10,
@@ -375,7 +384,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   }
 
   Widget _catalogProductContent(CatalogDisplayItem product) {
-    final template = widget.storeSettings.displayTemplate;
+    final template = product.template ?? widget.storeSettings.displayTemplate;
     final imagePath = product.imagePath;
     return Center(
       child: AspectRatio(
