@@ -2287,97 +2287,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
   );
 
   Future<void> _openProductBarLayoutEditor() async {
-    final activeProducts = _productsInSelectedPlaylist();
-    final entries = <({String productId, int imageIndex})>[
-      for (final product in activeProducts)
-        for (var imageIndex = 0; imageIndex < product.imagePaths.length; imageIndex++)
-          (productId: product.id, imageIndex: imageIndex),
-    ];
-    if (entries.isEmpty) {
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(AppTranslations.of(dialogContext).get('editorTitle')),
-          content: const Text('لا توجد صور كتالوج في قائمة العرض النشطة.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(AppTranslations.of(dialogContext).get('close')),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-    var index = 0;
+    if (products.isEmpty) return;
     var name = _storeSettings.productNameBar;
     var price = _storeSettings.productPriceBar;
     var selected = 'name';
-    void loadEntry(int nextIndex, void Function(void Function()) refresh) {
-      index = nextIndex;
-      final entry = entries[index];
-      final product = products.firstWhere((item) => item.id == entry.productId);
-      final saved = product.imageDisplaySettings[entry.imageIndex];
-      refresh(() {
-        name = saved?.nameBar ?? _storeSettings.productNameBar;
-        price = saved?.priceBar ?? _storeSettings.productPriceBar;
-        selected = 'name';
-      });
-    }
+    final product = products.first;
+    final nameText = product.name;
+    final priceText = formatMoroccanPrice(product.price, Localizations.localeOf(context), unit: product.unit);
+    final imagePath = product.mainImagePath;
     await Navigator.of(context).push<void>(PageRouteBuilder(
       opaque: true,
       pageBuilder: (routeContext, animation, secondaryAnimation) =>
         StatefulBuilder(builder: (context, refresh) {
           final t = AppTranslations.of(context);
-          final entry = entries[index];
-          final product = products.firstWhere((item) => item.id == entry.productId);
-          final imagePath = product.imagePaths[entry.imageIndex];
-          final nameText = product.name;
-          final priceText = formatMoroccanPrice(
-            product.price, Localizations.localeOf(context), unit: product.unit,
-          );
           ProductInfoBarSettings current() => selected == 'name' ? name : price;
           void update(ProductInfoBarSettings value) {
             refresh(() {
               if (selected == 'name') { name = value; } else { price = value; }
             });
-          }
-          Future<void> persist({required bool all}) async {
-            final updated = <Product>[];
-            for (final item in products) {
-              final paths = item.imagePaths;
-              final settings = [...item.imageDisplaySettings];
-              for (var imageIndex = 0; imageIndex < paths.length; imageIndex++) {
-                final applies = all || (item.id == entry.productId && imageIndex == entry.imageIndex);
-                if (!applies) continue;
-                settings[imageIndex] = ProductImageDisplaySettings(
-                  nameBar: name,
-                  priceBar: price,
-                  template: settings[imageIndex]?.template,
-                );
-              }
-              updated.add(item.copyWith(imageDisplaySettings: settings));
-            }
-            if (!await _persistProducts(updated)) return;
-            final oldKeys = <String, String>{
-              for (var i = 0; i < products.length; i++)
-                _productKey(products[i]): _productKey(updated[i]),
-            };
-            final playlists = _productPlaylists.map((playlist) {
-              final keys = (playlist['productKeys'] as List).cast<String>();
-              return <String, dynamic>{
-                ...playlist,
-                'productKeys': keys.map((key) => oldKeys[key] ?? key).toList(),
-              };
-            }).toList();
-            final prefs = await SharedPreferences.getInstance();
-            await prefs.setString(playlistsStorageKey, jsonEncode(playlists));
-            if (!mounted) return;
-            setState(() {
-              products = updated;
-              _productPlaylists = playlists;
-            });
-            if (context.mounted) Navigator.pop(context);
           }
           Widget bar(String key, ProductInfoBarSettings settings, String label, double width, double height) {
             final isSelected = selected == key;
@@ -2391,16 +2318,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 onPanStart: (_) => refresh(() => selected = key),
                 onPanUpdate: (details) {
                   if (width <= 0 || height <= 0) return;
+                  final dx = details.delta.dx / width;
+                  final dy = details.delta.dy / height;
                   final latest = key == 'name' ? name : price;
                   final next = latest.copyWith(
-                    positionX: (latest.positionX + details.delta.dx / width).clamp(0.0, 1.0).toDouble(),
-                    positionY: (latest.positionY + details.delta.dy / height).clamp(0.0, 1.0).toDouble(),
+                    positionX: (latest.positionX + dx)
+                        .clamp(0.0, 1.0)
+                        .toDouble(),
+                    positionY: (latest.positionY + dy)
+                        .clamp(0.0, 1.0)
+                        .toDouble(),
                   );
-                  refresh(() { if (key == 'name') { name = next; } else { price = next; } });
+                  refresh(() {
+                    if (key == 'name') { name = next; } else { price = next; }
+                  });
                 },
                 child: DecoratedBox(
+                  key: ValueKey(key == 'name' ? 'editor-name-selection-frame' : 'editor-price-selection-frame'),
                   decoration: BoxDecoration(
-                    border: Border.all(color: isSelected ? Colors.amber : Colors.transparent, width: 2),
+                    border: Border.all(
+                      color: isSelected ? Colors.amber : Colors.transparent,
+                      width: 2,
+                    ),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Padding(
@@ -2408,9 +2347,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: ProductInfoBar(
                       settings: settings,
                       text: label,
-                      surfaceWidth: (width - 4).clamp(0.0, double.infinity).toDouble(),
-                      referenceSurfaceWidth: ProductInfoOverlay.referenceSurfaceWidthOf(
-                        context, displayDirection: _storeSettings.displayDirection,
+                      surfaceWidth: (width - 4)
+                          .clamp(0.0, double.infinity)
+                          .toDouble(),
+                      referenceSurfaceWidth:
+                          ProductInfoOverlay.referenceSurfaceWidthOf(
+                        context,
+                        displayDirection: _storeSettings.displayDirection,
                       ),
                       isPrice: key == 'price',
                     ),
@@ -2426,36 +2369,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
               backgroundColor: Colors.black,
               foregroundColor: Colors.white,
               title: Text(t.get('editorTitle')),
-              leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => Navigator.pop(context),
+              ),
               actions: [
                 TextButton(
-                  onPressed: () => persist(all: false),
+                  onPressed: () async {
+                    final updated = _storeSettings.copyWith(
+                      productNameBar: name, productPriceBar: price,
+                    );
+                    final prefs = await SharedPreferences.getInstance();
+                    if (!await updated.save(prefs)) {
+                      _showStoreSettingsMessage(
+                        AppTranslations.of(context).get('storeNameSaveFailed'),
+                      );
+                      return;
+                    }
+                    if (mounted) setState(() => _storeSettings = updated);
+                    if (context.mounted) Navigator.pop(context);
+                  },
                   child: Text(t.get('save')),
                 ),
               ],
             ),
             body: SafeArea(
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        IconButton(
-                          key: const ValueKey('editor-previous-image'),
-                          onPressed: index == 0 ? null : () => loadEntry(index - 1, refresh),
-                          icon: const Icon(Icons.chevron_left, color: Colors.white),
-                        ),
-                        Text('${index + 1} / ${entries.length}', key: const ValueKey('editor-image-counter'), style: const TextStyle(color: Colors.white)),
-                        IconButton(
-                          key: const ValueKey('editor-next-image'),
-                          onPressed: index + 1 >= entries.length ? null : () => loadEntry(index + 1, refresh),
-                          icon: const Icon(Icons.chevron_right, color: Colors.white),
-                        ),
-                      ],
-                    ),
-                  ),
+              child: LayoutBuilder(
+                builder: (context, bodyConstraints) => Column(
+                  children: [
                   Expanded(
                     child: Center(
                       child: AspectRatio(
@@ -2467,91 +2408,288 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                         child: LayoutBuilder(
                           builder: (context, constraints) => Stack(
-                            fit: StackFit.expand,
-                            clipBehavior: Clip.hardEdge,
-                            children: [
-                              StoreDisplayImage(
-                                key: const ValueKey('editor-background-image'),
-                                imagePath: imagePath,
-                                template: _storeSettings.displayTemplate,
+                        fit: StackFit.expand,
+                        clipBehavior: Clip.hardEdge,
+                        children: [
+                          if (imagePath != null)
+                            StoreDisplayImage(
+                              key: const ValueKey('editor-background-image'),
+                              imagePath: imagePath,
+                              template: _storeSettings.displayTemplate,
+                            )
+                          else
+                            const ColoredBox(
+                              key: ValueKey('editor-background-image'),
+                              color: Color(0xFF20242B),
+                            ),
+                          Positioned.fill(
+                            child: Padding(
+                              padding: const EdgeInsets.all(
+                                _productInfoOverlayInset,
                               ),
-                              Positioned.fill(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(_productInfoOverlayInset),
-                                  child: LayoutBuilder(
-                                    builder: (context, positionConstraints) => Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        bar('name', name, nameText, positionConstraints.maxWidth, positionConstraints.maxHeight),
-                                        bar('price', price, priceText, positionConstraints.maxWidth, positionConstraints.maxHeight),
-                                      ],
+                              child: LayoutBuilder(
+                                builder: (context, positionConstraints) =>
+                                    Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    bar(
+                                      'name',
+                                      name,
+                                      nameText,
+                                      positionConstraints.maxWidth,
+                                      positionConstraints.maxHeight,
+                                    ),
+                                    bar(
+                                      'price',
+                                      price,
+                                      priceText,
+                                      positionConstraints.maxWidth,
+                                      positionConstraints.maxHeight,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (_storeSettings.showStoreName ||
+                              _storeSettings.showStoreLogo ||
+                              _storeSettings.showClock ||
+                              _storeSettings.showWeather ||
+                              _storeSettings.showPrayerTimes)
+                            Positioned(
+                              key: const ValueKey(
+                                'editor-top-forbidden-zone',
+                              ),
+                              top: 0,
+                              left: 8 * (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                              right: 8 * (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                              height: 42 * (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                              child: IgnorePointer(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.35),
+                                    border: Border.all(
+                                      color: Colors.red,
+                                      width: (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
                                     ),
                                   ),
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                          if (_marqueeEnabled &&
+                              _marqueeText.trim().isNotEmpty)
+                            Positioned(
+                              key: const ValueKey(
+                                'editor-footer-forbidden-zone',
+                              ),
+                              bottom: 12 * (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                              left: 12 * (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                              right: 12 * (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                              height: 32 * (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                              child: IgnorePointer(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.35),
+                                    border: Border.all(
+                                      color: Colors.red,
+                                      width: (constraints.maxWidth /
+                                  ProductInfoOverlay.referenceSurfaceWidthOf(
+                                    context,
+                                    displayDirection:
+                                        _storeSettings.displayDirection,
+                                  )),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                         ),
                       ),
                     ),
                   ),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(8),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: bodyConstraints.maxHeight * 0.42,
+                    ),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
                     color: const Color(0xFF17191D),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: 8,
-                            children: [
-                              ChoiceChip(label: Text(t.get('productNameBarTitle')), selected: selected == 'name', onSelected: (_) => refresh(() => selected = 'name')),
-                              ChoiceChip(label: Text(t.get('productPriceBarTitle')), selected: selected == 'price', onSelected: (_) => refresh(() => selected = 'price')),
-                            ],
-                          ),
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            children: [
-                              IconButton(tooltip: t.get('zoomIn'), onPressed: () => update(currentSettings.copyWith(scale: currentSettings.scale + 0.1)), icon: const Icon(Icons.add_circle, color: Colors.white)),
-                              IconButton(tooltip: t.get('zoomOut'), onPressed: () => update(currentSettings.copyWith(scale: currentSettings.scale - 0.1)), icon: const Icon(Icons.remove_circle, color: Colors.white)),
-                              IconButton(tooltip: t.get('moveUp'), onPressed: () => update(current().copyWith(positionY: (current().positionY - 0.05).clamp(0.0, 1.0).toDouble())), icon: const Icon(Icons.keyboard_arrow_up, color: Colors.white)),
-                              IconButton(tooltip: t.get('moveDown'), onPressed: () => update(current().copyWith(positionY: (current().positionY + 0.05).clamp(0.0, 1.0).toDouble())), icon: const Icon(Icons.keyboard_arrow_down, color: Colors.white)),
-                              IconButton(tooltip: t.get('moveLeft'), onPressed: () => update(current().copyWith(positionX: (current().positionX - 0.05).clamp(0.0, 1.0).toDouble())), icon: const Icon(Icons.keyboard_arrow_left, color: Colors.white)),
-                              IconButton(tooltip: t.get('moveRight'), onPressed: () => update(current().copyWith(positionX: (current().positionX + 0.05).clamp(0.0, 1.0).toDouble())), icon: const Icon(Icons.keyboard_arrow_right, color: Colors.white)),
-                            ],
-                          ),
-                          ExpansionTile(
-                            title: Text(t.get('barAdvancedOptions'), style: const TextStyle(color: Colors.white)),
-                            children: [
-                              _productBarEditor(isPrice: false, initialSettings: name, onChanged: (value) => refresh(() => name = value)),
-                              _productBarEditor(isPrice: true, initialSettings: price, onChanged: (value) => refresh(() => price = value)),
-                            ],
-                          ),
-                          TextButton(
-                            key: const ValueKey('editor-apply-to-all'),
-                            onPressed: () async {
-                              final confirmed = await showDialog<bool>(
-                                context: context,
-                                builder: (dialogContext) => AlertDialog(
-                                  title: const Text('تطبيق على جميع الصور؟'),
-                                  content: const Text('سيتم نسخ إعدادات شريطي الاسم والثمن إلى كل صور منتجات قائمة العرض النشطة.'),
-                                  actions: [
-                                    TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(t.get('cancel'))),
-                                    FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(t.get('confirm'))),
-                                  ],
+                    child: Material(
+                      color: const Color(0xFF17191D),
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 8,
+                          children: [
+                            ChoiceChip(
+                              label: Text(t.get('productNameBarTitle')),
+                              selected: selected == 'name',
+                              onSelected: (_) => refresh(() => selected = 'name'),
+                            ),
+                            ChoiceChip(
+                              label: Text(t.get('productPriceBarTitle')),
+                              selected: selected == 'price',
+                              onSelected: (_) => refresh(() => selected = 'price'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 2,
+                          runSpacing: 0,
+                          children: [
+                            IconButton(
+                              tooltip: t.get('zoomIn'),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => update(currentSettings.copyWith(scale: currentSettings.scale + 0.1)),
+                              icon: const Icon(Icons.add_circle, color: Colors.white),
+                            ),
+                            SizedBox(
+                              width: 34,
+                              child: Text(currentSettings.scale.toStringAsFixed(1),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white)),
+                            ),
+                            IconButton(
+                              tooltip: t.get('zoomOut'),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => update(currentSettings.copyWith(scale: currentSettings.scale - 0.1)),
+                              icon: const Icon(Icons.remove_circle, color: Colors.white),
+                            ),
+                            IconButton(
+                              tooltip: t.get('moveUp'),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => update(current().copyWith(
+                                positionY: (current().positionY - 0.05)
+                                    .clamp(0.0, 1.0)
+                                    .toDouble(),
+                              )),
+                              icon: const Icon(Icons.keyboard_arrow_up, color: Colors.white),
+                            ),
+                            IconButton(
+                              tooltip: t.get('moveDown'),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => update(current().copyWith(
+                                positionY: (current().positionY + 0.05)
+                                    .clamp(0.0, 1.0)
+                                    .toDouble(),
+                              )),
+                              icon: const Icon(Icons.keyboard_arrow_down, color: Colors.white),
+                            ),
+                            IconButton(
+                              tooltip: t.get('moveLeft'),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => update(current().copyWith(
+                                positionX: (current().positionX - 0.05)
+                                    .clamp(0.0, 1.0)
+                                    .toDouble(),
+                              )),
+                              icon: const Icon(Icons.keyboard_arrow_left, color: Colors.white),
+                            ),
+                            IconButton(
+                              tooltip: t.get('moveRight'),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => update(current().copyWith(
+                                positionX: (current().positionX + 0.05)
+                                    .clamp(0.0, 1.0)
+                                    .toDouble(),
+                              )),
+                              icon: const Icon(Icons.keyboard_arrow_right, color: Colors.white),
+                            ),
+                            IconButton(
+                              tooltip: t.get('resetPosition'),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => update(
+                                current().copyWith(
+                                  positionX: selected == 'name' ? 0.5 : 0.12,
+                                  positionY: selected == 'name' ? 0.88 : 0.12,
                                 ),
-                              );
-                              if (confirmed == true && context.mounted) await persist(all: true);
-                            },
-                            child: const Text('تطبيق على الكل'),
-                          ),
-                        ],
+                              ),
+                              icon: const Icon(Icons.restart_alt, color: Colors.white),
+                            ),
+                          ],
+                        ),
+                        ExpansionTile(
+                          tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+                          title: Text(t.get('barAdvancedOptions'),
+                            style: const TextStyle(color: Colors.white)),
+                          collapsedIconColor: Colors.white70,
+                          iconColor: Colors.white,
+                          children: [
+                            _productBarEditor(
+                              isPrice: false,
+                              initialSettings: name,
+                              onChanged: (value) => refresh(() => name = value),
+                            ),
+                            const SizedBox(height: 8),
+                            _productBarEditor(
+                              isPrice: true,
+                              initialSettings: price,
+                              onChanged: (value) => refresh(() => price = value),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          t.get('barDragHint'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white70, fontSize: 12),
+                        ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ],
+                  ),
+                  ],
+                ),
               ),
             ),
           );
