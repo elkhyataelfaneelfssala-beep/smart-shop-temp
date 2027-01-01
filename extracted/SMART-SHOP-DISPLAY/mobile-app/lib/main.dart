@@ -2961,6 +2961,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final activeProducts = _productsInSelectedPlaylist();
     final firstProduct = activeProducts.isEmpty ? null : activeProducts.first;
     final imagePath = firstProduct?.mainImagePath;
+    final imageSettings = firstProduct == null || firstProduct.imageDisplaySettings.isEmpty
+        ? null
+        : firstProduct.imageDisplaySettings.first;
+    final nameBar = imageSettings?.nameBar;
+    final priceBar = imageSettings?.priceBar;
+    final previewSettings = _storeSettings.copyWith(
+      productNameBar: nameBar ?? _storeSettings.productNameBar,
+      productPriceBar: priceBar ?? _storeSettings.productPriceBar,
+    );
     final template = _storeSettings.displayTemplate;
     final priceText = firstProduct == null ? '' :
       formatMoroccanPrice(firstProduct.price, Localizations.localeOf(context), unit: firstProduct.unit);
@@ -2996,7 +3005,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             if (firstProduct != null)
               ProductInfoOverlay(
                 key: const ValueKey('shared-product-info-overlay'),
-                settings: _storeSettings,
+                settings: previewSettings,
                 inset: _productInfoOverlayInset,
                 nameText: firstProduct.name,
                 priceText: priceText,

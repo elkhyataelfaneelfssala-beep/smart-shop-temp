@@ -346,8 +346,8 @@ void main() {
       preferences.getString('smart_shop_display_products_v1')!,
     ) as List<dynamic>;
     var rawProduct = Map<String, dynamic>.from(rawProducts.single as Map);
-    var imageSettings = rawProduct['imageDisplaySettings'] as List<dynamic>;
-    expect(imageSettings[0], isNull);
+    var imageSettings = rawProduct['imageDisplaySettings'] as List<dynamic>?;
+    expect(imageSettings?[0], isNull);
 
     await _openProductBarEditor(tester);
     await tester.pumpAndSettle();
@@ -360,8 +360,8 @@ void main() {
       preferences.getString('smart_shop_display_products_v1')!,
     ) as List<dynamic>;
     rawProduct = Map<String, dynamic>.from(rawProducts.single as Map);
-    imageSettings = rawProduct['imageDisplaySettings'] as List<dynamic>;
-    final savedImageSettings = Map<String, dynamic>.from(imageSettings[0] as Map);
+    imageSettings = rawProduct['imageDisplaySettings'] as List<dynamic>?;
+    final savedImageSettings = Map<String, dynamic>.from(imageSettings![0] as Map);
     final nameBar = Map<String, dynamic>.from(savedImageSettings['nameBar'] as Map);
     final priceBar = Map<String, dynamic>.from(savedImageSettings['priceBar'] as Map);
     expect(nameBar['scale'] as num, greaterThan(1.0));
