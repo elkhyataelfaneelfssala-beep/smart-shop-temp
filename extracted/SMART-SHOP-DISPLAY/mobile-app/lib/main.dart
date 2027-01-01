@@ -2287,14 +2287,181 @@ class _DashboardScreenState extends State<DashboardScreen> {
   );
 
   Future<void> _openProductBarLayoutEditor() async {
-    if (products.isEmpty) return;
+    final activeProducts = _productsInSelectedPlaylist();
+    final entries = <({
+      String productId,
+      int imageIndex,
+      String imagePath,
+      String nameText,
+      String priceText,
+      StoreDisplayTemplate? template,
+    })>[];
+    for (final product in activeProducts) {
+      for (var imageIndex = 0; imageIndex < product.imagePaths.length; imageIndex++) {
+        entries.add((
+          productId: product.id,
+          imageIndex: imageIndex,
+          imagePath: product.imagePaths[imageIndex],
+          nameText: product.name,
+          priceText: formatMoroccanPrice(product.price, Localizations.localeOf(context), unit: product.unit),
+          template: product.imageDisplaySettings[imageIndex]?.template,
+        ));
+      }
+    }
+    if (entries.isEmpty) return;
+    var currentIndex = 0;
+    var selected = 'name';
     var name = _storeSettings.productNameBar;
     var price = _storeSettings.productPriceBar;
-    var selected = 'name';
-    final product = products.first;
-    final nameText = product.name;
-    final priceText = formatMoroccanPrice(product.price, Localizations.localeOf(context), unit: product.unit);
-    final imagePath = product.mainImagePath;
+    final drafts = <(String, int), ({
+      ProductInfoBarSettings name,
+      ProductInfoBarSettings price,
+    })>{};
+    final dirtyEntries = <(String, int)>{};
+    final firstEntry = entries.first;
+    final firstProduct = activeProducts.firstWhere((item) => item.id == firstEntry.productId);
+    final firstSaved = firstProduct.imageDisplaySettings[firstEntry.imageIndex];
+    name = firstSaved?.nameBar ?? _storeSettings.productNameBar;
+    price = firstSaved?.priceBar ?? _storeSettings.productPriceBar;
+    ({ProductInfoBarSettings name, ProductInfoBarSettings price}) baselineFor(
+      (String, int) key,
+    ) {
+      final product = activeProducts.firstWhere((item) => item.id == key.$1);
+      final saved = product.imageDisplaySettings[key.$2];
+      return (
+        name: saved?.nameBar ?? _storeSettings.productNameBar,
+        price: saved?.priceBar ?? _storeSettings.productPriceBar,
+      );
+    }
+    void rememberDraft() {
+      final entry = entries[currentIndex];
+      final key = (entry.productId, entry.imageIndex);
+      final baseline = baselineFor(key);
+      final isDirty = jsonEncode(name.toJson()) != jsonEncode(baseline.name.toJson()) ||
+          jsonEncode(price.toJson()) != jsonEncode(baseline.price.toJson());
+      if (isDirty) {
+        dirtyEntries.add(key);
+        drafts[key] = (name: name, price: price);
+      } else {
+        dirtyEntries.remove(key);
+        drafts.remove(key);
+      }
+    }
+    void loadEntry(int nextIndex, void Function(void Function()) refresh) {
+      final entry = entries[nextIndex];
+      final product = activeProducts.firstWhere((item) => item.id == entry.productId);
+      final saved = product.imageDisplaySettings[entry.imageIndex];
+      final draft = drafts[(entry.productId, entry.imageIndex)];
+      refresh(() {
+        currentIndex = nextIndex;
+        name = draft?.name ?? saved?.nameBar ?? _storeSettings.productNameBar;
+        price = draft?.price ?? saved?.priceBar ?? _storeSettings.productPriceBar;
+        selected = 'name';
+      });
+    }
+    Future<void> persist() async {
+      if (dirtyEntries.isEmpty) {
+        if (context.mounted) Navigator.pop(context);
+        return;
+      }
+      final changedIds = dirtyEntries.map((key) => key.$1).toSet();
+      final updatedProducts = products.map((product) {
+        if (!changedIds.contains(product.id)) return product;
+        final settings = List<ProductImageDisplaySettings?>.from(product.imageDisplaySettings);
+        for (final item in drafts.entries) {
+          if (item.key.$1 != product.id) continue;
+          final previous = settings[item.key.$2];
+          settings[item.key.$2] = ProductImageDisplaySettings(
+            nameBar: item.value.name,
+            priceBar: item.value.price,
+            template: previous?.template,
+          );
+        }
+        return product.copyWith(imageDisplaySettings: settings);
+      }).toList(growable: false);
+      final changedKeys = <String, String>{};
+      for (var i = 0; i < products.length; i++) {
+        if (changedIds.contains(products[i].id)) {
+          changedKeys[_productKey(products[i])] = _productKey(updatedProducts[i]);
+        }
+      }
+      final updatedPlaylists = _productPlaylists.map((playlist) {
+        final oldKeys = List<String>.from(playlist['productKeys'] as List);
+        final nextKeys = oldKeys.map((oldKey) => changedKeys[oldKey] ?? oldKey).toList(growable: false);
+        return {...playlist, 'productKeys': nextKeys};
+      }).toList(growable: false);
+      SharedPreferences? preferences;
+      String? previousProducts;
+      String? previousPlaylists;
+      var writeStarted = false;
+      try {
+        preferences = await SharedPreferences.getInstance();
+        previousProducts = preferences.getString(productsStorageKey);
+        previousPlaylists = preferences.getString(playlistsStorageKey);
+        writeStarted = true;
+        final productsSaved = await preferences.setString(productsStorageKey,
+          jsonEncode(updatedProducts.map((item) => item.toJson()).toList()));
+        if (!productsSaved) throw StateError('Products could not be saved.');
+        final playlistsSaved = await preferences.setString(
+          playlistsStorageKey,
+          jsonEncode(updatedPlaylists),
+        );
+        if (!playlistsSaved) throw StateError('Playlists could not be saved.');
+        if (!mounted) return;
+        setState(() {
+          products = updatedProducts;
+          _productPlaylists = updatedPlaylists;
+        });
+        if (context.mounted) Navigator.pop(context);
+      } catch (_) {
+        var rollbackSucceeded = !writeStarted;
+        if (writeStarted && preferences != null) {
+          var productsRestored = false;
+          var playlistsRestored = false;
+          try {
+            productsRestored = previousProducts == null
+                ? await preferences.remove(productsStorageKey)
+                : await preferences.setString(productsStorageKey, previousProducts);
+          } catch (_) {
+            productsRestored = false;
+          }
+          try {
+            playlistsRestored = previousPlaylists == null
+                ? await preferences.remove(playlistsStorageKey)
+                : await preferences.setString(playlistsStorageKey, previousPlaylists);
+          } catch (_) {
+            playlistsRestored = false;
+          }
+          rollbackSucceeded = productsRestored && playlistsRestored;
+          if (!rollbackSucceeded) {
+            try {
+              final actualProducts = preferences.getString(productsStorageKey);
+              final actualPlaylists = preferences.getString(playlistsStorageKey);
+              final reloadedProducts = actualProducts == null
+                  ? <Product>[]
+                  : (jsonDecode(actualProducts) as List)
+                      .map((item) => Product.fromJson(Map<String, dynamic>.from(item as Map)))
+                      .toList(growable: false);
+              final decodedPlaylists = actualPlaylists == null
+                  ? <Map<String, dynamic>>[]
+                  : (jsonDecode(actualPlaylists) as List)
+                      .whereType<Map>()
+                      .map((item) => Map<String, dynamic>.from(item))
+                      .toList(growable: false);
+              if (mounted) {
+                setState(() {
+                  products = reloadedProducts;
+                  _productPlaylists = decodedPlaylists;
+                });
+              }
+            } catch (_) {
+              // Keep the editor open and report the storage failure.
+            }
+          }
+        }
+        _showProductMessage(AppTranslations.of(context).get('saveProductsFailed'));
+      }
+    }
     await Navigator.of(context).push<void>(PageRouteBuilder(
       opaque: true,
       pageBuilder: (routeContext, animation, secondaryAnimation) =>
@@ -2304,6 +2471,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           void update(ProductInfoBarSettings value) {
             refresh(() {
               if (selected == 'name') { name = value; } else { price = value; }
+              rememberDraft();
             });
           }
           Widget bar(String key, ProductInfoBarSettings settings, String label, double width, double height) {
@@ -2331,6 +2499,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   );
                   refresh(() {
                     if (key == 'name') { name = next; } else { price = next; }
+                    rememberDraft();
                   });
                 },
                 child: DecoratedBox(
@@ -2375,20 +2544,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               actions: [
                 TextButton(
-                  onPressed: () async {
-                    final updated = _storeSettings.copyWith(
-                      productNameBar: name, productPriceBar: price,
-                    );
-                    final prefs = await SharedPreferences.getInstance();
-                    if (!await updated.save(prefs)) {
-                      _showStoreSettingsMessage(
-                        AppTranslations.of(context).get('storeNameSaveFailed'),
-                      );
-                      return;
-                    }
-                    if (mounted) setState(() => _storeSettings = updated);
-                    if (context.mounted) Navigator.pop(context);
-                  },
+                  onPressed: persist,
                   child: Text(t.get('save')),
                 ),
               ],
@@ -2397,6 +2553,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: LayoutBuilder(
                 builder: (context, bodyConstraints) => Column(
                   children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        IconButton(
+                          key: const ValueKey('editor-previous-image'),
+                          onPressed: currentIndex == 0 ? null : () => loadEntry(currentIndex - 1, refresh),
+                          icon: const Icon(Icons.chevron_left, color: Colors.white),
+                        ),
+                        Text('${currentIndex + 1} / ${entries.length}',
+                          key: const ValueKey('editor-image-counter'),
+                          style: const TextStyle(color: Colors.white)),
+                        IconButton(
+                          key: const ValueKey('editor-next-image'),
+                          onPressed: currentIndex + 1 >= entries.length ? null : () => loadEntry(currentIndex + 1, refresh),
+                          icon: const Icon(Icons.chevron_right, color: Colors.white),
+                        ),
+                      ],
+                    ),
+                  ),
                   Expanded(
                     child: Center(
                       child: AspectRatio(
@@ -2411,17 +2588,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         fit: StackFit.expand,
                         clipBehavior: Clip.hardEdge,
                         children: [
-                          if (imagePath != null)
-                            StoreDisplayImage(
-                              key: const ValueKey('editor-background-image'),
-                              imagePath: imagePath,
-                              template: _storeSettings.displayTemplate,
-                            )
-                          else
-                            const ColoredBox(
-                              key: ValueKey('editor-background-image'),
-                              color: Color(0xFF20242B),
-                            ),
+                          StoreDisplayImage(
+                            key: const ValueKey('editor-background-image'),
+                            imagePath: entries[currentIndex].imagePath,
+                            template: entries[currentIndex].template ?? _storeSettings.displayTemplate,
+                          ),
                           Positioned.fill(
                             child: Padding(
                               padding: const EdgeInsets.all(
@@ -2435,14 +2606,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     bar(
                                       'name',
                                       name,
-                                      nameText,
+                                      entries[currentIndex].nameText,
                                       positionConstraints.maxWidth,
                                       positionConstraints.maxHeight,
                                     ),
                                     bar(
                                       'price',
                                       price,
-                                      priceText,
+                                      entries[currentIndex].priceText,
                                       positionConstraints.maxWidth,
                                       positionConstraints.maxHeight,
                                     ),
@@ -2667,13 +2838,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             _productBarEditor(
                               isPrice: false,
                               initialSettings: name,
-                              onChanged: (value) => refresh(() => name = value),
+                              onChanged: (value) => refresh(() { name = value; rememberDraft(); }),
                             ),
                             const SizedBox(height: 8),
                             _productBarEditor(
                               isPrice: true,
                               initialSettings: price,
-                              onChanged: (value) => refresh(() => price = value),
+                              onChanged: (value) => refresh(() { price = value; rememberDraft(); }),
                             ),
                           ],
                         ),
