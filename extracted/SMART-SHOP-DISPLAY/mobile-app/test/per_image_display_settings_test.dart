@@ -128,6 +128,7 @@ void main() {
       supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: PlaybackScreen(
+        key: ValueKey(item.name),
         items: const <PlaybackPlanItem>[],
         baseDirectory: '/unused',
         catalogItems: [item],
