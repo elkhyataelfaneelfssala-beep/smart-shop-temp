@@ -24,6 +24,7 @@ void main() {
   Widget screen({
     StoreDisplaySettings settings = const StoreDisplaySettings(),
     bool showWeather = true,
+    CatalogDisplayItem displayProduct = product,
   }) =>
       MaterialApp(
         locale: const Locale('ar'),
@@ -32,7 +33,7 @@ void main() {
         home: PlaybackScreen(
           items: const <PlaybackPlanItem>[],
           baseDirectory: '/unused',
-          catalogItems: const [product],
+          catalogItems: [displayProduct],
           storeSettings: settings,
           weatherSnapshot: weather,
           showWeather: showWeather,
@@ -58,6 +59,62 @@ void main() {
     expect(find.text('10:30'), findsOneWidget);
     expect(find.text('19°C'), findsOneWidget);
     expect(find.textContaining('الصلاة القادمة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('catalog overlay displays the badge and struck-through original price',
+      (tester) async {
+    await tester.pumpWidget(screen(
+      displayProduct: const CatalogDisplayItem(
+        name: 'قميص قطني',
+        priceText: '100 MAD',
+        originalPriceText: '150 MAD',
+        badgeText: 'تخفيض 33%',
+        imagePath: null,
+      ),
+    ));
+
+    expect(find.text('تخفيض 33%'), findsOneWidget);
+    expect(find.text('100 MAD'), findsOneWidget);
+    final originalPrice = tester.widget<Text>(find.text('150 MAD'));
+    expect(originalPrice.style?.decoration, TextDecoration.lineThrough);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('product name font size is identical for infoBar and fullScreen templates',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const commonSettings = StoreDisplaySettings(
+      productNameBar: ProductInfoBarSettings(visible: true),
+      productPriceBar: ProductInfoBarSettings(visible: false),
+    );
+
+    await tester.pumpWidget(screen(
+      settings: commonSettings.copyWith(
+        displayTemplate: StoreDisplayTemplate.infoBar,
+      ),
+    ));
+    await tester.pump();
+    final infoBarFontSize = tester.widget<Text>(
+      find.text('منتج الاختبار'),
+    ).style!.fontSize;
+
+    await tester.pumpWidget(screen(
+      settings: commonSettings.copyWith(
+        displayTemplate: StoreDisplayTemplate.fullScreen,
+      ),
+    ));
+    await tester.pump();
+    final fullScreenFontSize = tester.widget<Text>(
+      find.text('منتج الاختبار'),
+    ).style!.fontSize;
+
+    expect(infoBarFontSize, isNotNull);
+    expect(fullScreenFontSize, infoBarFontSize);
     expect(tester.takeException(), isNull);
   });
 

@@ -2718,7 +2718,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Center(child: Text(t.get('previewActivePlaylistEmpty'), textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600))),
             if (firstProduct != null)
-              ProductInfoOverlay.fromText(
+              ProductInfoOverlay(
                 key: const ValueKey('shared-product-info-overlay'),
                 settings: _storeSettings,
                 inset: _productInfoOverlayInset,

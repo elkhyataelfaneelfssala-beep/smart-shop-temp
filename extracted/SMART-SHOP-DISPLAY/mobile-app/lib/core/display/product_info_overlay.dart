@@ -6,46 +6,26 @@ import 'store_display_settings.dart';
 
 /// Shared normalized placement for product name and price bars.
 ///
-/// The legacy constructor accepting ready-made Widgets remains
-/// temporarily. New callers should use ProductInfoOverlay.fromText.
-///
 /// Position coordinates are physical screen coordinates:
 /// X = 0 means the left side of the screen, regardless of text direction.
 /// This contract is shared by the editor, preview, and playback display.
 /// Alignment is intentionally physical, not directional.
 class ProductInfoOverlay extends StatelessWidget {
   const ProductInfoOverlay({
-    Key? key,
-    required this.settings,
-    required this.nameBar,
-    required this.priceBar,
-    this.inset = 10,
-  })  : nameText = null,
-        priceText = null,
-        super(key: key);
-
-  /// Creates both bars using the shared ProductInfoBar implementation.
-  const ProductInfoOverlay.fromText({
-    Key? key,
+    super.key,
     required this.settings,
     required this.nameText,
     required this.priceText,
+    this.badgeText,
+    this.originalPriceText,
     this.inset = 10,
-  })  : nameBar = null,
-        priceBar = null,
-        super(key: key);
+  });
 
   final StoreDisplaySettings settings;
-
-  /// Legacy ready-made widgets. Removed after all callers are migrated.
-  final Widget? nameBar;
-  final Widget? priceBar;
-
-  /// Text used by the unified rendering path.
-  final String? nameText;
-  final String? priceText;
-
-  /// Padding around the available display surface.
+  final String nameText;
+  final String priceText;
+  final String? badgeText;
+  final String? originalPriceText;
   final double inset;
 
   /// Returns the shared reference width according to the configured
@@ -68,31 +48,6 @@ class ProductInfoOverlay extends StatelessWidget {
     return value.clamp(0.0, 1.0).toDouble();
   }
 
-  Widget _legacyBar({
-    required ProductInfoBarSettings bar,
-    required Widget? child,
-    required String key,
-    required double surfaceWidth,
-  }) {
-    if (!bar.visible || child == null || surfaceWidth <= 0) {
-      return const SizedBox.shrink();
-    }
-
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.center,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: surfaceWidth,
-        ),
-        child: KeyedSubtree(
-          key: ValueKey(key),
-          child: child,
-        ),
-      ),
-    );
-  }
-
   Widget _unifiedBar({
     required ProductInfoBarSettings bar,
     required String text,
@@ -100,6 +55,8 @@ class ProductInfoOverlay extends StatelessWidget {
     required double surfaceWidth,
     required double referenceSurfaceWidth,
     required String key,
+    String? badgeText,
+    String? originalPriceText,
   }) {
     if (!bar.visible || surfaceWidth <= 0) {
       return const SizedBox.shrink();
@@ -116,6 +73,8 @@ class ProductInfoOverlay extends StatelessWidget {
           surfaceWidth: surfaceWidth,
           referenceSurfaceWidth: referenceSurfaceWidth,
           isPrice: isPrice,
+          badgeText: badgeText,
+          originalPriceText: originalPriceText,
         ),
       ),
     );
@@ -127,8 +86,6 @@ class ProductInfoOverlay extends StatelessWidget {
         ? inset.clamp(0.0, double.infinity).toDouble()
         : 0.0;
 
-    final isUnified = nameText != null && priceText != null;
-
     return Padding(
       padding: EdgeInsets.all(safeInset),
       child: LayoutBuilder(
@@ -136,7 +93,6 @@ class ProductInfoOverlay extends StatelessWidget {
           final surfaceWidth = constraints.maxWidth.isFinite
               ? constraints.maxWidth
               : 0.0;
-
           final surfaceHeight = constraints.maxHeight.isFinite
               ? constraints.maxHeight
               : 0.0;
@@ -145,73 +101,43 @@ class ProductInfoOverlay extends StatelessWidget {
             return const SizedBox.shrink();
           }
 
-          final referenceSurfaceWidth = isUnified
-              ? referenceSurfaceWidthOf(
-                  context,
-                  displayDirection: settings.displayDirection,
-                )
-              : 0.0;
-
-          if (isUnified && referenceSurfaceWidth <= 0) {
+          final referenceSurfaceWidth = referenceSurfaceWidthOf(
+            context,
+            displayDirection: settings.displayDirection,
+          );
+          if (referenceSurfaceWidth <= 0) {
             return const SizedBox.shrink();
           }
 
-          final nameChild = isUnified
-              ? _unifiedBar(
-                  bar: settings.productNameBar,
-                  text: nameText!,
-                  isPrice: false,
-                  surfaceWidth: surfaceWidth,
-                  referenceSurfaceWidth: referenceSurfaceWidth,
-                  key: 'product-name-display-bar',
-                )
-              : _legacyBar(
-                  bar: settings.productNameBar,
-                  child: nameBar,
-                  key: 'product-name-display-bar',
-                  surfaceWidth: surfaceWidth,
-                );
-
-          final priceChild = isUnified
-              ? _unifiedBar(
-                  bar: settings.productPriceBar,
-                  text: priceText!,
-                  isPrice: true,
-                  surfaceWidth: surfaceWidth,
-                  referenceSurfaceWidth: referenceSurfaceWidth,
-                  key: 'product-price-display-bar',
-                )
-              : _legacyBar(
-                  bar: settings.productPriceBar,
-                  child: priceBar,
-                  key: 'product-price-display-bar',
-                  surfaceWidth: surfaceWidth,
-                );
+          final nameChild = _unifiedBar(
+            bar: settings.productNameBar,
+            text: nameText,
+            isPrice: false,
+            surfaceWidth: surfaceWidth,
+            referenceSurfaceWidth: referenceSurfaceWidth,
+            key: 'product-name-display-bar',
+            badgeText: badgeText,
+          );
+          final priceChild = _unifiedBar(
+            bar: settings.productPriceBar,
+            text: priceText,
+            isPrice: true,
+            surfaceWidth: surfaceWidth,
+            referenceSurfaceWidth: referenceSurfaceWidth,
+            key: 'product-price-display-bar',
+            originalPriceText: originalPriceText,
+          );
 
           return CustomMultiChildLayout(
             delegate: _ProductInfoOverlayLayoutDelegate(
-              nameX: _normalizedPosition(
-                settings.productNameBar.positionX,
-              ),
-              nameY: _normalizedPosition(
-                settings.productNameBar.positionY,
-              ),
-              priceX: _normalizedPosition(
-                settings.productPriceBar.positionX,
-              ),
-              priceY: _normalizedPosition(
-                settings.productPriceBar.positionY,
-              ),
+              nameX: _normalizedPosition(settings.productNameBar.positionX),
+              nameY: _normalizedPosition(settings.productNameBar.positionY),
+              priceX: _normalizedPosition(settings.productPriceBar.positionX),
+              priceY: _normalizedPosition(settings.productPriceBar.positionY),
             ),
             children: [
-              LayoutId(
-                id: _ProductInfoOverlaySlot.name,
-                child: nameChild,
-              ),
-              LayoutId(
-                id: _ProductInfoOverlaySlot.price,
-                child: priceChild,
-              ),
+              LayoutId(id: _ProductInfoOverlaySlot.name, child: nameChild),
+              LayoutId(id: _ProductInfoOverlaySlot.price, child: priceChild),
             ],
           );
         },

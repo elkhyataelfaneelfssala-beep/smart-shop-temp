@@ -27,6 +27,8 @@ class ProductInfoBar extends StatelessWidget {
     required this.surfaceWidth,
     required this.referenceSurfaceWidth,
     required this.isPrice,
+    this.badgeText,
+    this.originalPriceText,
   });
 
   final ProductInfoBarSettings settings;
@@ -39,6 +41,8 @@ class ProductInfoBar extends StatelessWidget {
   final double referenceSurfaceWidth;
 
   final bool isPrice;
+  final String? badgeText;
+  final String? originalPriceText;
 
   /// The current full-screen font sizes are 30 for the name
   /// and 27 for the price.
@@ -193,14 +197,50 @@ class ProductInfoBar extends StatelessWidget {
       style: _textStyle,
     );
 
-    if (!isPrice) {
-      return textWidget;
+    // Preserve the original rendering tree exactly when optional content is absent.
+    if (badgeText == null && originalPriceText == null) {
+      if (!isPrice) return textWidget;
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.center,
+        child: textWidget,
+      );
     }
 
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!isPrice && badgeText != null)
+          Padding(
+            padding: EdgeInsets.only(bottom: _size(3)),
+            child: Text(
+              badgeText!,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: const Color(0xFFFFD36A),
+                fontSize: _size(14),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        textWidget,
+        if (isPrice && originalPriceText != null)
+          Text(
+            originalPriceText!,
+            textAlign: TextAlign.center,
+            style: _textStyle.copyWith(
+              fontSize: _size(20),
+              decoration: TextDecoration.lineThrough,
+            ),
+          ),
+      ],
+    );
+
+    if (!isPrice) return content;
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.center,
-      child: textWidget,
+      child: content,
     );
   }
 

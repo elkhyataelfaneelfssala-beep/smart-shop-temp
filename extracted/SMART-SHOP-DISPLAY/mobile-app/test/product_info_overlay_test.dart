@@ -34,7 +34,7 @@ Future<void> _pumpUnified(
           child: SizedBox(
             width: size.width,
             height: size.height,
-            child: ProductInfoOverlay.fromText(
+            child: ProductInfoOverlay(
               settings: settings,
               nameText: name,
               priceText: price,
@@ -292,124 +292,9 @@ void main() {
     });
   });
 
-  group('ProductInfoOverlay legacy constructor', () {
-    testWidgets('keeps rendering both legacy widgets', (tester) async {
-      const settings = StoreDisplaySettings(
-        productNameBar: ProductInfoBarSettings(
-          positionX: 0.25,
-          positionY: 0.25,
-        ),
-        productPriceBar: ProductInfoBarSettings(
-          positionX: 0.75,
-          positionY: 0.75,
-        ),
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              width: 320,
-              height: 180,
-              child: ProductInfoOverlay(
-                settings: settings,
-                inset: 0,
-                nameBar: const SizedBox(
-                  key: ValueKey('legacy-name'),
-                  width: 40,
-                  height: 20,
-                ),
-                priceBar: const SizedBox(
-                  key: ValueKey('legacy-price'),
-                  width: 30,
-                  height: 16,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-
-      await tester.pump();
-
-      expect(find.byKey(const ValueKey('legacy-name')), findsOneWidget);
-      expect(find.byKey(const ValueKey('legacy-price')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets(
-      'positions legacy bars at intermediate normalized centers with inset',
-      (tester) async {
-        const settings = StoreDisplaySettings(
-          productNameBar: ProductInfoBarSettings(
-            positionX: 0.25,
-            positionY: 0.5,
-          ),
-          productPriceBar: ProductInfoBarSettings(
-            positionX: 0.75,
-            positionY: 0.5,
-          ),
-        );
-
-        const nameKey = ValueKey('legacy-intermediate-name');
-        const priceKey = ValueKey('legacy-intermediate-price');
-
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: Center(
-                child: SizedBox(
-                  width: 400,
-                  height: 300,
-                  child: ProductInfoOverlay(
-                    settings: settings,
-                    inset: 10,
-                    nameBar: const SizedBox(
-                      key: nameKey,
-                      width: 100,
-                      height: 40,
-                    ),
-                    priceBar: const SizedBox(
-                      key: priceKey,
-                      width: 100,
-                      height: 40,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-
-        await tester.pump();
-
-        final overlayRect = tester.getRect(
-          find.byType(ProductInfoOverlay),
-        );
-        final nameRect = tester.getRect(find.byKey(nameKey));
-        final priceRect = tester.getRect(find.byKey(priceKey));
-
-        expect(overlayRect.size, const Size(400, 300));
-        expect(nameRect.size, const Size(100, 40));
-        expect(priceRect.size, const Size(100, 40));
-
-        expect(
-          nameRect.center,
-          overlayRect.topLeft + const Offset(105, 150),
-        );
-        expect(
-          priceRect.center,
-          overlayRect.topLeft + const Offset(295, 150),
-        );
-
-        expect(tester.takeException(), isNull);
-      },
-    );
-  });
-
   group('ProductInfoOverlay preview and playback consistency', () {
     testWidgets(
-      'shared overlay preserves normalized bar positions and scale across preview and playback sizes',
+      'shared overlay keeps normalized centers and scales bar width with the surface',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 800);
         tester.view.devicePixelRatio = 1;
@@ -431,7 +316,7 @@ void main() {
 
         Future<({Rect name, Rect price, Rect bounds})> render(
           Size size,
-          String key,
+          String label,
         ) async {
           await tester.pumpWidget(
             MaterialApp(
@@ -442,87 +327,56 @@ void main() {
                     height: size.height,
                     child: ProductInfoOverlay(
                       settings: settings,
+                      nameText: 'Tea',
+                      priceText: '10 MAD',
                       inset: 0,
-                      nameBar: const SizedBox(
-                        key: ValueKey('name-bar'),
-                        width: 40,
-                        height: 20,
-                      ),
-                      priceBar: const SizedBox(
-                        key: ValueKey('price-bar'),
-                        width: 30,
-                        height: 16,
-                      ),
                     ),
                   ),
                 ),
               ),
             ),
           );
-
           await tester.pump();
 
-          final name = find.byKey(const ValueKey('name-bar'));
-          final price = find.byKey(const ValueKey('price-bar'));
-          final overlay = find.byType(ProductInfoOverlay);
-
-          expect(name, findsOneWidget, reason: key);
-          expect(price, findsOneWidget, reason: key);
-          expect(overlay, findsOneWidget, reason: key);
-
-          final bounds = tester.getRect(overlay);
-
+          final overlayFinder = find.byType(ProductInfoOverlay);
+          final nameFinder = find.byKey(
+            const ValueKey('product-name-display-bar'),
+          );
+          final priceFinder = find.byKey(
+            const ValueKey('product-price-display-bar'),
+          );
+          expect(overlayFinder, findsOneWidget, reason: label);
+          expect(nameFinder, findsOneWidget, reason: label);
+          expect(priceFinder, findsOneWidget, reason: label);
+          final bounds = tester.getRect(overlayFinder);
           return (
-            name: tester.getRect(name).shift(-bounds.topLeft),
-            price: tester.getRect(price).shift(-bounds.topLeft),
+            name: tester.getRect(nameFinder).shift(-bounds.topLeft),
+            price: tester.getRect(priceFinder).shift(-bounds.topLeft),
             bounds: bounds,
           );
         }
 
-        final preview = await render(
-          const Size(320, 180),
-          'preview',
-        );
-
-        final playback = await render(
-          const Size(960, 540),
-          'playback',
-        );
+        final phone = await render(const Size(320, 180), '320x180');
+        final tv = await render(const Size(960, 540), '960x540');
 
         expect(
-          playback.name.center.dx / playback.bounds.width,
-          closeTo(
-            preview.name.center.dx / preview.bounds.width,
-            0.01,
-          ),
+          tv.name.center.dx / tv.bounds.width,
+          closeTo(phone.name.center.dx / phone.bounds.width, 0.01),
         );
-
         expect(
-          playback.name.center.dy / playback.bounds.height,
-          closeTo(
-            preview.name.center.dy / preview.bounds.height,
-            0.01,
-          ),
+          tv.name.center.dy / tv.bounds.height,
+          closeTo(phone.name.center.dy / phone.bounds.height, 0.01),
         );
-
         expect(
-          playback.price.center.dx / playback.bounds.width,
-          closeTo(
-            preview.price.center.dx / preview.bounds.width,
-            0.01,
-          ),
+          tv.price.center.dx / tv.bounds.width,
+          closeTo(phone.price.center.dx / phone.bounds.width, 0.01),
         );
-
         expect(
-          playback.price.center.dy / playback.bounds.height,
-          closeTo(
-            preview.price.center.dy / preview.bounds.height,
-            0.01,
-          ),
+          tv.price.center.dy / tv.bounds.height,
+          closeTo(phone.price.center.dy / phone.bounds.height, 0.01),
         );
-
-        expect(playback.name.size, preview.name.size);
-        expect(playback.price.size, preview.price.size);
+        expect(tv.name.width / phone.name.width, closeTo(3, 0.05));
+        expect(tv.price.width / phone.price.width, closeTo(3, 0.05));
         expect(tester.takeException(), isNull);
       },
     );
