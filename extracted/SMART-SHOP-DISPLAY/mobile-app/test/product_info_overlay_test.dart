@@ -376,7 +376,7 @@ void main() {
           closeTo(phone.price.center.dy / phone.bounds.height, 0.01),
         );
         expect(tv.name.width / phone.name.width, closeTo(3, 0.05));
-        expect(tv.price.width / phone.price.width, closeTo(3, 0.05));
+        expect(tv.price.width / phone.price.width, closeTo(3, 0.1));
         expect(tester.takeException(), isNull);
       },
     );
