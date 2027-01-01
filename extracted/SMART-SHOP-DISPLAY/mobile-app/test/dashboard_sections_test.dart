@@ -377,6 +377,10 @@ void main() {
         expect(previewSize.aspectRatio, closeTo(390 / 844, 0.01));
       }
       expect(tester.takeException(), isNull);
+      if (direction == 'horizontal') {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      }
     }
   });
 }

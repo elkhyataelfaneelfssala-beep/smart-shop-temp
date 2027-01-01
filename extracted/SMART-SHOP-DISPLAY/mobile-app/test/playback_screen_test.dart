@@ -762,11 +762,17 @@ void main() {
 
     testWidgets('playback requests configured orientations and restores defaults',
         (tester) async {
-      final orientationCalls = <List<String>>[];
+      final orientationCalls = <List<DeviceOrientation>>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'SystemChrome.setPreferredOrientations') {
-          orientationCalls.add(List<String>.from(call.arguments as List));
+          orientationCalls.add(
+            (call.arguments as List)
+                .map((value) => DeviceOrientation.values.firstWhere(
+                      (orientation) => orientation.toString() == value,
+                    ))
+                .toList(),
+          );
         }
         return null;
       });
@@ -777,7 +783,7 @@ void main() {
 
       Future<void> verifyDirection(
         String direction,
-        List<String> expectedOrientations,
+        List<DeviceOrientation> expectedOrientations,
       ) async {
         orientationCalls.clear();
         await tester.pumpWidget(MaterialApp(
@@ -800,16 +806,22 @@ void main() {
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
-        expect(orientationCalls, [expectedOrientations, <String>[]]);
+        expect(orientationCalls, [expectedOrientations, <DeviceOrientation>[]]);
       }
 
       await verifyDirection(
         'horizontal',
-        const ['landscapeLeft', 'landscapeRight'],
+        const [
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ],
       );
       await verifyDirection(
         'vertical',
-        const ['portraitUp', 'portraitDown'],
+        const [
+          DeviceOrientation.portraitUp,
+          DeviceOrientation.portraitDown,
+        ],
       );
     });
   });

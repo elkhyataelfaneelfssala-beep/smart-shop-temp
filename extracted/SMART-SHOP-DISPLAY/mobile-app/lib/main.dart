@@ -2704,7 +2704,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _sectionCard(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(t.get('displayPreview'), style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 12),
-      Center(
+      Align(
+        alignment: Alignment.center,
+        heightFactor: 1,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 420),
           child: AspectRatio(
