@@ -728,7 +728,6 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
-  }
     testWidgets('catalog playback uses the horizontal 16:9 display surface',
         (tester) async {
       tester.view.physicalSize = const Size(800, 600);
