@@ -223,7 +223,7 @@ void main() {
   });
 
   setUp(() => SharedPreferences.setMockInitialValues({
-    'smart_shop_display_products_v1': jsonEncode([{'name':'منتج اختبار','price':75,'currency':'MAD','imagePaths':[]}]),
+    'smart_shop_display_products_v1': jsonEncode([{'name':'منتج اختبار','price':75,'currency':'MAD','imagePaths':['/tmp/editor-test.jpg']}]),
     StoreDisplaySettings.storeNameKey: 'متجر الاختبار',
     StoreDisplaySettings.storeTypeKey: 'grocery',
     StoreDisplaySettings.storeTypeSelectionCompletedKey: true,
@@ -342,8 +342,12 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back).first);
     await tester.pumpAndSettle();
     var preferences = await SharedPreferences.getInstance();
-    var restored = await StoreDisplaySettings.load(preferences);
-    expect(restored.productNameBar.scale, 1.0);
+    var rawProducts = jsonDecode(
+      preferences.getString('smart_shop_display_products_v1')!,
+    ) as List<dynamic>;
+    var rawProduct = Map<String, dynamic>.from(rawProducts.single as Map);
+    var imageSettings = rawProduct['imageDisplaySettings'] as List<dynamic>;
+    expect(imageSettings[0], isNull);
 
     await _openProductBarEditor(tester);
     await tester.pumpAndSettle();
@@ -352,11 +356,17 @@ void main() {
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
     preferences = await SharedPreferences.getInstance();
-    restored = await StoreDisplaySettings.load(preferences);
-    expect(restored.productNameBar.scale, greaterThan(1.0));
-    expect(restored.productPriceBar.scale, 1.0);
+    rawProducts = jsonDecode(
+      preferences.getString('smart_shop_display_products_v1')!,
+    ) as List<dynamic>;
+    rawProduct = Map<String, dynamic>.from(rawProducts.single as Map);
+    imageSettings = rawProduct['imageDisplaySettings'] as List<dynamic>;
+    final savedImageSettings = Map<String, dynamic>.from(imageSettings[0] as Map);
+    final nameBar = Map<String, dynamic>.from(savedImageSettings['nameBar'] as Map);
+    final priceBar = Map<String, dynamic>.from(savedImageSettings['priceBar'] as Map);
+    expect(nameBar['scale'] as num, greaterThan(1.0));
+    expect(priceBar['scale'] as num, 1.0);
   });
-
   testWidgets('media library supports selection, activation and deletion of an inactive asset',
       (tester) async {
     final adapter = FakeMediaStorageAdapter();
@@ -556,8 +566,22 @@ void main() {
     'editor and ProductInfoOverlay preserve the same normalized name-bar center',
     (tester) async {
       final preferences = await SharedPreferences.getInstance();
-      await preferences.setDouble('${StoreDisplaySettings.productNameBarPrefix}_position_x', 0.35);
-      await preferences.setDouble('${StoreDisplaySettings.productNameBarPrefix}_position_y', 0.65);
+      await preferences.setString(
+        'smart_shop_display_products_v1',
+        jsonEncode([
+          {
+            'name': 'منتج اختبار',
+            'price': 75,
+            'currency': 'MAD',
+            'imagePaths': ['/tmp/editor-test.jpg'],
+            'imageDisplaySettings': [
+              {
+                'nameBar': {'positionX': 0.35, 'positionY': 0.65},
+              },
+            ],
+          },
+        ]),
+      );
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
       await _openProductBarEditor(tester);
@@ -623,8 +647,22 @@ void main() {
     'editor drag applies the measured offset and persists normalized coordinates including both clamps',
     (tester) async {
       final preferences = await SharedPreferences.getInstance();
-      await preferences.setDouble('${StoreDisplaySettings.productNameBarPrefix}_position_x', 0.35);
-      await preferences.setDouble('${StoreDisplaySettings.productNameBarPrefix}_position_y', 0.65);
+      await preferences.setString(
+        'smart_shop_display_products_v1',
+        jsonEncode([
+          {
+            'name': 'منتج اختبار',
+            'price': 75,
+            'currency': 'MAD',
+            'imagePaths': ['/tmp/editor-test.jpg'],
+            'imageDisplaySettings': [
+              {
+                'nameBar': {'positionX': 0.35, 'positionY': 0.65},
+              },
+            ],
+          },
+        ]),
+      );
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
       await _openProductBarEditor(tester);
@@ -653,9 +691,13 @@ void main() {
           (finalCenter.dy - editorSurface.top) / editorSurface.height;
       await tester.tap(find.text('حفظ'));
       await tester.pumpAndSettle();
-      final saved = await StoreDisplaySettings.load(preferences);
-      expect(saved.productNameBar.positionX, closeTo(expectedX, 0.002));
-      expect(saved.productNameBar.positionY, closeTo(expectedY, 0.002));
+      final savedProducts = jsonDecode(
+        preferences.getString('smart_shop_display_products_v1')!,
+      ) as List<dynamic>;
+      final savedImageSettings = (savedProducts.single as Map)['imageDisplaySettings'] as List<dynamic>;
+      final savedNameBar = (savedImageSettings[0] as Map)['nameBar'] as Map;
+      expect(savedNameBar['positionX'] as num, closeTo(expectedX, 0.002));
+      expect(savedNameBar['positionY'] as num, closeTo(expectedY, 0.002));
 
       await _openProductBarEditor(tester);
       await tester.pumpAndSettle();
@@ -677,9 +719,13 @@ void main() {
       expect((clampedRect.top - clampSurface.top).abs(), lessThanOrEqualTo(0.5));
       await tester.tap(find.text('حفظ'));
       await tester.pumpAndSettle();
-      var finalSaved = await StoreDisplaySettings.load(preferences);
-      expect(finalSaved.productNameBar.positionX, 0.0);
-      expect(finalSaved.productNameBar.positionY, 0.0);
+      var savedProducts = jsonDecode(
+        preferences.getString('smart_shop_display_products_v1')!,
+      ) as List<dynamic>;
+      var savedImageSettings = (savedProducts.single as Map)['imageDisplaySettings'] as List<dynamic>;
+      var savedNameBar = (savedImageSettings[0] as Map)['nameBar'] as Map;
+      expect(savedNameBar['positionX'] as num, 0.0);
+      expect(savedNameBar['positionY'] as num, 0.0);
 
       await _openProductBarEditor(tester);
       await tester.pumpAndSettle();
@@ -701,9 +747,13 @@ void main() {
       expect((clampedRect.bottom - oppositeSurface.bottom).abs(), lessThanOrEqualTo(0.5));
       await tester.tap(find.text('حفظ'));
       await tester.pumpAndSettle();
-      finalSaved = await StoreDisplaySettings.load(preferences);
-      expect(finalSaved.productNameBar.positionX, 1.0);
-      expect(finalSaved.productNameBar.positionY, 1.0);
+      savedProducts = jsonDecode(
+        preferences.getString('smart_shop_display_products_v1')!,
+      ) as List<dynamic>;
+      savedImageSettings = (savedProducts.single as Map)['imageDisplaySettings'] as List<dynamic>;
+      savedNameBar = (savedImageSettings[0] as Map)['nameBar'] as Map;
+      expect(savedNameBar['positionX'] as num, 1.0);
+      expect(savedNameBar['positionY'] as num, 1.0);
       expect(tester.takeException(), isNull);
     },
   );
@@ -712,8 +762,22 @@ void main() {
     'editor arrow controls move exactly 0.05 and clamp both axes at zero and one',
     (tester) async {
       final preferences = await SharedPreferences.getInstance();
-      await preferences.setDouble('${StoreDisplaySettings.productNameBarPrefix}_position_x', 0.50);
-      await preferences.setDouble('${StoreDisplaySettings.productNameBarPrefix}_position_y', 0.50);
+      await preferences.setString(
+        'smart_shop_display_products_v1',
+        jsonEncode([
+          {
+            'name': 'منتج اختبار',
+            'price': 75,
+            'currency': 'MAD',
+            'imagePaths': ['/tmp/editor-test.jpg'],
+            'imageDisplaySettings': [
+              {
+                'nameBar': {'positionX': 0.50, 'positionY': 0.50},
+              },
+            ],
+          },
+        ]),
+      );
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
       await _openProductBarEditor(tester);
@@ -756,9 +820,13 @@ void main() {
       expect((lowerFrame.top - surface.top).abs(), lessThanOrEqualTo(0.5));
       await tester.tap(find.text('حفظ'));
       await tester.pumpAndSettle();
-      var saved = await StoreDisplaySettings.load(preferences);
-      expect(saved.productNameBar.positionX, 0.0);
-      expect(saved.productNameBar.positionY, 0.0);
+      var savedProducts = jsonDecode(
+        preferences.getString('smart_shop_display_products_v1')!,
+      ) as List<dynamic>;
+      var savedImageSettings = (savedProducts.single as Map)['imageDisplaySettings'] as List<dynamic>;
+      var savedNameBar = (savedImageSettings[0] as Map)['nameBar'] as Map;
+      expect(savedNameBar['positionX'] as num, 0.0);
+      expect(savedNameBar['positionY'] as num, 0.0);
 
       await _openProductBarEditor(tester);
       await tester.pumpAndSettle();
@@ -778,9 +846,13 @@ void main() {
       expect((upperFrame.bottom - upperSurface.bottom).abs(), lessThanOrEqualTo(0.5));
       await tester.tap(find.text('حفظ'));
       await tester.pumpAndSettle();
-      saved = await StoreDisplaySettings.load(preferences);
-      expect(saved.productNameBar.positionX, 1.0);
-      expect(saved.productNameBar.positionY, 1.0);
+      savedProducts = jsonDecode(
+        preferences.getString('smart_shop_display_products_v1')!,
+      ) as List<dynamic>;
+      savedImageSettings = (savedProducts.single as Map)['imageDisplaySettings'] as List<dynamic>;
+      savedNameBar = (savedImageSettings[0] as Map)['nameBar'] as Map;
+      expect(savedNameBar['positionX'] as num, 1.0);
+      expect(savedNameBar['positionY'] as num, 1.0);
       expect(tester.takeException(), isNull);
     },
   );
@@ -1269,7 +1341,9 @@ void main() {
         preferences.getString('smart_shop_display_selected_playlist_v1'),
         playlistId,
       );
-      expect(find.text('Membership target'), findsOneWidget);
+      await _openProductBarEditor(tester);
+      expect(find.byKey(const ValueKey('editor-image-counter')), findsOneWidget);
+      expect(find.text('1 / 2'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

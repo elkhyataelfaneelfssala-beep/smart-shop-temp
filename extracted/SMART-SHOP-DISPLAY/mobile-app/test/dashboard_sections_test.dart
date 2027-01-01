@@ -287,7 +287,7 @@ void main() {
       (tester) async {
     SharedPreferences.setMockInitialValues({
       'smart_shop_display_products_v1':
-          '[{"name":"منتج الاختبار","price":70,"currency":"MAD","imagePaths":[]}]',
+          '[{"name":"منتج الاختبار","price":70,"currency":"MAD","imagePaths":["/tmp/editor-test.jpg"]}]',
     });
     for (final size in [
       const Size(320, 640),
@@ -319,7 +319,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({
       'smart_shop_display_products_v1':
-          '[{"name":"منتج تجريبي","price":70,"currency":"MAD","imagePaths":[]}]',
+          '[{"name":"منتج تجريبي","price":70,"currency":"MAD","imagePaths":["/tmp/editor-test.jpg"]}]',
     });
     await tester.pumpWidget(buildDashboard());
     await tester.pumpAndSettle();
@@ -339,7 +339,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({
       'smart_shop_display_products_v1':
-          '[{"name":"منتج الاختبار","price":70,"currency":"MAD","imagePaths":[]}]',
+          '[{"name":"منتج الاختبار","price":70,"currency":"MAD","imagePaths":["/tmp/editor-test.jpg"]}]',
     });
     await tester.pumpWidget(buildDashboard());
     await tester.pumpAndSettle();
@@ -352,7 +352,7 @@ void main() {
   });
 
   testWidgets('product bar editor shows active forbidden zones', (tester) async {
-    const products = '[{"name":"منتج الاختبار","price":70,"currency":"MAD","imagePaths":[]}]';
+    const products = '[{"name":"منتج الاختبار","price":70,"currency":"MAD","imagePaths":["/tmp/editor-test.jpg"]}]';
     SharedPreferences.setMockInitialValues({
       'smart_shop_display_products_v1': products,
     });
