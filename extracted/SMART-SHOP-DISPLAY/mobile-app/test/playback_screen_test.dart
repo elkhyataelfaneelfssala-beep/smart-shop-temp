@@ -728,5 +728,36 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  }
+    testWidgets('catalog playback uses the horizontal 16:9 display surface',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(MaterialApp(
+        home: PlaybackScreen(
+          items: const <PlaybackPlanItem>[],
+          baseDirectory: '/unused',
+          catalogItems: const [
+            CatalogDisplayItem(
+              name: 'Surface product',
+              priceText: '90 MAD',
+              imagePath: null,
+            ),
+          ],
+          storeSettings: const StoreDisplaySettings(
+            displayDirection: 'horizontal',
+          ),
+        ),
+      ));
+      await tester.pump();
+
+      final surface = find.byKey(const ValueKey('playback-display-surface'));
+      expect(surface, findsOneWidget);
+      expect(tester.getSize(surface).aspectRatio, closeTo(16 / 9, 0.01));
+      expect(tester.takeException(), isNull);
+    });
   });
 }

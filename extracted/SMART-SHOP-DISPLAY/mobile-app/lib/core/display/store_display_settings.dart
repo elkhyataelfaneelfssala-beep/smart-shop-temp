@@ -1,6 +1,10 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'legacy_display_preferences_migration.dart';
 
+/// Returns the reference aspect ratio for the configured display surface.
+double displaySurfaceAspectRatio(String? displayDirection) =>
+    displayDirection == 'vertical' ? 9 / 16 : 16 / 9;
+
 enum ProductInfoBackground {
   none('none'),
   translucent('translucent'),

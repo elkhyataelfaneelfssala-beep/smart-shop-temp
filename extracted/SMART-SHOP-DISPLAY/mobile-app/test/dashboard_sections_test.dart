@@ -329,4 +329,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('product bar editor uses the horizontal 16:9 display surface',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      'smart_shop_display_products_v1':
+          '[{"name":"منتج الاختبار","price":70,"currency":"MAD","imagePaths":[]}]',
+    });
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+    await openProductBarEditor(tester);
+
+    final surface = find.byKey(const ValueKey('editor-display-surface'));
+    expect(surface, findsOneWidget);
+    expect(tester.getSize(surface).aspectRatio, closeTo(16 / 9, 0.01));
+    expect(tester.takeException(), isNull);
+  });
 }

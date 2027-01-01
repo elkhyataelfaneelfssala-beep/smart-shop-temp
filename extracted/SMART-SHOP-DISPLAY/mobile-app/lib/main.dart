@@ -2342,8 +2342,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 builder: (context, bodyConstraints) => Column(
                   children: [
                   Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) => Stack(
+                    child: Center(
+                      child: AspectRatio(
+                        key: const ValueKey('editor-display-surface'),
+                        aspectRatio: displaySurfaceAspectRatio(
+                          _storeSettings.displayDirection,
+                        ),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) => Stack(
                         fit: StackFit.expand,
                         clipBehavior: Clip.hardEdge,
                         children: [
@@ -2388,6 +2394,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                           ),
                         ],
+                      ),
+                        ),
                       ),
                     ),
                   ),

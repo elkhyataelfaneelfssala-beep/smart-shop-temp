@@ -377,15 +377,23 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   Widget _catalogProductContent(CatalogDisplayItem product) {
     final template = widget.storeSettings.displayTemplate;
     final imagePath = product.imagePath;
-    return Stack(fit: StackFit.expand, children: [
-      if (imagePath == null || imagePath.isEmpty)
-        const ColoredBox(color: Color(0xFF20242B),
-          child: Center(child: Icon(Icons.inventory_2_outlined, color: Colors.white70, size: 120)))
-      else
-        StoreDisplayImage(imagePath: imagePath, template: template,
-          imageKey: ValueKey(imagePath)),
-      _catalogProductInfo(product, compact: template == StoreDisplayTemplate.infoBar),
-    ]);
+    return Center(
+      child: AspectRatio(
+        key: const ValueKey('playback-display-surface'),
+        aspectRatio: displaySurfaceAspectRatio(
+          widget.storeSettings.displayDirection,
+        ),
+        child: Stack(fit: StackFit.expand, children: [
+          if (imagePath == null || imagePath.isEmpty)
+            const ColoredBox(color: Color(0xFF20242B),
+              child: Center(child: Icon(Icons.inventory_2_outlined, color: Colors.white70, size: 120)))
+          else
+            StoreDisplayImage(imagePath: imagePath, template: template,
+              imageKey: ValueKey(imagePath)),
+          _catalogProductInfo(product, compact: template == StoreDisplayTemplate.infoBar),
+        ]),
+      ),
+    );
   }
 
   File _fileFor(PlaybackPlanItem item) {
