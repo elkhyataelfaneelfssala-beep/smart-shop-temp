@@ -3,6 +3,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' as crypto;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/cupertino.dart';
@@ -904,4 +906,445 @@ void main() {
       }
     }
   });
+
+  testWidgets(
+    '4A: editor navigation and counter include only images from active playlist',
+    (tester) async {
+      final first = Product(
+        id: '4a-active-first',
+        name: 'Active first',
+        price: 31,
+        currency: 'MAD',
+        imagePaths: const ['active-first-a.jpg', 'active-first-b.jpg'],
+        imageDisplaySettings: const [null, null],
+      );
+      final second = Product(
+        id: '4a-active-second',
+        name: 'Active second',
+        price: 42,
+        currency: 'MAD',
+        imagePaths: const ['active-second-a.jpg'],
+        imageDisplaySettings: const [null],
+      );
+      String productKey(Product product) => crypto.sha256
+          .convert(utf8.encode(jsonEncode(product.toJson())))
+          .toString();
+      const playlistId = '4a-active-playlist';
+      final productsJson = jsonEncode([first.toJson(), second.toJson()]);
+      final playlistsJson = jsonEncode([
+        {
+          'id': playlistId,
+          'name': '4A active playlist',
+          'productKeys': [productKey(first), productKey(second)],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({
+        'smart_shop_display_products_v1': productsJson,
+        'smart_shop_display_playlists_v1': playlistsJson,
+        'smart_shop_display_selected_playlist_v1': playlistId,
+        StoreDisplaySettings.storeNameKey: 'متجر الاختبار',
+        StoreDisplaySettings.storeTypeKey: 'grocery',
+        StoreDisplaySettings.storeTypeSelectionCompletedKey: true,
+      });
+
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await _openProductBarEditor(tester);
+
+      final counter = find.byKey(const ValueKey('editor-image-counter'));
+      final background = find.byKey(
+        const ValueKey('editor-background-image'),
+      );
+      expect(tester.widget<Text>(counter).data, '1 / 3');
+      expect(tester.widget<StoreDisplayImage>(background).imagePath,
+          'active-first-a.jpg');
+      expect(tester.widget<IconButton>(
+        find.byKey(const ValueKey('editor-previous-image')),
+      ).onPressed, isNull);
+
+      await tester.tap(find.byKey(const ValueKey('editor-next-image')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(counter).data, '2 / 3');
+      expect(tester.widget<StoreDisplayImage>(background).imagePath,
+          'active-first-b.jpg');
+
+      await tester.tap(find.byKey(const ValueKey('editor-next-image')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(counter).data, '3 / 3');
+      expect(tester.widget<StoreDisplayImage>(background).imagePath,
+          'active-second-a.jpg');
+      expect(tester.widget<IconButton>(
+        find.byKey(const ValueKey('editor-next-image')),
+      ).onPressed, isNull);
+
+      await tester.tap(find.byKey(const ValueKey('editor-previous-image')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(counter).data, '2 / 3');
+      expect(tester.widget<StoreDisplayImage>(background).imagePath,
+          'active-first-b.jpg');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    '4A: product outside active playlist is excluded from editor',
+    (tester) async {
+      final active = Product(
+        id: '4a-only-active',
+        name: 'Visible active product',
+        price: 19,
+        currency: 'MAD',
+        imagePaths: const ['only-active.jpg'],
+        imageDisplaySettings: const [null],
+      );
+      final outside = Product(
+        id: '4a-outside',
+        name: 'Outside product must not appear',
+        price: 99,
+        currency: 'MAD',
+        imagePaths: const ['outside-playlist.jpg'],
+        imageDisplaySettings: const [null],
+      );
+      String productKey(Product product) => crypto.sha256
+          .convert(utf8.encode(jsonEncode(product.toJson())))
+          .toString();
+      const playlistId = '4a-restricted-playlist';
+      final productsJson = jsonEncode([active.toJson(), outside.toJson()]);
+      final playlistsJson = jsonEncode([
+        {
+          'id': playlistId,
+          'name': 'Restricted playlist',
+          'productKeys': [productKey(active)],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({
+        'smart_shop_display_products_v1': productsJson,
+        'smart_shop_display_playlists_v1': playlistsJson,
+        'smart_shop_display_selected_playlist_v1': playlistId,
+        StoreDisplaySettings.storeNameKey: 'متجر الاختبار',
+        StoreDisplaySettings.storeTypeKey: 'grocery',
+        StoreDisplaySettings.storeTypeSelectionCompletedKey: true,
+      });
+
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await _openProductBarEditor(tester);
+
+      expect(tester.widget<Text>(
+        find.byKey(const ValueKey('editor-image-counter')),
+      ).data, '1 / 1');
+      expect(tester.widget<StoreDisplayImage>(
+        find.byKey(const ValueKey('editor-background-image')),
+      ).imagePath, 'only-active.jpg');
+      expect(find.text('Outside product must not appear'), findsNothing);
+      expect(find.text('outside-playlist.jpg'), findsNothing);
+      final preferences = await SharedPreferences.getInstance();
+      expect(
+        preferences.getString('smart_shop_display_products_v1'),
+        productsJson,
+      );
+      expect(
+        preferences.getString('smart_shop_display_playlists_v1'),
+        playlistsJson,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    '4A: saving one image keeps the other image settings null in raw JSON',
+    (tester) async {
+      final product = Product(
+        id: '4a-edit-one-image',
+        name: 'Two image product',
+        price: 57,
+        currency: 'MAD',
+        imagePaths: const ['editable-image.jpg', 'untouched-image.jpg'],
+        imageDisplaySettings: const [null, null],
+      );
+      String productKey(Product value) => crypto.sha256
+          .convert(utf8.encode(jsonEncode(value.toJson())))
+          .toString();
+      const playlistId = '4a-one-image-playlist';
+      final productsJson = jsonEncode([product.toJson()]);
+      final playlistsJson = jsonEncode([
+        {
+          'id': playlistId,
+          'name': 'One image edit',
+          'productKeys': [productKey(product)],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({
+        'smart_shop_display_products_v1': productsJson,
+        'smart_shop_display_playlists_v1': playlistsJson,
+        'smart_shop_display_selected_playlist_v1': playlistId,
+        StoreDisplaySettings.storeNameKey: 'متجر الاختبار',
+        StoreDisplaySettings.storeTypeKey: 'grocery',
+        StoreDisplaySettings.storeTypeSelectionCompletedKey: true,
+      });
+
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await _openProductBarEditor(tester);
+      await tester.tap(find.byTooltip('يمين'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('حفظ'));
+      await tester.pumpAndSettle();
+
+      final preferences = await SharedPreferences.getInstance();
+      final savedProducts = jsonDecode(
+        preferences.getString('smart_shop_display_products_v1')!,
+      ) as List<dynamic>;
+      final savedProduct = Map<String, dynamic>.from(savedProducts.single as Map);
+      final imageSettings = savedProduct['imageDisplaySettings'] as List<dynamic>;
+      expect(savedProduct['id'], product.id);
+      expect(imageSettings, hasLength(2));
+      expect(imageSettings[0], isA<Map>());
+      final firstSettings = Map<String, dynamic>.from(imageSettings[0] as Map);
+      final firstNameBar = Map<String, dynamic>.from(
+        firstSettings['nameBar'] as Map,
+      );
+      expect(firstNameBar['positionX'] as num, greaterThan(0.5));
+      expect(imageSettings[1], isNull);
+      expect(
+        jsonDecode(
+          preferences.getString('smart_shop_display_playlists_v1')!,
+        ),
+        isA<List<dynamic>>(),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    '4A: navigating without edits and saving creates no image settings',
+    (tester) async {
+      final product = Product(
+        id: '4a-navigation-only',
+        name: 'Navigation only product',
+        price: 63,
+        currency: 'MAD',
+        imagePaths: const ['navigation-a.jpg', 'navigation-b.jpg'],
+        imageDisplaySettings: const [null, null],
+      );
+      String productKey(Product value) => crypto.sha256
+          .convert(utf8.encode(jsonEncode(value.toJson())))
+          .toString();
+      const playlistId = '4a-navigation-playlist';
+      final productsJson = jsonEncode([product.toJson()]);
+      final playlistsJson = jsonEncode([
+        {
+          'id': playlistId,
+          'name': 'Navigation only',
+          'productKeys': [productKey(product)],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({
+        'smart_shop_display_products_v1': productsJson,
+        'smart_shop_display_playlists_v1': playlistsJson,
+        'smart_shop_display_selected_playlist_v1': playlistId,
+        StoreDisplaySettings.storeNameKey: 'متجر الاختبار',
+        StoreDisplaySettings.storeTypeKey: 'grocery',
+        StoreDisplaySettings.storeTypeSelectionCompletedKey: true,
+      });
+
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await _openProductBarEditor(tester);
+      await tester.tap(find.byKey(const ValueKey('editor-next-image')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(
+        find.byKey(const ValueKey('editor-image-counter')),
+      ).data, '2 / 2');
+      await tester.tap(find.byKey(const ValueKey('editor-previous-image')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(
+        find.byKey(const ValueKey('editor-image-counter')),
+      ).data, '1 / 2');
+      await tester.tap(find.text('حفظ'));
+      await tester.pumpAndSettle();
+
+      final preferences = await SharedPreferences.getInstance();
+      expect(
+        preferences.getString('smart_shop_display_products_v1'),
+        productsJson,
+      );
+      expect(
+        preferences.getString('smart_shop_display_playlists_v1'),
+        playlistsJson,
+      );
+      final savedProducts = jsonDecode(
+        preferences.getString('smart_shop_display_products_v1')!,
+      ) as List<dynamic>;
+      final savedProduct = Map<String, dynamic>.from(savedProducts.single as Map);
+      expect(savedProduct['imageDisplaySettings'], [null, null]);
+      expect(find.byKey(const ValueKey('editor-display-surface')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    '4A: playlist membership follows the updated product key and preserves order',
+    (tester) async {
+      final edited = Product(
+        id: '4a-membership-edited',
+        name: 'Membership target',
+        price: 71,
+        currency: 'MAD',
+        imagePaths: const ['membership-image-a.jpg', 'membership-image-b.jpg'],
+        imageDisplaySettings: const [null, null],
+      );
+      final unchanged = Product(
+        id: '4a-membership-unchanged',
+        name: 'Unchanged playlist product',
+        price: 28,
+        currency: 'MAD',
+        imagePaths: const [],
+        imageDisplaySettings: const [],
+      );
+      String productKey(Product value) => crypto.sha256
+          .convert(utf8.encode(jsonEncode(value.toJson())))
+          .toString();
+      final oldEditedKey = productKey(edited);
+      final unchangedKey = productKey(unchanged);
+      const playlistId = '4a-membership-playlist';
+      final productsJson = jsonEncode([edited.toJson(), unchanged.toJson()]);
+      final playlistsJson = jsonEncode([
+        {
+          'id': playlistId,
+          'name': 'Ordered membership',
+          'productKeys': [oldEditedKey, unchangedKey, oldEditedKey],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({
+        'smart_shop_display_products_v1': productsJson,
+        'smart_shop_display_playlists_v1': playlistsJson,
+        'smart_shop_display_selected_playlist_v1': playlistId,
+        StoreDisplaySettings.storeNameKey: 'متجر الاختبار',
+        StoreDisplaySettings.storeTypeKey: 'grocery',
+        StoreDisplaySettings.storeTypeSelectionCompletedKey: true,
+      });
+
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await _openProductBarEditor(tester);
+      await tester.tap(find.byTooltip('يمين'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('حفظ'));
+      await tester.pumpAndSettle();
+
+      final preferences = await SharedPreferences.getInstance();
+      final savedProducts = jsonDecode(
+        preferences.getString('smart_shop_display_products_v1')!,
+      ) as List<dynamic>;
+      final savedEdited = Product.fromJson(
+        Map<String, dynamic>.from(savedProducts[0] as Map),
+      );
+      final savedUnchanged = Product.fromJson(
+        Map<String, dynamic>.from(savedProducts[1] as Map),
+      );
+      final newEditedKey = productKey(savedEdited);
+      expect(newEditedKey, isNot(oldEditedKey));
+      expect(productKey(savedUnchanged), unchangedKey);
+      expect(savedEdited.id, edited.id);
+      expect(savedUnchanged.id, unchanged.id);
+
+      final savedPlaylists = jsonDecode(
+        preferences.getString('smart_shop_display_playlists_v1')!,
+      ) as List<dynamic>;
+      final savedPlaylist = Map<String, dynamic>.from(
+        savedPlaylists.single as Map,
+      );
+      expect(savedPlaylist['id'], playlistId);
+      expect(savedPlaylist['productKeys'], [
+        newEditedKey,
+        unchangedKey,
+        newEditedKey,
+      ]);
+      expect(
+        (savedPlaylist['productKeys'] as List<dynamic>).length,
+        3,
+      );
+      expect(
+        preferences.getString('smart_shop_display_selected_playlist_v1'),
+        playlistId,
+      );
+      expect(find.text('Membership target'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    '4A: editor stays closed when active playlist has no images and does not fall back to products.first',
+    (tester) async {
+      final outsideFirst = Product(
+        id: '4a-outside-first',
+        name: 'Outside first with image',
+        price: 88,
+        currency: 'MAD',
+        imagePaths: const ['outside-first-image.jpg'],
+        imageDisplaySettings: const [null],
+      );
+      final activeWithoutImages = Product(
+        id: '4a-active-without-images',
+        name: 'Active product without images',
+        price: 16,
+        currency: 'MAD',
+        imagePaths: const [],
+        imageDisplaySettings: const [],
+      );
+      String productKey(Product value) => crypto.sha256
+          .convert(utf8.encode(jsonEncode(value.toJson())))
+          .toString();
+      const playlistId = '4a-no-active-images-playlist';
+      final productsJson = jsonEncode([
+        outsideFirst.toJson(),
+        activeWithoutImages.toJson(),
+      ]);
+      final playlistsJson = jsonEncode([
+        {
+          'id': playlistId,
+          'name': 'No active images',
+          'productKeys': [productKey(activeWithoutImages)],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({
+        'smart_shop_display_products_v1': productsJson,
+        'smart_shop_display_playlists_v1': playlistsJson,
+        'smart_shop_display_selected_playlist_v1': playlistId,
+        StoreDisplaySettings.storeNameKey: 'متجر الاختبار',
+        StoreDisplaySettings.storeTypeKey: 'grocery',
+        StoreDisplaySettings.storeTypeSelectionCompletedKey: true,
+      });
+
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      final editButton = find.byKey(
+        const ValueKey('edit-product-bars-button'),
+      );
+      await tester.ensureVisible(editButton);
+      await tester.pumpAndSettle();
+      await tester.tap(editButton);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('editor-display-surface')), findsNothing);
+      expect(find.byKey(const ValueKey('editor-image-counter')), findsNothing);
+      expect(find.byKey(const ValueKey('editor-background-image')), findsNothing);
+      final preferences = await SharedPreferences.getInstance();
+      expect(
+        preferences.getString('smart_shop_display_products_v1'),
+        productsJson,
+      );
+      expect(
+        preferences.getString('smart_shop_display_playlists_v1'),
+        playlistsJson,
+      );
+      expect(
+        preferences.getString('smart_shop_display_selected_playlist_v1'),
+        playlistId,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
 }
