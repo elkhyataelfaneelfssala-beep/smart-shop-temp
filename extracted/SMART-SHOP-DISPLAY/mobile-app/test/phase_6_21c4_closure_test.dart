@@ -1394,7 +1394,7 @@ void main() {
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
       final editButton = find.byKey(
-        const ValueKey('edit-product-bars-button'),
+        const ValueKey('home-card-style'),
       );
       await tester.ensureVisible(editButton);
       await tester.pumpAndSettle();

@@ -3020,15 +3020,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       const SizedBox(height: 5),
       Text(t.get('homePreviewHint'), style: Theme.of(context).textTheme.bodySmall),
-      Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: TextButton.icon(
-          key: const ValueKey('edit-product-bars-button'),
-          onPressed: _openProductBarLayoutEditor,
-          icon: const Icon(Icons.tune),
-          label: Text(t.get('customizeAppearance')),
-        ),
-      ),
     ]));
   }
 
