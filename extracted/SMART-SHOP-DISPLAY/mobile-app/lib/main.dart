@@ -3089,7 +3089,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Text('${t.get('playlistActive')}: $activeName'),
                 Text('${t.get('itemsCount')}: $activeCount'),
                 Text('${t.get('itemDuration')}: ${_storeSettings.itemDurationSeconds} ${t.get('secondsUnit')}'),
-                Text('${t.get('displayDirection')}: ${t.get(_storeSettings.displayDirection)}'),
+                Text('${t.get('displayDirection')}: ${t.get(switch (_storeSettings.displayDirection) { 'vertical' => 'vertical', _ => 'horizontal' })}'),
               ],
             ),
           ),
