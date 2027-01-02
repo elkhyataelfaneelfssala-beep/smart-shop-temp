@@ -1189,6 +1189,72 @@ void main() {
   );
 
   testWidgets(
+    '4D: apply to all copies current bars to every image on save',
+    (tester) async {
+      final product = Product(
+        id: '4d-apply-all-images',
+        name: 'Two image product',
+        price: 57,
+        currency: 'MAD',
+        imagePaths: const ['first-image.jpg', 'second-image.jpg'],
+        imageDisplaySettings: const [null, null],
+      );
+      String productKey(Product value) => crypto.sha256
+          .convert(utf8.encode(jsonEncode(value.toJson())))
+          .toString();
+      const playlistId = '4d-apply-all-playlist';
+      final productsJson = jsonEncode([product.toJson()]);
+      final playlistsJson = jsonEncode([
+        {
+          'id': playlistId,
+          'name': 'Apply all',
+          'productKeys': [productKey(product)],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({
+        'smart_shop_display_products_v1': productsJson,
+        'smart_shop_display_playlists_v1': playlistsJson,
+        'smart_shop_display_selected_playlist_v1': playlistId,
+        StoreDisplaySettings.storeNameKey: 'متجر الاختبار',
+        StoreDisplaySettings.storeTypeKey: 'grocery',
+        StoreDisplaySettings.storeTypeSelectionCompletedKey: true,
+      });
+
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await _openProductBarEditor(tester);
+      await tester.tap(find.byTooltip('يمين'));
+      await tester.pumpAndSettle();
+      final applyAll = find.byKey(const ValueKey('editor-apply-to-all'));
+      await tester.ensureVisible(applyAll);
+      await tester.pumpAndSettle();
+      await tester.tap(applyAll);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('حفظ'));
+      await tester.pumpAndSettle();
+
+      final preferences = await SharedPreferences.getInstance();
+      final savedProducts = jsonDecode(
+        preferences.getString('smart_shop_display_products_v1')!,
+      ) as List<dynamic>;
+      final savedProduct = Map<String, dynamic>.from(savedProducts.single as Map);
+      final imageSettings = savedProduct['imageDisplaySettings'] as List<dynamic>;
+      expect(imageSettings, hasLength(2));
+      expect(imageSettings[0], isA<Map>());
+      expect(imageSettings[1], isA<Map>());
+      final firstNameBar = Map<String, dynamic>.from(
+        Map<String, dynamic>.from(imageSettings[0] as Map)['nameBar'] as Map,
+      );
+      final secondNameBar = Map<String, dynamic>.from(
+        Map<String, dynamic>.from(imageSettings[1] as Map)['nameBar'] as Map,
+      );
+      expect(firstNameBar['positionX'] as num, greaterThan(0.5));
+      expect(secondNameBar['positionX'], firstNameBar['positionX']);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     '4A: navigating without edits and saving creates no image settings',
     (tester) async {
       final product = Product(

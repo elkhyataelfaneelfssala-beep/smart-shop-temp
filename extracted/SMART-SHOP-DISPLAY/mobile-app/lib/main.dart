@@ -2359,6 +2359,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
         selected = 'name';
       });
     }
+    void applyToAllImages(void Function(void Function()) refresh) {
+      refresh(() {
+        for (final entry in entries) {
+          final key = (entry.productId, entry.imageIndex);
+          final baseline = baselineFor(key);
+          final isDirty =
+              jsonEncode(name.toJson()) != jsonEncode(baseline.name.toJson()) ||
+              jsonEncode(price.toJson()) != jsonEncode(baseline.price.toJson());
+          if (isDirty) {
+            dirtyEntries.add(key);
+            drafts[key] = (name: name, price: price);
+          } else {
+            dirtyEntries.remove(key);
+            drafts.remove(key);
+          }
+        }
+      });
+    }
+
     Future<void> persist() async {
       if (dirtyEntries.isEmpty) {
         if (context.mounted) Navigator.pop(context);
@@ -2747,6 +2766,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               label: Text(t.get('productPriceBarTitle')),
                               selected: selected == 'price',
                               onSelected: (_) => refresh(() => selected = 'price'),
+                            ),
+                            TextButton.icon(
+                              key: const ValueKey('editor-apply-to-all'),
+                              onPressed: entries.length < 2
+                                  ? null
+                                  : () => applyToAllImages(refresh),
+                              icon: const Icon(Icons.copy_all_outlined),
+                              label: Text(t.get('applyToAllImages')),
                             ),
                           ],
                         ),
