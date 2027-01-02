@@ -3088,8 +3088,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Text('${t.get('playlistActive')}: $activeName'),
                 Text('${t.get('itemsCount')}: $activeCount'),
-                Text('${t.get('itemDuration')}: ${_storeSettings.itemDurationSeconds}s'),
-                Text('${t.get('displayDirection')}: ${_storeSettings.displayDirection}'),
+                Text('${t.get('itemDuration')}: ${_storeSettings.itemDurationSeconds} ${t.get('secondsUnit')}'),
+                Text('${t.get('displayDirection')}: ${t.get(_storeSettings.displayDirection)}'),
               ],
             ),
           ),
@@ -3538,7 +3538,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             subtitle: Slider(
               value: _storeSettings.itemDurationSeconds.toDouble(),
               min: 3, max: 60, divisions: 57,
-              label: '${_storeSettings.itemDurationSeconds}s',
+              label: '${_storeSettings.itemDurationSeconds} ${t.get('secondsUnit')}',
               onChanged: (value) {
                 final next = _storeSettings.copyWith(itemDurationSeconds: value.round());
                 setState(() => _storeSettings = next);
@@ -3547,9 +3547,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
           SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'horizontal', label: Text('أفقي'), icon: Icon(Icons.swap_horiz)),
-              ButtonSegment(value: 'vertical', label: Text('عمودي'), icon: Icon(Icons.swap_vert)),
+            segments: [
+              ButtonSegment(value: 'horizontal', label: Text(t.get('horizontal')), icon: Icon(Icons.swap_horiz)),
+              ButtonSegment(value: 'vertical', label: Text(t.get('vertical')), icon: Icon(Icons.swap_vert)),
             ],
             selected: {_storeSettings.displayDirection},
             onSelectionChanged: (values) {
